@@ -110,16 +110,10 @@ mixin StudyPenPalette on DrawingToolsBase {
           decoration: BoxDecoration(
             color: Color(color),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: color == 0xffffffff ? StudyChrome.of(context).line : Colors.transparent,
-            ),
+            border: Border.all(color: color == 0xffffffff ? StudyChrome.of(context).line : Colors.transparent),
           ),
           child: selected
-              ? Icon(
-                  Icons.check,
-                  size: 13,
-                  color: Color(color).computeLuminance() > .55 ? Colors.black : Colors.white,
-                )
+              ? Icon(Icons.check, size: 13, color: Color(color).computeLuminance() > .55 ? Colors.black : Colors.white)
               : null,
         ),
       ),
@@ -224,10 +218,7 @@ mixin StudyPenPalette on DrawingToolsBase {
             ),
           ),
           for (var i = 0; i < widthSlots.length; i++)
-            _penChoice(
-              (penWidth - widthSlots[i]).abs() < .05,
-              (selected) => _widthButton(i, vertical, selected),
-            ),
+            _penChoice((penWidth - widthSlots[i]).abs() < .05, (selected) => _widthButton(i, vertical, selected)),
         ],
       ],
     ],
@@ -362,10 +353,7 @@ mixin StudyPenPalette on DrawingToolsBase {
 
                           SizedBox(
                             width: 36,
-                            child: Text(
-                              _widthLabel(slots[slot]),
-                              style: Theme.of(popup).textTheme.labelMedium,
-                            ),
+                            child: Text(_widthLabel(slots[slot]), style: Theme.of(popup).textTheme.labelMedium),
                           ),
                         ],
                       ),
@@ -383,8 +371,7 @@ mixin StudyPenPalette on DrawingToolsBase {
 
   @override
   Future<void> penSettings({bool eraser = false}) async {
-    final box =
-        (eraser ? eraserKey : penItemKeys[presetIndex])?.currentContext?.findRenderObject() as RenderBox?;
+    final box = (eraser ? eraserKey : penItemKeys[presetIndex])?.currentContext?.findRenderObject() as RenderBox?;
     final dock = canvasScope.bars.dockKey.currentContext?.findRenderObject() as RenderBox?;
     final target = box ?? dock;
     final rect = target == null
@@ -421,44 +408,39 @@ mixin StudyPenPalette on DrawingToolsBase {
                       ? rect.left - width - 12
                       : rect.center.dx - width / 2)
                   .clamp(12.0, math.max(12.0, size.width - width - 12));
-          final y = (penPlacement.edge == StudyDockEdge.top ? rect.bottom + 12 : rect.top - height - 12)
-              .clamp(
-                MediaQuery.paddingOf(popup).top + 12,
-                math.max(MediaQuery.paddingOf(popup).top + 12, size.height - height - 12),
-              );
-          Widget slider(String label, double value, double min, double max, ValueChanged<double> update) =>
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          final y = (penPlacement.edge == StudyDockEdge.top ? rect.bottom + 12 : rect.top - height - 12).clamp(
+            MediaQuery.paddingOf(popup).top + 12,
+            math.max(MediaQuery.paddingOf(popup).top + 12, size.height - height - 12),
+          );
+          Widget slider(String label, double value, double min, double max, ValueChanged<double> update) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(label, style: const TextStyle(fontSize: 13)),
-                      const Spacer(),
-                      Text(
-                        value.toStringAsFixed(label == '笔刷粗细' ? 1 : 2),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  SliderTheme(
-                    data: SliderTheme.of(popup).copyWith(
-                      trackHeight: 2,
-                      trackShape: const RoundedRectSliderTrackShape(),
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                      activeTrackColor: chrome.accent,
-                      inactiveTrackColor: chrome.surfaceStrong,
-                      thumbColor: chrome.accent,
-                    ),
-                    child: Slider(
-                      value: value.clamp(min, max),
-                      min: min,
-                      max: max,
-                      onChanged: (v) => change(() => update(v)),
-                    ),
-                  ),
+                  Text(label, style: const TextStyle(fontSize: 13)),
+                  const Spacer(),
+                  Text(value.toStringAsFixed(label == '笔刷粗细' ? 1 : 2), style: const TextStyle(fontSize: 12)),
                 ],
-              );
+              ),
+              SliderTheme(
+                data: SliderTheme.of(popup).copyWith(
+                  trackHeight: 2,
+                  trackShape: const RoundedRectSliderTrackShape(),
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                  activeTrackColor: chrome.accent,
+                  inactiveTrackColor: chrome.surfaceStrong,
+                  thumbColor: chrome.accent,
+                ),
+                child: Slider(
+                  value: value.clamp(min, max),
+                  min: min,
+                  max: max,
+                  onChanged: (v) => change(() => update(v)),
+                ),
+              ),
+            ],
+          );
           return Stack(
             children: [
               Positioned(
@@ -517,11 +499,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                           Wrap(
                             spacing: 6,
                             children: [
-                              for (final mode in const {
-                                'partial': '局部',
-                                'stroke': '整笔',
-                                'lasso': '圈选',
-                              }.entries)
+                              for (final mode in const {'partial': '局部', 'stroke': '整笔', 'lasso': '圈选'}.entries)
                                 ChoiceChip(
                                   label: Text(mode.value),
                                   selected: eraserMode == mode.key,
@@ -545,9 +523,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                           SizedBox(
                             height: 42,
                             width: double.infinity,
-                            child: CustomPaint(
-                              painter: CanvasBrushPreview(penColor, penWidth, brush, chrome),
-                            ),
+                            child: CustomPaint(painter: CanvasBrushPreview(penColor, penWidth, brush, chrome)),
                           ),
                           const SizedBox(height: 16),
                           SwitchListTile(
@@ -566,13 +542,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                             icon: const Icon(Icons.settings_input_component, size: 16),
                             label: const Text('手写笔与预测'),
                           ),
-                          slider(
-                            '笔刷粗细',
-                            penWidth,
-                            .2,
-                            brush.family == 'highlighter' ? 80 : 20,
-                            (v) => penWidth = v,
-                          ),
+                          slider('笔刷粗细', penWidth, .2, brush.family == 'highlighter' ? 80 : 20, (v) => penWidth = v),
                           if (brush.family != 'ballpoint' && brush.family != 'highlighter')
                             slider('压感', brush.pressure, 0, 1, (v) => brush = brush.copyWith(pressure: v)),
                           if (brush.family == 'highlighter' || brush.family == 'pencil')
@@ -580,7 +550,13 @@ mixin StudyPenPalette on DrawingToolsBase {
                           if (brush.family != 'highlighter' && brush.family != 'ballpoint') ...[
                             slider(l10n.penStart, brush.taperStart, 0, 1, (v) => brush = brush.copyWith(taperStart: v)),
                             slider(l10n.penEnd, brush.taperEnd, 0, 1, (v) => brush = brush.copyWith(taperEnd: v)),
-                            slider(l10n.penVelocity, brush.velocityPressure, 0, 1, (v) => brush = brush.copyWith(velocityPressure: v)),
+                            slider(
+                              l10n.penVelocity,
+                              brush.velocityPressure,
+                              0,
+                              1,
+                              (v) => brush = brush.copyWith(velocityPressure: v),
+                            ),
                           ],
                           slider('平滑程度', brush.smoothing, 0, 1, (v) => brush = brush.copyWith(smoothing: v)),
                         ],

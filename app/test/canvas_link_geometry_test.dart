@@ -18,24 +18,9 @@ import 'support/study_ink.dart';
 StudyDocument scene() => sheet()
   ..cards.addAll([
     for (final (id, x) in [('a', 180.0), ('b', 900.0)])
-      StudyCard(
-        id: id,
-        layer: 'main',
-        type: 'text',
-        rect: Rect.fromLTWH(x, 200, 300, 250),
-        text: id,
-      ),
+      StudyCard(id: id, layer: 'main', type: 'text', rect: Rect.fromLTWH(x, 200, 300, 250), text: id),
   ])
-  ..connections.add(
-    StudyConnection(
-      'ab',
-      'a',
-      'b',
-      '',
-      fromEdge: StudyCardEdge.right,
-      toEdge: StudyCardEdge.left,
-    ),
-  );
+  ..connections.add(StudyConnection('ab', 'a', 'b', '', fromEdge: StudyCardEdge.right, toEdge: StudyCardEdge.left));
 
 void main() {
   test('only an exact axis-aligned link without overshoot can use a line stroke', () {
@@ -62,7 +47,9 @@ void main() {
     d.paperScroll['a'] = 550;
     d.passageMoved(card);
     final start = connectionPaths(
-      d, CanvasConnectionEndpoints(d), const Rect.fromLTWH(0, 0, 1600, 1200),
+      d,
+      CanvasConnectionEndpoints(d),
+      const Rect.fromLTWH(0, 0, 1600, 1200),
     ).singleWhere((path) => path.link.id == 'from-ink').geometry.start;
     expect(start.dy, lessThan(300));
     expect(connectionAt(d, start)?.id, 'from-ink');
@@ -77,10 +64,21 @@ void main() {
     }
     for (final id in ['a', 'b']) {
       final other = id == 'a' ? 'b' : 'a';
-      doc.connections.add(StudyConnection('passage-$id', id, other, '',
-        anchorLink: AnchorLink('edge-$id',
-          Locator.read({'kind': 'text', 'card': id, 'start': 0, 'end': 11})!,
-          Locator.cardRef(other), AnchorRelation.expand, 'A paragraph')));
+      doc.connections.add(
+        StudyConnection(
+          'passage-$id',
+          id,
+          other,
+          '',
+          anchorLink: AnchorLink(
+            'edge-$id',
+            Locator.read({'kind': 'text', 'card': id, 'start': 0, 'end': 11})!,
+            Locator.cardRef(other),
+            AnchorRelation.expand,
+            'A paragraph',
+          ),
+        ),
+      );
     }
     final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
     final d = key.currentState!.document!;
@@ -89,9 +87,9 @@ void main() {
     addTearDown(() => CanvasConnectionPainter.debugOnPaintLink = null);
     for (final id in ['a', 'b']) {
       final reader = find.byKey(PageStorageKey('study-reader/$id'));
-      final scroll = t.state<ScrollableState>(
-        find.descendant(of: reader, matching: find.byType(Scrollable)).first,
-      ).position;
+      final scroll = t
+          .state<ScrollableState>(find.descendant(of: reader, matching: find.byType(Scrollable)).first)
+          .position;
       painted.clear();
       scroll.jumpTo(65);
       await t.pump();
@@ -100,7 +98,6 @@ void main() {
     }
     await fixture.close(t);
   });
-
 
   testWidgets('static links repaint once after zoom settles', (t) async {
     final doc = scene();
@@ -125,93 +122,70 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets(
-    'a relationship label respects byte limits without losing the edit',
-    (t) async {
-      final doc = scene();
-      addTearDown(doc.dispose);
-      final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
-      final d = key.currentState!.document!;
-      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-      await t.tapAt(
-        origin + const Offset(665, 325),
-        kind: PointerDeviceKind.mouse,
-      );
+  testWidgets('a relationship label respects byte limits without losing the edit', (t) async {
+    final doc = scene();
+    addTearDown(doc.dispose);
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    await t.tapAt(origin + const Offset(665, 325), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    final field = find.byKey(const ValueKey('edit-edge-ab'));
+    const family = '👨‍👩‍👧‍👦';
+    Future<void> submit(String value) async {
+      await t.enterText(field, value);
+      await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('关系说明'));
-      await t.pumpAndSettle();
-      final field = find.byKey(const ValueKey('edit-edge-ab'));
-      const family = '👨‍👩‍👧‍👦';
-      Future<void> submit(String value) async {
-        await t.enterText(field, value);
-        await t.testTextInput.receiveAction(TextInputAction.done);
-        await t.pumpAndSettle();
-      }
+    }
 
-      await submit(family * 39);
-      expect(d.connections.single.label, isEmpty);
-      expect(d.debugUndoDepth, 0);
-      expect(find.textContaining('请缩短后再保存'), findsOneWidget);
-      expect(field, findsOneWidget);
-      expect(find.text(family * 39), findsOneWidget);
-      await submit(family * 38);
-      expect(d.connections.single.label, family * 38);
-      expect(d.debugUndoDepth, 1);
-      await d.undo();
-      expect(d.connections.single.label, isEmpty);
-      d.redo();
-      expect(d.connections.single.label, family * 38);
-      await fixture.close(t);
-    },
-  );
+    await submit(family * 39);
+    expect(d.connections.single.label, isEmpty);
+    expect(d.debugUndoDepth, 0);
+    expect(find.textContaining('请缩短后再保存'), findsOneWidget);
+    expect(field, findsOneWidget);
+    expect(find.text(family * 39), findsOneWidget);
+    await submit(family * 38);
+    expect(d.connections.single.label, family * 38);
+    expect(d.debugUndoDepth, 1);
+    await d.undo();
+    expect(d.connections.single.label, isEmpty);
+    d.redo();
+    expect(d.connections.single.label, family * 38);
+    await fixture.close(t);
+  });
 
   test('narrow hits on very long S curves at 800% keep subpixel precision', () {
-    final curve = linkCurve(
-      const Offset(-46000, 2000),
-      const Offset(86000, 39000),
-      null,
-      null,
-      fixed: false,
-    );
+    final curve = linkCurve(const Offset(-46000, 2000), const Offset(86000, 39000), null, null, fixed: false);
     for (var i = 0; i <= 161; i++) {
       final t = i / 161, u = 1 - t;
       final point =
-          curve.start * (u * u * u) +
-          curve.a * (3 * u * u * t) +
-          curve.b * (3 * u * t * t) +
-          curve.end * (t * t * t);
+          curve.start * (u * u * u) + curve.a * (3 * u * u * t) + curve.b * (3 * u * t * t) + curve.end * (t * t * t);
       expect(curve.hit(point, .5 / 8, zoom: 8), isNotNull);
       expect(curve.hit(point + const Offset(-2, 2), 10 / 8, zoom: 8), isNull);
     }
   });
 
-  test(
-    'ports prefer the facing direction, then z order and keep a 30px lock',
-    () {
-      final d = scene();
-      addTearDown(d.dispose);
-      final a = d.cards.first;
-      StudyCard place(String id, double x) => StudyCard(
-        id: id,
-        type: 'text',
-        layer: 'main',
-        rect: Rect.fromLTWH(x, 200, 300, 250),
-      );
-      d.cards.add(place('reverse', 600));
-      final ports = PortSnap();
-      Port? pick(double x) =>
-          ports.resolve(d, a, StudyCardEdge.right, Offset(x, 325));
-      expect(pick(900)?.card.id, 'b');
-      d.cards.add(place('top', 901));
-      expect(pick(917)?.card.id, 'b');
-      expect(pick(775)?.card.id, 'reverse');
-      expect(pick(1300), isNull);
-      expect(pick(901)?.card.id, 'top');
-      d.cards.removeLast();
-      expect(pick(900)?.card.id, 'b');
-      expect(pick(1290), isNull);
-    },
-  );
+  test('ports prefer the facing direction, then z order and keep a 30px lock', () {
+    final d = scene();
+    addTearDown(d.dispose);
+    final a = d.cards.first;
+    StudyCard place(String id, double x) =>
+        StudyCard(id: id, type: 'text', layer: 'main', rect: Rect.fromLTWH(x, 200, 300, 250));
+    d.cards.add(place('reverse', 600));
+    final ports = PortSnap();
+    Port? pick(double x) => ports.resolve(d, a, StudyCardEdge.right, Offset(x, 325));
+    expect(pick(900)?.card.id, 'b');
+    d.cards.add(place('top', 901));
+    expect(pick(917)?.card.id, 'b');
+    expect(pick(775)?.card.id, 'reverse');
+    expect(pick(1300), isNull);
+    expect(pick(901)?.card.id, 'top');
+    d.cards.removeLast();
+    expect(pick(900)?.card.id, 'b');
+    expect(pick(1290), isNull);
+  });
 
   test('cache survives zoom and rejects stale pose and undo, transient curves never poison static hits', () async {
     final d = scene();
@@ -228,8 +202,7 @@ void main() {
     final zoomed = path();
     expect(zoomed, same(first));
     expect(zoomed.path, same(first.path));
-    final s = StudyTransformSession(d, {'b'}, {}, pivot: Offset.zero)
-      ..preview(translation: const Offset(0, 470));
+    final s = StudyTransformSession(d, {'b'}, {}, pivot: Offset.zero)..preview(translation: const Offset(0, 470));
     addTearDown(s.dispose);
     expect(path(s).end, zoomed.end + const Offset(0, 470));
     expect(path(), same(zoomed));
@@ -246,14 +219,7 @@ void main() {
   test('bounded link geometry and curved body hit at every zoom', () {
     final cache = LinkGeometryCache(capacity: 32);
     for (int i = 0; i < 1000; i++) {
-      cache.resolve(
-        'edge$i',
-        Offset(i.toDouble(), 0),
-        const Offset(1400, 1500),
-        null,
-        null,
-        fixed: false,
-      );
+      cache.resolve('edge$i', Offset(i.toDouble(), 0), const Offset(1400, 1500), null, null, fixed: false);
     }
     expect(cache.length, 32);
     for (final scale in [.05, .3, 1.0, 4.0, 8.0]) {
@@ -272,51 +238,36 @@ void main() {
     }
   });
 
-  testWidgets(
-    'moving a selected endpoint records no static ink and Esc restores the old link',
-    (t) async {
-      final doc = scene()..strokes.add(stroke('ink', y: 640));
-      final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
-      final d = key.currentState!.document!;
-      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-      await t.tapAt(
-        origin + const Offset(665, 325),
-        kind: PointerDeviceKind.mouse,
-      );
-      await t.pumpAndSettle();
-      final grip = find.byKey(const ValueKey('canvas-reconnect-to'));
-      expect(grip, findsOneWidget);
-      int recorded = 0;
-      CanvasInkPictures.debugOnRecord = (_, _) => recorded++;
-      addTearDown(() => CanvasInkPictures.debugOnRecord = null);
-      final g = await t.startGesture(
-        t.getCenter(grip),
-        kind: PointerDeviceKind.mouse,
-      );
-      final preview = find.byKey(const ValueKey('study-card-link-preview'));
-      Widget? mounted;
-      for (int i = 0; i < 35; i++) {
-        await g.moveBy(const Offset(-5, 4));
-        await t.pump(const Duration(milliseconds: 8));
-        if (i == 16) mounted = t.widget(preview);
-        if (i > 16) expect(t.widget(preview), same(mounted));
-      }
-      expect(
-        find.byKey(const ValueKey('study-card-link-preview')),
-        findsOneWidget,
-      );
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await g.up();
-      await t.pumpAndSettle();
-      expect(recorded, 0);
-      expect(d.canUndo, false);
-      expect(d.connections.single.to, 'b');
-      expect(
-        find.byKey(const ValueKey('study-card-link-preview')),
-        findsNothing,
-      );
-      await fixture.close(t);
-      doc.dispose();
-    },
-  );
+  testWidgets('moving a selected endpoint records no static ink and Esc restores the old link', (t) async {
+    final doc = scene()..strokes.add(stroke('ink', y: 640));
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    await t.tapAt(origin + const Offset(665, 325), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    final grip = find.byKey(const ValueKey('canvas-reconnect-to'));
+    expect(grip, findsOneWidget);
+    int recorded = 0;
+    CanvasInkPictures.debugOnRecord = (_, _) => recorded++;
+    addTearDown(() => CanvasInkPictures.debugOnRecord = null);
+    final g = await t.startGesture(t.getCenter(grip), kind: PointerDeviceKind.mouse);
+    final preview = find.byKey(const ValueKey('study-card-link-preview'));
+    Widget? mounted;
+    for (int i = 0; i < 35; i++) {
+      await g.moveBy(const Offset(-5, 4));
+      await t.pump(const Duration(milliseconds: 8));
+      if (i == 16) mounted = t.widget(preview);
+      if (i > 16) expect(t.widget(preview), same(mounted));
+    }
+    expect(find.byKey(const ValueKey('study-card-link-preview')), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(recorded, 0);
+    expect(d.canUndo, false);
+    expect(d.connections.single.to, 'b');
+    expect(find.byKey(const ValueKey('study-card-link-preview')), findsNothing);
+    await fixture.close(t);
+    doc.dispose();
+  });
 }

@@ -13,10 +13,14 @@ abstract final class ClipboardAvailability {
     _ticket++;
     available = true;
   }
+
   static Future<void> refresh() async {
     final ticket = ++_ticket;
-    final channel = Platform.isAndroid ? 'coursive/android' :
-        Platform.isWindows ? 'coursive/links' : 'coursive/clipboard';
+    final channel = Platform.isAndroid
+        ? 'coursive/android'
+        : Platform.isWindows
+        ? 'coursive/links'
+        : 'coursive/clipboard';
     try {
       final result = await MethodChannel(channel).invokeMethod<bool>('hasClipboardContent');
       if (ticket == _ticket) available = result ?? true;
@@ -54,12 +58,7 @@ Future<List<String>> readMacClipboardFiles() async {
     ''',
   ]);
   if (result.exitCode != 0) {
-    throw ProcessException(
-      'osascript',
-      const [],
-      result.stderr.toString(),
-      result.exitCode,
-    );
+    throw ProcessException('osascript', const [], result.stderr.toString(), result.exitCode);
   }
   return (jsonDecode(result.stdout as String) as List).cast<String>();
 }

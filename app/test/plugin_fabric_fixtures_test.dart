@@ -99,7 +99,12 @@ void main() {
     for (final file in ['valid-learning.json', 'invalid-slot-mode.json', 'invalid-slot-target.json']) {
       final plugin = _manifest(dir, file)['coursive'] as Map<String, dynamic>;
       for (final slot in plugin['contributes']['slots'] as List) {
-        final public = {...plugin, 'permissions': [for (final p in (plugin['permissions'] ?? <dynamic>[]) as Iterable<dynamic>) {'id': p}]};
+        final public = {
+          ...plugin,
+          'permissions': [
+            for (final p in (plugin['permissions'] ?? <dynamic>[]) as Iterable<dynamic>) {'id': p},
+          ],
+        };
         final entry = PluginEntry(public, 'slots', slot as Map);
         if (file == 'valid-learning.json' && entry.target != 'canvas.overlay') {
           expect(slotContribution(PluginEntry({...public, 'permissions': <dynamic>[]}, 'slots', slot)), isNull);

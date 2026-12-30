@@ -63,10 +63,7 @@ List<StudyStroke>? alignedInkSamples(List<StudyStroke> ink) {
   }
   if (glyphs.length < 2) return null;
   final height = _median([for (final g in glyphs) g.box.height]);
-  if (height < 5 ||
-      glyphs.any(
-        (g) => g.box.height < height * .58 || g.box.height > height * 1.5,
-      )) {
+  if (height < 5 || glyphs.any((g) => g.box.height < height * .58 || g.box.height > height * 1.5)) {
     return null;
   }
   final slopes = <double>[];
@@ -82,17 +79,14 @@ List<StudyStroke>? alignedInkSamples(List<StudyStroke> ink) {
   final slope = _median(slopes);
   if (!slope.isFinite || slope.abs() > .32) return null;
   final origin = glyphs.first.box.center.dx;
-  final intercept = _median([
-    for (final g in glyphs) g.box.bottom - slope * (g.box.center.dx - origin),
-  ]);
+  final intercept = _median([for (final g in glyphs) g.box.bottom - slope * (g.box.center.dx - origin)]);
   final target = _median([for (final g in glyphs) g.box.bottom]);
   final angle = -math.atan(slope);
   final sin = math.sin(angle), cos = math.cos(angle);
   final out = <StudyStroke>[];
   for (final g in glyphs) {
     final center = g.box.bottomCenter;
-    if ((center.dy - intercept - slope * (center.dx - origin)).abs() >
-        .26 * height) {
+    if ((center.dy - intercept - slope * (center.dx - origin)).abs() > .26 * height) {
       return null;
     }
     final scale = (height / g.box.height).clamp(.90, 1.10);
@@ -103,13 +97,7 @@ List<StudyStroke>? alignedInkSamples(List<StudyStroke> ink) {
 
     for (final s in g.ink) {
       final mapped = s.mappedPoints(transform);
-      if (mapped.any(
-        (p) =>
-            !p.p.isFinite ||
-            p.pressure < 0 ||
-            p.pressure > 1 ||
-            !p.pressure.isFinite,
-      )) {
+      if (mapped.any((p) => !p.p.isFinite || p.pressure < 0 || p.pressure > 1 || !p.pressure.isFinite)) {
         return null;
       }
       out.add(s.withPoints(mapped));
@@ -126,28 +114,15 @@ void applyAlignedInk(StudyDocument d, List<StudyStroke> ink) {
   d.changed();
 }
 
-Future<bool> previewAlignment(
-  BuildContext context,
-  List<StudyStroke> ink,
-) async =>
+Future<bool> previewAlignment(BuildContext context, List<StudyStroke> ink) async =>
     await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.inkLevel),
-        content: SizedBox(
-          width: 500,
-          height: 160,
-          child: CustomPaint(painter: _InkLine(ink)),
-        ),
+        content: SizedBox(width: 500, height: 160, child: CustomPaint(painter: _InkLine(ink))),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.inkLevelApply),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.inkLevelApply)),
         ],
       ),
     ) ??
@@ -158,10 +133,7 @@ class _InkLine extends CustomPainter {
   final List<StudyStroke> ink;
   @override
   void paint(Canvas canvas, Size size) {
-    final r = ink
-        .map((s) => s.bounds)
-        .reduce((a, b) => a.expandToInclude(b))
-        .inflate(6);
+    final r = ink.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(6);
     final scale = math.min(size.width / r.width, size.height / r.height);
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
     canvas.save();
@@ -189,20 +161,9 @@ StudyStroke smoothInk(StudyStroke stroke) {
     final lengths = a.distance * b.distance;
     if (lengths == 0 || a.dx * b.dx + a.dy * b.dy < .45 * lengths) return point;
     final delta = (b - a) * .22;
-    final limit = math.min(
-      stroke.width * .55,
-      math.min(a.distance, b.distance) * .32,
-    );
-    return InkPoint(
-      point.p +
-          (delta.distance > limit ? delta * (limit / delta.distance) : delta),
-      point.pressure,
-    );
+    final limit = math.min(stroke.width * .55, math.min(a.distance, b.distance) * .32);
+    return InkPoint(point.p + (delta.distance > limit ? delta * (limit / delta.distance) : delta), point.pressure);
   }
 
-  return stroke.withPoints([
-    points.first,
-    for (var i = 1; i < points.length - 1; i++) smooth(i),
-    points.last,
-  ]);
+  return stroke.withPoints([points.first, for (var i = 1; i < points.length - 1; i++) smooth(i), points.last]);
 }

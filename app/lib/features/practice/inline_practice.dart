@@ -18,21 +18,11 @@ import 'quiz_models.dart';
 import '../../l10n/l10n.dart';
 
 /// Loads or saves practice data; a seam for widget tests.
-typedef QuizFetch = Future<dynamic> Function(
-  String method,
-  String path, [
-  Object? body,
-]);
+typedef QuizFetch = Future<dynamic> Function(String method, String path, [Object? body]);
 
 /// An exercise embedded in its originating quiz card or activity entry.
 class InlinePractice extends StatefulWidget {
-  const InlinePractice({
-    super.key,
-    required this.quizId,
-    this.onClose,
-    this.fetch,
-    this.initialItem = 0,
-  });
+  const InlinePractice({super.key, required this.quizId, this.onClose, this.fetch, this.initialItem = 0});
   final String quizId;
   final int initialItem;
   final VoidCallback? onClose;
@@ -91,10 +81,7 @@ class _InlinePracticeState extends State<InlinePractice> {
   Future<void> _load() async {
     try {
       final q = Quiz(
-        ((await _fetch(
-          'GET',
-          '/api/quizzes/${Uri.encodeComponent(widget.quizId)}',
-        )) as Map).cast<String, dynamic>(),
+        ((await _fetch('GET', '/api/quizzes/${Uri.encodeComponent(widget.quizId)}')) as Map).cast<String, dynamic>(),
       );
       if (!mounted) return;
       setState(() {
@@ -145,19 +132,13 @@ class _InlinePracticeState extends State<InlinePractice> {
     try {
       final r = await _fetch('POST', '/api/quizzes/${q.id}/attempts', {
         'started_at': _started.millisecondsSinceEpoch ~/ 1000,
-        'answers': [
-          for (var i = 0; i < q.questions.length; i++) _answers[i] ?? -1,
-        ],
+        'answers': [for (var i = 0; i < q.questions.length; i++) _answers[i] ?? -1],
       });
       final best = (r as Map)['best'];
       if (mounted && best is Map) setState(() => _best = QuizScore(best));
     } catch (e) {
       if (mounted) {
-        showToast(
-          context,
-          l10n.practiceScoreNotSaved(e),
-          kind: ToastKind.error,
-        );
+        showToast(context, l10n.practiceScoreNotSaved(e), kind: ToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -168,16 +149,14 @@ class _InlinePracticeState extends State<InlinePractice> {
     final q = _quiz!;
     final x = q.questions[_current];
     final a = _answers[_current]!;
-    String opt(int i) =>
-        l10n.practiceOption(String.fromCharCode(65 + i), x.options[i].text);
+    String opt(int i) => l10n.practiceOption(String.fromCharCode(65 + i), x.options[i].text);
     askInSheet(
       context,
       l10n.promptExplainQuestion(
         q.title,
         _pos + 1,
         x.stem,
-        [for (var i = 0; i < x.options.length; i++) opt(i)]
-            .join(l10n.practiceOptionSeparator),
+        [for (var i = 0; i < x.options.length; i++) opt(i)].join(l10n.practiceOptionSeparator),
         opt(a),
         opt(x.answer),
         a == x.answer ? l10n.practiceAskWhyRight : l10n.practiceAskWhyWrong,
@@ -191,9 +170,7 @@ class _InlinePracticeState extends State<InlinePractice> {
       return KeyEventResult.ignored;
     }
     if (FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
-        FocusManager.instance.primaryFocus?.context
-                ?.findAncestorWidgetOfExactType<TextField>() !=
-            null) {
+        FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>() != null) {
       return KeyEventResult.ignored;
     }
     final k = e.logicalKey;
@@ -207,8 +184,7 @@ class _InlinePracticeState extends State<InlinePractice> {
     ].indexOf(k);
     if (digit >= 0) {
       _choose(digit);
-    } else if (k == LogicalKeyboardKey.enter ||
-        k == LogicalKeyboardKey.arrowRight) {
+    } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.arrowRight) {
       _go(1);
     } else if (k == LogicalKeyboardKey.arrowLeft) {
       _go(-1);
@@ -223,9 +199,7 @@ class _InlinePracticeState extends State<InlinePractice> {
     final q = _quiz;
     final Widget body;
     if (q == null) {
-      body = _error == null
-          ? const CenteredLoader()
-          : ErrorState(error: _error!, onRetry: _load);
+      body = _error == null ? const CenteredLoader() : ErrorState(error: _error!, onRetry: _load);
     } else if (_order.isEmpty) {
       body = Center(child: Text(l10n.commonPractice));
     } else if (_done) {
@@ -270,16 +244,14 @@ class _InlinePracticeState extends State<InlinePractice> {
         onExplain: _explain,
         onPrev: _pos > 0 ? () => _go(-1) : null,
         onNext: () => _go(1),
-        last: _pos == _order.length - 1 &&
-            (_reviewing || _order.every((i) => i == _current || _answers.containsKey(i))),
+        last:
+            _pos == _order.length - 1 && (_reviewing || _order.every((i) => i == _current || _answers.containsKey(i))),
         reviewing: _reviewing,
         onSummary: () => setState(() => _reviewing = false),
       );
     }
     final reduce = context.watch<UiPrefs>().reduceMotion;
-    final answered = _quiz == null
-        ? 0
-        : _order.where(_answers.containsKey).length;
+    final answered = _quiz == null ? 0 : _order.where(_answers.containsKey).length;
     return ActivityRegion(
       kind: 'practice',
       lectureId: q?.lectureId ?? '',
@@ -292,11 +264,7 @@ class _InlinePracticeState extends State<InlinePractice> {
           child: Column(
             children: [
               ListTile(
-                title: Text(
-                  q?.title ?? l10n.commonPractice,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                title: Text(q?.title ?? l10n.commonPractice, maxLines: 1, overflow: TextOverflow.ellipsis),
                 leading: widget.onClose == null
                     ? null
                     : IconButton(
@@ -304,14 +272,9 @@ class _InlinePracticeState extends State<InlinePractice> {
                         onPressed: widget.onClose,
                         icon: const Icon(Icons.close_rounded),
                       ),
-                trailing: q == null || _done
-                    ? null
-                    : Text('${_pos + 1} / ${_order.length}'),
+                trailing: q == null || _done ? null : Text('${_pos + 1} / ${_order.length}'),
               ),
-              if (q != null && !_done)
-                LinearProgressIndicator(
-                  value: answered / math.max(1, _order.length),
-                ),
+              if (q != null && !_done) LinearProgressIndicator(value: answered / math.max(1, _order.length)),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: reduce ? Duration.zero : Motion.medium2,
@@ -320,10 +283,7 @@ class _InlinePracticeState extends State<InlinePractice> {
                   transitionBuilder: (child, a) => FadeTransition(
                     opacity: a,
                     child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0.04, 0),
-                        end: Offset.zero,
-                      ).animate(a),
+                      position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a),
                       child: child,
                     ),
                   ),
@@ -396,27 +356,16 @@ class _QuestionView extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      l10n.practiceQuestionNumber(number),
-                      style: tt.labelLarge?.copyWith(color: cs.primary),
-                    ),
+                    Text(l10n.practiceQuestionNumber(number), style: tt.labelLarge?.copyWith(color: cs.primary)),
                     if (x.topic.isNotEmpty) ...[
                       const SizedBox(width: Space.sm),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.sm,
-                          vertical: 2,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
                         decoration: BoxDecoration(
                           color: cs.secondaryContainer,
                           borderRadius: Corners.all(Corners.full),
                         ),
-                        child: Text(
-                          x.topic,
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSecondaryContainer,
-                          ),
-                        ),
+                        child: Text(x.topic, style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer)),
                       ),
                     ],
                   ],
@@ -439,13 +388,9 @@ class _QuestionView extends StatelessWidget {
                       decoration: InputDecoration(labelText: l10n.recallPrompt),
                     ),
                   if (!revealed)
-                    FilledButton.tonal(
-                      onPressed: onReveal,
-                      child: Text(l10n.revealPoints),
-                    )
+                    FilledButton.tonal(onPressed: onReveal, child: Text(l10n.revealPoints))
                   else ...[
-                    for (final point in x.referencePoints)
-                      SelectableText('• $point'),
+                    for (final point in x.referencePoints) SelectableText('• $point'),
                     const SizedBox(height: Space.md),
                     Text(l10n.recallAssess),
                     Wrap(
@@ -454,14 +399,8 @@ class _QuestionView extends StatelessWidget {
                         for (final i in [0, 1])
                           OutlinedButton.icon(
                             onPressed: answered ? null : () => onChoose(i),
-                            icon: Icon(
-                              i == chosen
-                                  ? Icons.check_circle
-                                  : Icons.circle_outlined,
-                            ),
-                            label: Text(
-                              i == 0 ? l10n.recallKnown : l10n.recallAgain,
-                            ),
+                            icon: Icon(i == chosen ? Icons.check_circle : Icons.circle_outlined),
+                            label: Text(i == 0 ? l10n.recallKnown : l10n.recallAgain),
                           ),
                       ],
                     ),
@@ -498,22 +437,14 @@ class _QuestionView extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  Icons.lightbulb_outline_rounded,
-                                  size: 18,
-                                  color: cs.onSurfaceVariant,
-                                ),
+                                Icon(Icons.lightbulb_outline_rounded, size: 18, color: cs.onSurfaceVariant),
                                 const SizedBox(width: Space.sm),
                                 Expanded(
                                   child: CoursiveMarkdown(
                                     x.hint,
                                     style: tt.bodyMedium,
                                     lectureId: quiz.lectureId,
-                                    onRef: (r) => openRef(
-                                      context,
-                                      r,
-                                      lectureId: quiz.lectureId,
-                                    ),
+                                    onRef: (r) => openRef(context, r, lectureId: quiz.lectureId),
                                   ),
                                 ),
                               ],
@@ -521,10 +452,7 @@ class _QuestionView extends StatelessWidget {
                           )
                         : TextButton.icon(
                             onPressed: onHint,
-                            icon: const Icon(
-                              Icons.lightbulb_outline_rounded,
-                              size: 18,
-                            ),
+                            icon: const Icon(Icons.lightbulb_outline_rounded, size: 18),
                             label: Text(l10n.practiceHint),
                           ),
                   ),
@@ -539,12 +467,8 @@ class _QuestionView extends StatelessWidget {
                       ),
                       if (ref != null)
                         TextButton.icon(
-                          onPressed: () =>
-                              openRef(context, ref, lectureId: quiz.lectureId),
-                          icon: const Icon(
-                            Icons.travel_explore_rounded,
-                            size: 18,
-                          ),
+                          onPressed: () => openRef(context, ref, lectureId: quiz.lectureId),
+                          icon: const Icon(Icons.travel_explore_rounded, size: 18),
                           label: Text(l10n.practiceSource),
                         ),
                     ],
@@ -557,20 +481,13 @@ class _QuestionView extends StatelessWidget {
                       ),
                     const SizedBox(width: Space.xs),
                     if (reviewing && !last) ...[
-                      OutlinedButton(
-                        onPressed: onSummary,
-                        child: Text(l10n.practiceBackToSummary),
-                      ),
+                      OutlinedButton(onPressed: onSummary, child: Text(l10n.practiceBackToSummary)),
                       const SizedBox(width: Space.sm),
                     ],
                     FilledButton(
                       onPressed: answered ? onNext : null,
                       child: Text(
-                        last
-                            ? (reviewing
-                                  ? l10n.practiceBackToSummary
-                                  : l10n.commonFinished)
-                            : l10n.practiceNext,
+                        last ? (reviewing ? l10n.practiceBackToSummary : l10n.commonFinished) : l10n.practiceNext,
                       ),
                     ),
                   ],
@@ -608,21 +525,9 @@ class OptionRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final (bg, fg, border) = switch (state) {
-      OptionState.correct => (
-        cs.primaryContainer,
-        cs.onPrimaryContainer,
-        Colors.transparent,
-      ),
-      OptionState.wrong => (
-        cs.errorContainer,
-        cs.onErrorContainer,
-        Colors.transparent,
-      ),
-      OptionState.other => (
-        Colors.transparent,
-        cs.onSurfaceVariant,
-        cs.outlineVariant,
-      ),
+      OptionState.correct => (cs.primaryContainer, cs.onPrimaryContainer, Colors.transparent),
+      OptionState.wrong => (cs.errorContainer, cs.onErrorContainer, Colors.transparent),
+      OptionState.other => (Colors.transparent, cs.onSurfaceVariant, cs.outlineVariant),
       OptionState.open => (Colors.transparent, cs.onSurface, cs.outlineVariant),
     };
     final badge = switch (state) {
@@ -639,10 +544,7 @@ class OptionRow extends StatelessWidget {
       _ => CircleAvatar(
         radius: 14,
         backgroundColor: cs.surfaceContainerHighest,
-        child: Text(
-          letter,
-          style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        child: Text(letter, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
       ),
     };
     final note = switch (state) {
@@ -653,10 +555,7 @@ class OptionRow extends StatelessWidget {
     final revealed = state != OptionState.open;
     return Semantics(
       button: onTap != null,
-      label: l10n.practiceOptionLabel(
-        letter,
-        note == null ? '' : l10n.practiceOptionNote(note),
-      ),
+      label: l10n.practiceOptionLabel(letter, note == null ? '' : l10n.practiceOptionNote(note)),
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
@@ -667,12 +566,7 @@ class OptionRow extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.md,
-              Space.lg,
-              Space.md,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.lg, Space.md),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -688,23 +582,17 @@ class OptionRow extends StatelessWidget {
                           option.text,
                           style: tt.bodyLarge?.copyWith(color: fg),
                           lectureId: lectureId,
-                          onRef: (r) =>
-                              openRef(context, r, lectureId: lectureId),
+                          onRef: (r) => openRef(context, r, lectureId: lectureId),
                         ),
                       ),
-                      if (note != null)
-                        Text(note, style: tt.labelMedium?.copyWith(color: fg)),
+                      if (note != null) Text(note, style: tt.labelMedium?.copyWith(color: fg)),
                       if (revealed && option.rationale.isNotEmpty) ...[
                         const SizedBox(height: Space.xs),
                         CoursiveMarkdown(
                           option.rationale,
-                          style: tt.bodySmall?.copyWith(
-                            color: fg.withValues(alpha: 0.85),
-                            height: 1.5,
-                          ),
+                          style: tt.bodySmall?.copyWith(color: fg.withValues(alpha: 0.85), height: 1.5),
                           lectureId: lectureId,
-                          onRef: (r) =>
-                              openRef(context, r, lectureId: lectureId),
+                          onRef: (r) => openRef(context, r, lectureId: lectureId),
                         ),
                       ],
                     ],
@@ -786,41 +674,24 @@ class _Summary extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: '$correct',
-                        style: tt.displayMedium?.copyWith(
-                          fontFeatures: figs,
-                          color: cs.onSurface,
-                        ),
+                        style: tt.displayMedium?.copyWith(fontFeatures: figs, color: cs.onSurface),
                       ),
                       TextSpan(
                         text: ' / ${order.length}',
-                        style: tt.headlineSmall?.copyWith(
-                          fontFeatures: figs,
-                          color: cs.onSurfaceVariant,
-                        ),
+                        style: tt.headlineSmall?.copyWith(fontFeatures: figs, color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
-                  semanticsLabel: l10n.practiceScoreSemantics(
-                    correct,
-                    order.length,
-                  ),
+                  semanticsLabel: l10n.practiceScoreSemantics(correct, order.length),
                 ),
                 const SizedBox(height: Space.xs),
                 Text(
                   [
-                    l10n.practiceAccuracy(
-                      (correct * 100 / math.max(1, order.length)).round(),
-                    ),
+                    l10n.practiceAccuracy((correct * 100 / math.max(1, order.length)).round()),
                     l10n.practiceTime(time),
-                    if (saving)
-                      l10n.commonSavingShort
-                    else if (best != null)
-                      l10n.practiceBest(best!.label),
+                    if (saving) l10n.commonSavingShort else if (best != null) l10n.practiceBest(best!.label),
                   ].join(' · '),
-                  style: tt.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontFeatures: figs,
-                  ),
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontFeatures: figs),
                 ),
                 const SizedBox(height: Space.xl),
                 Wrap(
@@ -840,11 +711,7 @@ class _Summary extends StatelessWidget {
                           label: Text(l10n.practiceMoreOnWrong),
                         ),
                     ],
-                    if (onClose != null)
-                      FilledButton(
-                        onPressed: onClose,
-                        child: Text(l10n.commonFinished),
-                      ),
+                    if (onClose != null) FilledButton(onPressed: onClose, child: Text(l10n.commonFinished)),
                   ],
                 ),
                 if (topics.length > 1) ...[
@@ -857,9 +724,7 @@ class _Summary extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            r == n
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.error_outline_rounded,
+                            r == n ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
                             size: 18,
                             color: r == n ? cs.primary : cs.error,
                           ),
@@ -867,10 +732,7 @@ class _Summary extends StatelessWidget {
                           Expanded(child: Text(t, style: tt.bodyMedium)),
                           Text(
                             '$r/$n',
-                            style: tt.bodyMedium?.copyWith(
-                              fontFeatures: figs,
-                              color: cs.onSurfaceVariant,
-                            ),
+                            style: tt.bodyMedium?.copyWith(fontFeatures: figs, color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -891,15 +753,9 @@ class _Summary extends StatelessWidget {
                         : Icon(
                             Icons.cancel_outlined,
                             color: cs.error,
-                            semanticLabel: answers[i] == null
-                                ? l10n.practiceUnanswered
-                                : l10n.practiceWrong,
+                            semanticLabel: answers[i] == null ? l10n.practiceUnanswered : l10n.practiceWrong,
                           ),
-                    title: Text(
-                      '${n + 1}. ${_plain(qs[i].stem)}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    title: Text('${n + 1}. ${_plain(qs[i].stem)}', maxLines: 2, overflow: TextOverflow.ellipsis),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => onReview(i),
                   ),
@@ -911,8 +767,5 @@ class _Summary extends StatelessWidget {
     );
   }
 
-  static String _plain(String md) => md
-      .replaceAll(RegExp(r'[*_`#>$]'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  static String _plain(String md) => md.replaceAll(RegExp(r'[*_`#>$]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
 }

@@ -30,11 +30,7 @@ mixin StudyCardFork on EditingBase {
       return;
     }
     try {
-      final result = await widget.api.forkCard(
-        canvasId,
-        hit['canvas_id'] as String,
-        hit['card_id'] as String,
-      );
+      final result = await widget.api.forkCard(canvasId, hit['canvas_id'] as String, hit['card_id'] as String);
       if (!mounted || document != d) return;
       if (!d.editable(d.activeLayer)) {
         throw StateError(l10n.studyLayerUnavailable);
@@ -52,10 +48,15 @@ mixin StudyCardFork on EditingBase {
       }
       final ids = <String>{};
       void reserve(Object? id) {
-        if (id is! String || id.isEmpty || utf8.encode(id).length > 100 ||
-            id.contains(RegExp(r'[/\\\x00]')) || !ids.add(id) ||
-            d.cardById(id) != null || d.strokeById(id) != null ||
-            d.connectionById(id) != null || d.pluginById(id) != null) {
+        if (id is! String ||
+            id.isEmpty ||
+            utf8.encode(id).length > 100 ||
+            id.contains(RegExp(r'[/\\\x00]')) ||
+            !ids.add(id) ||
+            d.cardById(id) != null ||
+            d.strokeById(id) != null ||
+            d.connectionById(id) != null ||
+            d.pluginById(id) != null) {
           throw const FormatException();
         }
       }
@@ -77,12 +78,17 @@ mixin StudyCardFork on EditingBase {
           return;
         }
         final s = StudyStroke.fromJson({...row, 'layer': d.activeLayer});
-        if (s.anchor != card.id || s.width<=0 || s.space==InkSpace.world&&s.width < StudyStroke.minWidth ||
-            s.width > StudyStroke.maxWidth || !s.width.isFinite ||
+        if (s.anchor != card.id ||
+            s.width <= 0 ||
+            s.space == InkSpace.world && s.width < StudyStroke.minWidth ||
+            s.width > StudyStroke.maxWidth ||
+            !s.width.isFinite ||
             s.tool != 'pen' && s.tool != 'highlighter') {
           throw const FormatException();
         }
-        attached.add(s.space!=InkSpace.world?s:s.withPoints([for (final p in s.points) InkPoint(p.p + delta, p.pressure)]));
+        attached.add(
+          s.space != InkSpace.world ? s : s.withPoints([for (final p in s.points) InkPoint(p.p + delta, p.pressure)]),
+        );
       }
       card.rect = card.rect.shift(delta);
       d.checkpoint();
@@ -94,9 +100,7 @@ mixin StudyCardFork on EditingBase {
       d.changed();
     } catch (e) {
       if (mounted) {
-        final reason = e is FormatException || e is TypeError || e is RangeError
-            ? l10n.studyForkInvalid
-            : errorText(e);
+        final reason = e is FormatException || e is TypeError || e is RangeError ? l10n.studyForkInvalid : errorText(e);
         toast(l10n.studyForkCardFailed(reason), kind: ToastKind.error);
       }
     }
@@ -171,10 +175,7 @@ class _CardPickerState extends State<_CardPicker> {
         children: [
           TextField(
             autofocus: true,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: l10n.studyForkCardHint,
-            ),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l10n.studyForkCardHint),
             onChanged: search,
           ),
           const SizedBox(height: Space.sm),
@@ -190,11 +191,7 @@ class _CardPickerState extends State<_CardPicker> {
                       for (final h in hits)
                         ListTile(
                           leading: const Icon(Icons.gesture),
-                          title: Text(
-                            h['title'] as String? ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          title: Text(h['title'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
                               h['canvas_title'] as String? ?? '',

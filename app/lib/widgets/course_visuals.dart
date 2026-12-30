@@ -51,9 +51,15 @@ class _GlyphPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    canvas.drawPath(shapePath(morphRadii(spec.main, spec.partner, t), r, rotation: spec.rot + t * 0.5), Paint()..color = spec.containerOf(s));
+    canvas.drawPath(
+      shapePath(morphRadii(spec.main, spec.partner, t), r, rotation: spec.rot + t * 0.5),
+      Paint()..color = spec.containerOf(s),
+    );
     final inner = Rect.fromCenter(center: r.center, width: size.width * 0.42, height: size.height * 0.42);
-    canvas.drawPath(shapePath(shapeRadii(spec.accent), inner, rotation: spec.accentRot - t * 0.8), Paint()..color = spec.fillOf(s));
+    canvas.drawPath(
+      shapePath(shapeRadii(spec.accent), inner, rotation: spec.accentRot - t * 0.8),
+      Paint()..color = spec.fillOf(s),
+    );
   }
 
   @override
@@ -72,22 +78,41 @@ class CourseArtSpec {
   static final _memo = <String, CourseArtSpec>{};
 
   factory CourseArtSpec.of(String key) => _memo.putIfAbsent(key, () {
-        var h = 0x811c9dc5;
-        for (final c in key.codeUnits) {
-          h = ((h ^ c) * 0x01000193) & 0xffffffff;
-        }
-        return CourseArtSpec._(h).._build();
-      });
+    var h = 0x811c9dc5;
+    for (final c in key.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return CourseArtSpec._(h).._build();
+  });
 
   // Shapes that read well as the large hero form, and softer partners.
   static const _heroes = [
-    OrganicShape.cookie9, OrganicShape.cookie12, OrganicShape.clover4, OrganicShape.clover8, OrganicShape.sunny,
-    OrganicShape.verySunny, OrganicShape.softBurst, OrganicShape.flower, OrganicShape.puffy, OrganicShape.cookie6,
-    OrganicShape.pentagon, OrganicShape.gem, OrganicShape.arch, OrganicShape.squircle, OrganicShape.cookie7,
+    OrganicShape.cookie9,
+    OrganicShape.cookie12,
+    OrganicShape.clover4,
+    OrganicShape.clover8,
+    OrganicShape.sunny,
+    OrganicShape.verySunny,
+    OrganicShape.softBurst,
+    OrganicShape.flower,
+    OrganicShape.puffy,
+    OrganicShape.cookie6,
+    OrganicShape.pentagon,
+    OrganicShape.gem,
+    OrganicShape.arch,
+    OrganicShape.squircle,
+    OrganicShape.cookie7,
   ];
   static const _accents = [
-    OrganicShape.circle, OrganicShape.pill, OrganicShape.diamond, OrganicShape.triangle, OrganicShape.cookie4,
-    OrganicShape.oval, OrganicShape.heart, OrganicShape.squircle, OrganicShape.clover4,
+    OrganicShape.circle,
+    OrganicShape.pill,
+    OrganicShape.diamond,
+    OrganicShape.triangle,
+    OrganicShape.cookie4,
+    OrganicShape.oval,
+    OrganicShape.heart,
+    OrganicShape.squircle,
+    OrganicShape.clover4,
   ];
 
   void _build() {
@@ -136,7 +161,10 @@ class CourseArt extends StatelessWidget {
     final s = courseScheme(context, course);
     final spec = CourseArtSpec.of(course.id.isEmpty ? course.rawTitle : course.id);
     return RepaintBoundary(
-      child: CustomPaint(painter: CourseArtPainter(spec: spec, s: s, t: t, spin: spin, layout: layout ?? spec.layout), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: CourseArtPainter(spec: spec, s: s, t: t, spin: spin, layout: layout ?? spec.layout),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -167,9 +195,16 @@ class CourseArtPainter extends CustomPainter {
     switch (layout) {
       case 0: // hero: one large form, an outlined companion and dot texture
         _dots(canvas, Rect.fromLTWH(w * 0.04, h * 0.5, w * 0.36, h * 0.46), on.withValues(alpha: 0.16), h / 14);
-        canvas.drawPath(shapePath(mainRadii, sq(w * 0.68, h * 0.56, h * 1.02), rotation: spec.rot + turn + t * 0.45), Paint()..color = fill);
         canvas.drawPath(
-          shapePath(shapeRadii(spec.accent), sq(w * 0.2, h * 0.3, h * (0.34 + 0.04 * t)), rotation: spec.accentRot - turn * 1.6),
+          shapePath(mainRadii, sq(w * 0.68, h * 0.56, h * 1.02), rotation: spec.rot + turn + t * 0.45),
+          Paint()..color = fill,
+        );
+        canvas.drawPath(
+          shapePath(
+            shapeRadii(spec.accent),
+            sq(w * 0.2, h * 0.3, h * (0.34 + 0.04 * t)),
+            rotation: spec.accentRot - turn * 1.6,
+          ),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = math.max(1.5, h / 70)
@@ -177,9 +212,16 @@ class CourseArtPainter extends CustomPainter {
         );
       case 1: // pair: two overlapping forms inside faint concentric rings
         _rings(canvas, Offset(w * 0.42, h * 0.55), h * 0.2, on.withValues(alpha: 0.1), h / 9);
-        canvas.drawPath(shapePath(mainRadii, sq(w * 0.4, h * 0.56, h * 0.86), rotation: spec.rot + turn + t * 0.4), Paint()..color = fill);
         canvas.drawPath(
-          shapePath(shapeRadii(spec.partner == spec.main ? spec.accent : spec.accent), sq(w * 0.7, h * 0.42, h * 0.62), rotation: spec.accentRot - turn - t * 0.6),
+          shapePath(mainRadii, sq(w * 0.4, h * 0.56, h * 0.86), rotation: spec.rot + turn + t * 0.4),
+          Paint()..color = fill,
+        );
+        canvas.drawPath(
+          shapePath(
+            shapeRadii(spec.partner == spec.main ? spec.accent : spec.accent),
+            sq(w * 0.7, h * 0.42, h * 0.62),
+            rotation: spec.accentRot - turn - t * 0.6,
+          ),
           Paint()..color = alt.withValues(alpha: 0.88),
         );
       case 2: // cluster: a small constellation of mixed shapes
@@ -188,15 +230,31 @@ class CourseArtPainter extends CustomPainter {
           final (shape, x, y, d, c) = spec.cluster[i];
           final colour = [fill, alt, on.withValues(alpha: 0.22)][c];
           final radii = i == 1 ? mainRadii : shapeRadii(shape);
-          canvas.drawPath(shapePath(radii, sq(w * x, h * y, h * d * (i == 1 ? 1 + 0.12 * t : 1)), rotation: spec.rot * (i + 1) + turn * (i.isEven ? 1 : -1)), Paint()..color = colour);
+          canvas.drawPath(
+            shapePath(
+              radii,
+              sq(w * x, h * y, h * d * (i == 1 ? 1 + 0.12 * t : 1)),
+              rotation: spec.rot * (i + 1) + turn * (i.isEven ? 1 : -1),
+            ),
+            Paint()..color = colour,
+          );
         }
       default: // peek: a huge form bleeding off the corner with a nested echo
         _lines(canvas, Size(w * 0.55, h * 0.55), on.withValues(alpha: 0.1), h / 10);
         final big = sq(w * 0.86, h * 0.98, h * 1.7);
         canvas.drawPath(shapePath(mainRadii, big, rotation: spec.rot + turn + t * 0.3), Paint()..color = fill);
-        canvas.drawPath(shapePath(mainRadii, Rect.fromCenter(center: big.center, width: big.width * 0.56, height: big.height * 0.56), rotation: spec.rot - turn + t * 0.9),
-            Paint()..color = bg.withValues(alpha: 0.9));
-        canvas.drawPath(shapePath(shapeRadii(spec.accent), sq(w * 0.2, h * 0.32, h * 0.26), rotation: spec.accentRot + turn), Paint()..color = alt);
+        canvas.drawPath(
+          shapePath(
+            mainRadii,
+            Rect.fromCenter(center: big.center, width: big.width * 0.56, height: big.height * 0.56),
+            rotation: spec.rot - turn + t * 0.9,
+          ),
+          Paint()..color = bg.withValues(alpha: 0.9),
+        );
+        canvas.drawPath(
+          shapePath(shapeRadii(spec.accent), sq(w * 0.2, h * 0.32, h * 0.26), rotation: spec.accentRot + turn),
+          Paint()..color = alt,
+        );
     }
     canvas.restore();
   }
@@ -230,7 +288,8 @@ class CourseArtPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CourseArtPainter o) => o.t != t || o.spin != spin || o.s != s || o.spec != spec || o.layout != layout;
+  bool shouldRepaint(CourseArtPainter o) =>
+      o.t != t || o.spin != spin || o.s != s || o.spec != spec || o.layout != layout;
 }
 
 /// Small status markers for local artifacts.
@@ -248,21 +307,28 @@ class AssetBadges extends StatelessWidget {
       if (segments > 0 || assets.contains('transcript')) (Icons.subject_rounded, l10n.assetTranscript),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
-    return Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
-      for (final (icon, label) in items)
-        Tooltip(
-          message: l10n.courseDownloadedKind(label),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: BorderRadius.circular(Corners.xs)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 12, color: cs.onTertiaryContainer),
-              const SizedBox(width: 3),
-              Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onTertiaryContainer)),
-            ]),
+    return Wrap(
+      spacing: Space.xs,
+      runSpacing: Space.xs,
+      children: [
+        for (final (icon, label) in items)
+          Tooltip(
+            message: l10n.courseDownloadedKind(label),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: BorderRadius.circular(Corners.xs)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 12, color: cs.onTertiaryContainer),
+                  const SizedBox(width: 3),
+                  Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onTertiaryContainer)),
+                ],
+              ),
+            ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -278,15 +344,25 @@ class JobProgressLine extends StatelessWidget {
       if (job.stage.isNotEmpty) job.stage,
       if (job.speed > 0) fmtSpeed(job.speed),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      TweenAnimationBuilder<double>(
-        tween: Tween(end: job.state == 'queued' ? 0 : job.progress),
-        duration: Motion.durationOf(context, Motion.medium2),
-        curve: Motion.standard,
-        builder: (_, v, _) => LinearProgressIndicator(value: job.state == 'queued' ? null : v, borderRadius: BorderRadius.circular(4)),
-      ),
-      const SizedBox(height: 4),
-      Text(parts.join(' · '), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: job.state == 'queued' ? 0 : job.progress),
+          duration: Motion.durationOf(context, Motion.medium2),
+          curve: Motion.standard,
+          builder: (_, v, _) =>
+              LinearProgressIndicator(value: job.state == 'queued' ? null : v, borderRadius: BorderRadius.circular(4)),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          parts.join(' · '),
+          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
   }
 }

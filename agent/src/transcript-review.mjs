@@ -130,10 +130,12 @@ export class TranscriptReviewer {
 		const ac = new AbortController();
 		// Publish the completion barrier before any model or context lookup can suspend.
 		const ready = Promise.resolve().then(() => this.prepare(id, ac.signal));
-		const done = ready.then(
-			({ model, info, chunks, review }) => this.run(id, model, info, chunks, review, ac.signal),
-			() => undefined, // The initiating request reports preparation errors.
-		).finally(() => this.jobs.delete(id));
+		const done = ready
+			.then(
+				({ model, info, chunks, review }) => this.run(id, model, info, chunks, review, ac.signal),
+				() => undefined, // The initiating request reports preparation errors.
+			)
+			.finally(() => this.jobs.delete(id));
 		this.jobs.set(id, { ac, ready, done });
 		try {
 			return (await ready).review;
@@ -220,7 +222,9 @@ export class TranscriptReviewer {
 												targets: chunk.targets,
 												context: chunk.context,
 												...(attempt
-													? { retry: `上次校验失败：${correction}。重新检查，原词和证据须逐字匹配。只删除不确定的建议，无问题输出 []。` }
+													? {
+															retry: `上次校验失败：${correction}。重新检查，原词和证据须逐字匹配。只删除不确定的建议，无问题输出 []。`,
+														}
 													: {}),
 											}),
 										},
@@ -261,7 +265,8 @@ export class TranscriptReviewer {
 		} catch (e) {
 			const state = signal.aborted ? "cancelled" : "error";
 			// Provider diagnostics may contain request headers; persist a bounded generic error.
-			const error = state === "cancelled" ? "已取消，已检查部分的旁注仍保留" : "无法完成审校，请检查模型服务后重试；已保存部分结果";
+			const error =
+				state === "cancelled" ? "已取消，已检查部分的旁注仍保留" : "无法完成审校，请检查模型服务后重试；已保存部分结果";
 			await this.call("PUT", endpoint(id), { ...review, state, error }).catch(() => {
 				// A later status read repairs a running checkpoint whose job has left.
 				console.warn("无法保存审校结束状态，请重新打开审校页面。");

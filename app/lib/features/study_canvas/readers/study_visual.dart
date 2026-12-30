@@ -15,9 +15,7 @@ bool studyVisualBindingChanged(String id, Map before, Map after) {
   if (id == 'selected-ink') {
     return jsonEncode(before['selection']) != jsonEncode(after['selection']);
   }
-  final object = id == 'lecture-video'
-      ? 'lecture'
-      : id.replaceFirst(RegExp(r'^object-'), '');
+  final object = id == 'lecture-video' ? 'lecture' : id.replaceFirst(RegExp(r'^object-'), '');
   if (!(after['objects'] as List? ?? []).contains(object)) return true;
   Object? scope(Map q) {
     final selection = (q['selections'] as Map?)?[object] ?? q['selection'];
@@ -41,10 +39,7 @@ Future<Map<String, dynamic>> restoreStudyVisual(
 }) async {
   final path = source['image_path'];
   final region = (source['anchor'] as Map?)?['region'];
-  if (path is! String ||
-      path.isEmpty ||
-      region is! List ||
-      region.length != 4) {
+  if (path is! String || path.isEmpty || region is! List || region.length != 4) {
     throw FormatException(l10n.studyVisualExpired);
   }
   if (region.any((v) => v is! num)) {
@@ -82,26 +77,12 @@ Future<Map<String, dynamic>> restoreStudyVisual(
         : cardSize;
     final area = cardSize == null
         ? ui.Offset.zero & originalSize
-        : ui.Rect.fromLTWH(
-            0,
-            36,
-            originalSize.width,
-            math.max(1, originalSize.height - 36),
-          );
+        : ui.Rect.fromLTWH(0, 36, originalSize.width, math.max(1, originalSize.height - 36));
     final fit = math.min(area.width / image.width, area.height / image.height);
-    final destination = ui.Rect.fromCenter(
-      center: area.center,
-      width: image.width * fit,
-      height: image.height * fit,
-    );
+    final destination = ui.Rect.fromCenter(center: area.center, width: image.width * fit, height: image.height * fit);
     final width = turns.isOdd ? originalSize.height : originalSize.width;
     final height = turns.isOdd ? originalSize.width : originalSize.height;
-    final crop = ui.Rect.fromLTWH(
-      r[0] * width,
-      r[1] * height,
-      r[2] * width,
-      r[3] * height,
-    );
+    final crop = ui.Rect.fromLTWH(r[0] * width, r[1] * height, r[2] * width, r[3] * height);
     for (final edge in [1200.0, 900.0, 600.0, 320.0]) {
       final scale = math.min(1.0, edge / math.max(crop.width, crop.height));
       final w = math.max(1, (crop.width * scale).round());
@@ -142,12 +123,7 @@ Future<Map<String, dynamic>> restoreStudyVisual(
         return {
           'source_id': source['id'],
           'mime_type': 'image/png',
-          'data': base64Encode(
-            encoded.buffer.asUint8List(
-              encoded.offsetInBytes,
-              encoded.lengthInBytes,
-            ),
-          ),
+          'data': base64Encode(encoded.buffer.asUint8List(encoded.offsetInBytes, encoded.lengthInBytes)),
         };
       }
     }

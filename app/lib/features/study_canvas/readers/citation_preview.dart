@@ -33,21 +33,13 @@ class CitationPreview extends StatelessWidget {
       child: GlassSurface(
         depth: GlassDepth.float,
         radius: Corners.md,
-        padding: const EdgeInsets.fromLTRB(
-          Space.md,
-          Space.sm,
-          Space.md,
-          Space.sm,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              [
-                if (label.isNotEmpty && label != locator) label,
-                locator,
-              ].join(' · '),
+              [if (label.isNotEmpty && label != locator) label, locator].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
@@ -56,12 +48,7 @@ class CitationPreview extends StatelessWidget {
               const SizedBox(height: Space.xs),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  border: BorderDirectional(
-                    start: BorderSide(
-                      color: cs.primary.withValues(alpha: .5),
-                      width: 2,
-                    ),
-                  ),
+                  border: BorderDirectional(start: BorderSide(color: cs.primary.withValues(alpha: .5), width: 2)),
                 ),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(start: Space.sm),

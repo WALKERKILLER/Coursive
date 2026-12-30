@@ -87,38 +87,52 @@ class _LectureApi extends Api {
     await pending?.future;
     return {};
   }
+
   final positions = <int>[];
   Completer<void>? pending;
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('a switch waits for the last native decoder before ACK',() async {
+  test('a switch waits for the last native decoder before ACK', () async {
     SharedPreferences.setMockInitialValues({});
-    final api=_LectureApi();
-    var disposed=0;
-    final decoder=_Decoder((){disposed++;})..closing=Completer<void>();
-    final player=LecturePlayer(api:api,lectureId:'course',prefs:await UiPrefs.load(),
-      attachVideo:(_)=>null,createDecoder:()=>decoder);
+    final api = _LectureApi();
+    var disposed = 0;
+    final decoder = _Decoder(() {
+      disposed++;
+    })..closing = Completer<void>();
+    final player = LecturePlayer(
+      api: api,
+      lectureId: 'course',
+      prefs: await UiPrefs.load(),
+      attachVideo: (_) => null,
+      createDecoder: () => decoder,
+    );
     await player.load();
-    var ack=false;
-    final switching=api.quiesce().then((_){ack=true;});
+    var ack = false;
+    final switching = api.quiesce().then((_) {
+      ack = true;
+    });
     await Future<void>.delayed(Duration.zero);
-    expect(ack,isFalse);
-    expect(decoder.pauses.last,isTrue);
+    expect(ack, isFalse);
+    expect(decoder.pauses.last, isTrue);
     decoder.closing!.complete();
     await switching;
-    expect(disposed,1);
+    expect(disposed, 1);
     await player.close();
-    expect(disposed,1);
+    expect(disposed, 1);
   });
   test('a delayed position write cannot keep playing after close', () async {
     SharedPreferences.setMockInitialValues({});
     final api = _LectureApi()..pending = Completer<void>();
     final decoder = _Decoder(() {});
     final player = LecturePlayer(
-      api: api, lectureId: 'course', prefs: await UiPrefs.load(),
-      initialPositionMs: 8317, attachVideo: (_) => null, createDecoder: () => decoder,
+      api: api,
+      lectureId: 'course',
+      prefs: await UiPrefs.load(),
+      initialPositionMs: 8317,
+      attachVideo: (_) => null,
+      createDecoder: () => decoder,
     );
     await player.load();
     var closed = false;
@@ -136,14 +150,20 @@ void main() {
     expect(api.positions, [8317]);
   });
 
-  test('a playable stream starts at the cited millisecond',() async {
+  test('a playable stream starts at the cited millisecond', () async {
     SharedPreferences.setMockInitialValues({});
-    final decoder=_Decoder((){});
-    final player=LecturePlayer(api:_LectureApi(),lectureId:'course',prefs:await UiPrefs.load(),initialPositionMs:8317,
-      attachVideo:(_)=>null,createDecoder:()=>decoder);
+    final decoder = _Decoder(() {});
+    final player = LecturePlayer(
+      api: _LectureApi(),
+      lectureId: 'course',
+      prefs: await UiPrefs.load(),
+      initialPositionMs: 8317,
+      attachVideo: (_) => null,
+      createDecoder: () => decoder,
+    );
     await player.load();
-    expect(decoder.opened.single.uri,'memory://one');
-    expect(decoder.opened.single.start?.inMilliseconds,8317);
+    expect(decoder.opened.single.uri, 'memory://one');
+    expect(decoder.opened.single.start?.inMilliseconds, 8317);
     await player.close();
   });
   test('only explicit picture-in-picture owns a second decoder, and handoff releases both angles', () async {
@@ -152,7 +172,10 @@ void main() {
     int live = 0, peak = 0;
     final prefs = await UiPrefs.load();
     LecturePlayer controller() => LecturePlayer(
-      api: _LectureApi(), lectureId: 'course', opensInCanvas: true, prefs: prefs,
+      api: _LectureApi(),
+      lectureId: 'course',
+      opensInCanvas: true,
+      prefs: prefs,
       attachVideo: (_) => null,
       createDecoder: () {
         live++;

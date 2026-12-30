@@ -91,10 +91,7 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
       return;
     }
     if (!mounted || d != owner.document || !context.mounted) return;
-    if (chips.any((c) => c['kind'] == 'region') ||
-        snapshots.isNotEmpty ||
-        core.files.isNotEmpty ||
-        !visuals) {
+    if (chips.any((c) => c['kind'] == 'region') || snapshots.isNotEmpty || core.files.isNotEmpty || !visuals) {
       open();
       owner.toast(l10n.inkCopyExisting);
       return;
@@ -563,10 +560,7 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
             for (final row in lessonMatches)
               ListTile(
                 dense: true,
-                leading: Icon(
-                  row['kind'] == 'lesson' ? Icons.ondemand_video : Icons.picture_as_pdf_outlined,
-                  size: 16,
-                ),
+                leading: Icon(row['kind'] == 'lesson' ? Icons.ondemand_video : Icons.picture_as_pdf_outlined, size: 16),
                 title: Text('${row['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 onTap: () => _finishMention({
                   'id': studyId(),

@@ -58,10 +58,7 @@ class _ModelPickerState extends State<_ModelPicker> {
     }
     return SafeArea(
       child: SizedBox(
-        height: (MediaQuery.sizeOf(context).height * .78 - MediaQuery.viewInsetsOf(context).bottom).clamp(
-          180.0,
-          720.0,
-        ),
+        height: (MediaQuery.sizeOf(context).height * .78 - MediaQuery.viewInsetsOf(context).bottom).clamp(180.0, 720.0),
         child: Column(
           children: [
             Padding(
@@ -79,10 +76,7 @@ class _ModelPickerState extends State<_ModelPicker> {
             Expanded(
               child: groups.isEmpty
                   ? Center(
-                      child: Text(
-                        l10n.modelsNoneAvailable,
-                        style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                      ),
+                      child: Text(l10n.modelsNoneAvailable, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                     )
                   : ListView(
                       key: const ValueKey('model-picker-list'),
@@ -107,10 +101,7 @@ class _ModelPickerState extends State<_ModelPicker> {
                           if (p['id'] == 'antigravity-cli')
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                              child: Text(
-                                '${l10n.modelsCliCloud}。${l10n.modelsCliCloudDetails}',
-                                style: tt.bodySmall,
-                              ),
+                              child: Text('${l10n.modelsCliCloud}。${l10n.modelsCliCloudDetails}', style: tt.bodySmall),
                             ),
                           for (final m in ms)
                             ListTile(

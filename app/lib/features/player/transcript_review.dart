@@ -9,12 +9,7 @@ import '../../widgets/reading_selection_menu.dart';
 import '../../widgets/states.dart';
 
 class TranscriptReviewBar extends StatefulWidget {
-  const TranscriptReviewBar({
-    super.key,
-    required this.lectureId,
-    required this.call,
-    required this.onChanged,
-  });
+  const TranscriptReviewBar({super.key, required this.lectureId, required this.call, required this.onChanged});
   final String lectureId;
   final ApiCall call;
   final void Function(Map<String, dynamic> review, bool visible) onChanged;
@@ -28,10 +23,8 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
   String? _error;
   Timer? _poll;
   int _requestVersion = 0;
-  String get _path =>
-      '/agent/transcript-review/${Uri.encodeComponent(widget.lectureId)}';
-  bool get _running =>
-      _review['state'] == 'running' && _review['stale'] != true;
+  String get _path => '/agent/transcript-review/${Uri.encodeComponent(widget.lectureId)}';
+  bool get _running => _review['state'] == 'running' && _review['stale'] != true;
   @override
   void initState() {
     super.initState();
@@ -73,14 +66,8 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
         title: Text(l10n.reviewStart),
         content: Text(l10n.reviewConsent),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(l10n.reviewStart),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.reviewStart)),
         ],
       ),
     );
@@ -104,14 +91,9 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
 
   String _status() {
     if (_review['stale'] == true) return l10n.reviewStale;
-    final n = (_review['suggestions'] as List? ?? [])
-        .where((s) => s['dismissed'] != true)
-        .length;
+    final n = (_review['suggestions'] as List? ?? []).where((s) => s['dismissed'] != true).length;
     return switch (_review['state']) {
-      'running' => l10n.reviewProgress(
-        (_review['completed'] ?? 0) as Object,
-        (_review['total'] ?? 0) as Object,
-      ),
+      'running' => l10n.reviewProgress((_review['completed'] ?? 0) as Object, (_review['total'] ?? 0) as Object),
       'completed' => l10n.reviewCompleted(n),
       'cancelled' => l10n.reviewCancelled,
       'error' => l10n.reviewFailed,
@@ -139,16 +121,8 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
                     ? () => _action('DELETE')
                     : _start,
                 icon: _busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        _running
-                            ? Icons.stop_circle_outlined
-                            : Icons.spellcheck_rounded,
-                      ),
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(_running ? Icons.stop_circle_outlined : Icons.spellcheck_rounded),
                 label: Text(_running ? l10n.reviewCancel : l10n.reviewStart),
               ),
               FilterChip(
@@ -159,42 +133,27 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
                   widget.onChanged(_review, v);
                 },
               ),
-              IconButton(
-                tooltip: l10n.commonRetry,
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
+              IconButton(tooltip: l10n.commonRetry, onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
             ],
           ),
-          Text(
-            _status(),
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          Text(_status(), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
           if (((_review['rejected'] as num?) ?? 0) > 0)
             Text(
               l10n.reviewFiltered((_review['rejected'] as num).toInt()),
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           if (_review['model'] != null)
             Text(
               l10n.reviewModel('${_review['model']}'),
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           if (_running)
             LinearProgressIndicator(
               value: ((_review['total'] as num?) ?? 0) > 0
-                  ? ((_review['completed'] as num?) ?? 0) /
-                        (_review['total'] as num)
+                  ? ((_review['completed'] as num?) ?? 0) / (_review['total'] as num)
                   : null,
             ),
-          if (_error != null)
-            Text(
-              l10n.reviewLoadFailed(_error!),
-              style: TextStyle(color: cs.error),
-            ),
+          if (_error != null) Text(l10n.reviewLoadFailed(_error!), style: TextStyle(color: cs.error)),
         ],
       ),
     );
@@ -229,11 +188,7 @@ class ReviewedTranscriptText extends StatelessWidget {
                   text.split('${a['original']}').length == 2,
             )
             .toList()
-          ..sort(
-            (a, b) => text
-                .indexOf('${a['original']}')
-                .compareTo(text.indexOf('${b['original']}')),
-          );
+          ..sort((a, b) => text.indexOf('${a['original']}').compareTo(text.indexOf('${b['original']}')));
     final spans = <InlineSpan>[];
     void original(String part) {
       if (query.isEmpty) {
@@ -248,10 +203,7 @@ class ReviewedTranscriptText extends StatelessWidget {
         spans.add(
           TextSpan(
             text: query,
-            style: TextStyle(
-              backgroundColor: cs.tertiaryContainer,
-              color: cs.onTertiaryContainer,
-            ),
+            style: TextStyle(backgroundColor: cs.tertiaryContainer, color: cs.onTertiaryContainer),
           ),
         );
         at = pos + query.length;
@@ -289,11 +241,7 @@ class ReviewedTranscriptText extends StatelessWidget {
               for (final a in valid)
                 ActionChip(
                   avatar: const Icon(Icons.info_outline_rounded, size: 14),
-                  label: Text(
-                    '${a['original']} → ${a['guess']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  label: Text('${a['original']} → ${a['guess']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   onPressed: () => _details(context, a),
                 ),
             ],
@@ -310,24 +258,12 @@ class ReviewedTranscriptText extends StatelessWidget {
         content: SingleChildScrollView(
           child: SelectionArea(
             contextMenuBuilder: readingSelectionMenu,
-            child: Text(
-              l10n.reviewDetails(
-                '${a['original']}',
-                '${a['reason']}',
-                '${a['evidence']}',
-              ),
-            ),
+            child: Text(l10n.reviewDetails('${a['original']}', '${a['reason']}', '${a['evidence']}')),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(l10n.commonClose),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(l10n.reviewDismiss),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.commonClose)),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.reviewDismiss)),
         ],
       ),
     );
@@ -336,11 +272,7 @@ class ReviewedTranscriptText extends StatelessWidget {
       await onDismiss('${a['id']}');
     } catch (e) {
       if (context.mounted) {
-        showToast(
-          context,
-          l10n.reviewLoadFailed(e.toString()),
-          kind: ToastKind.error,
-        );
+        showToast(context, l10n.reviewLoadFailed(e.toString()), kind: ToastKind.error);
       }
     }
   }

@@ -25,8 +25,7 @@ class CameraController {
 
   Size viewport = const Size(1000, 700);
   int? _frame;
-  late final fly = AnimationController.unbounded(vsync: vsync)
-    ..addListener(() => _flyStep?.call());
+  late final fly = AnimationController.unbounded(vsync: vsync)..addListener(() => _flyStep?.call());
   void Function()? _flyStep;
   CameraFlight? _flight;
   bool get animating => _flight != null || _glide != null || _edge != null;
@@ -42,38 +41,23 @@ class CameraController {
     }
   }
 
-  void _rememberWheel(StudyDocument d) =>
-      _trail(d).remember((d.camera, d.zoom), continuous: _clock.elapsed);
+  void _rememberWheel(StudyDocument d) => _trail(d).remember((d.camera, d.zoom), continuous: _clock.elapsed);
 
-  bool canVisit(StudyDocument d,bool forward) {
-    final pending=_visiting;
-    final current=pending!=null&&identical(pending.$1,d)?pending.$2:(d.camera,d.zoom);
-    return _trail(d).canVisit(current,forward);
+  bool canVisit(StudyDocument d, bool forward) {
+    final pending = _visiting;
+    final current = pending != null && identical(pending.$1, d) ? pending.$2 : (d.camera, d.zoom);
+    return _trail(d).canVisit(current, forward);
   }
 
-  bool visit(
-    StudyDocument d, {
-    required bool forward,
-    required bool reduceMotion,
-    required bool Function() isCurrent,
-  }) {
+  bool visit(StudyDocument d, {required bool forward, required bool reduceMotion, required bool Function() isCurrent}) {
     if (!isCurrent()) return false;
     // A second navigation key can arrive before the first animation ticks.
     // Exchange whole stops, never a frame between two stops.
     final pending = _visiting;
-    final current = pending != null && identical(pending.$1, d)
-        ? pending.$2
-        : (d.camera, d.zoom);
+    final current = pending != null && identical(pending.$1, d) ? pending.$2 : (d.camera, d.zoom);
     final next = _trail(d).visit(current, forward: forward);
     if (next == null) return false;
-    flyTo(
-      d,
-      next.$1,
-      next.$2,
-      reduceMotion: reduceMotion,
-      isCurrent: isCurrent,
-      record: false,
-    );
+    flyTo(d, next.$1, next.$2, reduceMotion: reduceMotion, isCurrent: isCurrent, record: false);
     if (_flight != null) _visiting = (d, next);
     return true;
   }
@@ -91,9 +75,7 @@ class CameraController {
       _glide?.call(time);
       final move = _edge;
       if (move != null) {
-        final dt = _edgeTime == null
-            ? 0.0
-            : ((time - _edgeTime!).inMicroseconds / 1e6).clamp(0.0, .032);
+        final dt = _edgeTime == null ? 0.0 : ((time - _edgeTime!).inMicroseconds / 1e6).clamp(0.0, .032);
         _edgeTime = time;
         if (move(dt)) {
           queueFrame();
@@ -112,12 +94,7 @@ class CameraController {
     _edgeTime = null;
   }
 
-  void trackEdge(
-    StudyDocument d,
-    Offset local, {
-    required bool Function() active,
-    required VoidCallback reproject,
-  }) {
+  void trackEdge(StudyDocument d, Offset local, {required bool Function() active, required VoidCallback reproject}) {
     if (edgeVelocity(local, viewport) == Offset.zero) {
       stopEdge();
       return;
@@ -180,8 +157,7 @@ class CameraController {
   // A pinch handoff starts with the surviving finger, never the lifted one.
   void startTracking(PointerDeviceKind kind, TargetPlatform platform, Offset at, Duration time) {
     interrupt();
-    if (kind != PointerDeviceKind.touch ||
-        (platform != TargetPlatform.android && platform != TargetPlatform.iOS)) {
+    if (kind != PointerDeviceKind.touch || (platform != TargetPlatform.android && platform != TargetPlatform.iOS)) {
       return;
     }
     _velocity = VelocityTracker.withKind(kind)..addPosition(time, at);
@@ -206,9 +182,7 @@ class CameraController {
       return;
     }
     final estimate = tracker.getVelocityEstimate();
-    if (estimate == null ||
-        estimate.duration.inMilliseconds < 20 ||
-        estimate.offset.distance < 10) {
+    if (estimate == null || estimate.duration.inMilliseconds < 20 || estimate.offset.distance < 10) {
       return;
     }
     final velocity = estimate.pixelsPerSecond;
@@ -242,10 +216,7 @@ class CameraController {
     required bool reduceMotion,
     required bool Function() isCurrent,
   }) {
-    if (!delta.isFinite ||
-        !focus.isFinite ||
-        delta == Offset.zero ||
-        (zooming && delta.dy == 0)) {
+    if (!delta.isFinite || !focus.isFinite || delta == Offset.zero || (zooming && delta.dy == 0)) {
       return;
     }
     final steps = windows ? wheelSteps(delta) : 0.0;
@@ -257,17 +228,14 @@ class CameraController {
     }
     final world = ViewportTransform.of(d).world(focus);
     if (steps == 0) {
-      final target = (d.zoom * math.exp((-delta.dy * .002).clamp(-6.0, 6.0)))
-          .clamp(.05, 8.0);
+      final target = (d.zoom * math.exp((-delta.dy * .002).clamp(-6.0, 6.0))).clamp(.05, 8.0);
       if (target == d.zoom) return;
       _rememberWheel(d);
       interrupt();
       anchor(d, world, focus, target);
       return;
     }
-    final base = _wheelFocus == focus && _wheelDirection == steps.sign
-        ? _wheelTarget ?? d.zoom
-        : d.zoom;
+    final base = _wheelFocus == focus && _wheelDirection == steps.sign ? _wheelTarget ?? d.zoom : d.zoom;
     final target = (base * math.pow(1.14, -steps)).clamp(.05, 8.0);
     if (target == d.zoom) return;
     _rememberWheel(d);
@@ -353,8 +321,7 @@ class CameraController {
 /// Immutable snapshot of camera translation and uniform scale for one frame.
 class ViewportTransform {
   const ViewportTransform(this.camera, this.zoom) : assert(zoom > 0);
-  factory ViewportTransform.of(DocumentModel model) =>
-      ViewportTransform(model.camera, model.zoom);
+  factory ViewportTransform.of(DocumentModel model) => ViewportTransform(model.camera, model.zoom);
   final Offset camera;
   final double zoom;
   Offset world(Offset screen) => (screen - camera) / zoom;

@@ -30,7 +30,11 @@ mixin StudyAnchorNavigation on EvidenceBase {
     if (d != _indexed || d.edit != _edit) {
       _indexed = d;
       _edit = d.edit;
-      _graph = AnchorGraph(d.cards.where((c) => d.visible(c.layer)), canvasId: widget.canvasId,connections:d.connections);
+      _graph = AnchorGraph(
+        d.cards.where((c) => d.visible(c.layer)),
+        canvasId: widget.canvasId,
+        connections: d.connections,
+      );
     }
     return _graph;
   }
@@ -44,8 +48,8 @@ mixin StudyAnchorNavigation on EvidenceBase {
 
   @override
   StudyAnchor? anchorAt(Locator point, String edgeId) {
-    if (point.kind=='ink' && point.strokeIds.every((id)=>document?.strokeById(id)!=null)){
-      return StudyAnchor(id:edgeId,objectId:'',kind:'ink',strokeIds:point.strokeIds,inkRegion:point.region);
+    if (point.kind == 'ink' && point.strokeIds.every((id) => document?.strokeById(id) != null)) {
+      return StudyAnchor(id: edgeId, objectId: '', kind: 'ink', strokeIds: point.strokeIds, inkRegion: point.region);
     }
     final c = _card(point);
     if (c == null) return null;
@@ -143,11 +147,11 @@ mixin StudyAnchorNavigation on EvidenceBase {
       if (tap) _jump(edge);
       return;
     }
-    if (edge.target.canvasId.isNotEmpty && edge.target.canvasId!=widget.canvasId){
-      if(tap)openRef(context,CanvasRef.at(widget.canvasId,edge.target));
+    if (edge.target.canvasId.isNotEmpty && edge.target.canvasId != widget.canvasId) {
+      if (tap) openRef(context, CanvasRef.at(widget.canvasId, edge.target));
       return;
     }
-    if (edge.target.kind!='ink' && _card(edge.target) == null) {
+    if (edge.target.kind != 'ink' && _card(edge.target) == null) {
       if (tap) toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
       return;
     }

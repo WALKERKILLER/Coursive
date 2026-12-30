@@ -13,17 +13,24 @@ import 'scope/canvas_ports.dart';
 mixin DrawerFrame<W extends StatefulWidget> on CanvasDrawerBase<W> {
   VoidCallback? get onWidthChanged;
   double? _dragWidth;
-  @override double prefWidth = 0;
-  @override bool resizing = false;
-  @override bool resizeHover = false;
+  @override
+  double prefWidth = 0;
+  @override
+  bool resizing = false;
+  @override
+  bool resizeHover = false;
   final _turnKeys = <String, GlobalKey>{};
-  @override String? anchorTurnId;
-  @override bool showScrollDown = false;
+  @override
+  String? anchorTurnId;
+  @override
+  bool showScrollDown = false;
 
-  @override GlobalKey turnKey(String id) => _turnKeys.putIfAbsent(id, GlobalKey.new);
+  @override
+  GlobalKey turnKey(String id) => _turnKeys.putIfAbsent(id, GlobalKey.new);
   void forgetTurnKeys() => _turnKeys.clear();
 
-  @override double drawerWidth(double width) {
+  @override
+  double drawerWidth(double width) {
     if (width <= 420) return width;
     final maxW = math.max(360.0, math.min(680.0, width * 0.65));
     final custom = _dragWidth ?? (prefWidth > 0 ? prefWidth : null);
@@ -31,11 +38,13 @@ mixin DrawerFrame<W extends StatefulWidget> on CanvasDrawerBase<W> {
     return math.min(width, (width * .38).clamp(360.0, 420.0));
   }
 
-  @override void setResizeHover(bool hover) {
+  @override
+  void setResizeHover(bool hover) {
     if (resizeHover != hover) setState(() => resizeHover = hover);
   }
 
-  @override void resizeDrawer(double delta, double viewportWidth) {
+  @override
+  void resizeDrawer(double delta, double viewportWidth) {
     if (viewportWidth <= 420) return;
     final maxW = math.max(360.0, math.min(680.0, viewportWidth * 0.65));
     final current = drawerWidth(viewportWidth);
@@ -64,7 +73,8 @@ mixin DrawerFrame<W extends StatefulWidget> on CanvasDrawerBase<W> {
     onWidthChanged?.call();
   }
 
-  @override void finishResizeDrawer(UiPrefs? prefs) {
+  @override
+  void finishResizeDrawer(UiPrefs? prefs) {
     final next = _dragWidth;
     setState(() {
       resizing = false;
@@ -105,7 +115,8 @@ mixin DrawerFrame<W extends StatefulWidget> on CanvasDrawerBase<W> {
     }
   });
 
-  @override void scrollToBottom() {
+  @override
+  void scrollToBottom() {
     if (!mounted || !scroll.hasClients) return;
     final target = scroll.position.maxScrollExtent;
     final dur = Motion.durationOf(context, Motion.short4);
@@ -113,9 +124,7 @@ mixin DrawerFrame<W extends StatefulWidget> on CanvasDrawerBase<W> {
       scroll.jumpTo(target);
       updateScrollDown();
     } else {
-      unawaited(
-        scroll.animateTo(target, duration: dur, curve: Curves.easeOutCubic).whenComplete(updateScrollDown),
-      );
+      unawaited(scroll.animateTo(target, duration: dur, curve: Curves.easeOutCubic).whenComplete(updateScrollDown));
     }
   }
 }

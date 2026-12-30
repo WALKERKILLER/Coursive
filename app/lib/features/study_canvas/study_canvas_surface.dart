@@ -7,12 +7,7 @@ import '../../theme/prefs.dart';
 /// for dark mode (see studyPaperTone and inkOnDark); printed pages (PDF,
 /// images) keep their own light background.
 class StudyCanvasSurface extends StatelessWidget {
-  const StudyCanvasSurface({
-    super.key,
-    required this.prefs,
-    required this.child,
-    this.fullscreen = false,
-  });
+  const StudyCanvasSurface({super.key, required this.prefs, required this.child, this.fullscreen = false});
 
   final UiPrefs prefs;
   final Widget child;
@@ -23,9 +18,7 @@ class StudyCanvasSurface extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final dark = cs.brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: fullscreen || dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      value: fullscreen || dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Material(
         color: fullscreen ? Colors.black : cs.surfaceContainerLow,
         child: SafeArea(

@@ -23,20 +23,12 @@ typedef CoursewareReferenceOpener = void Function(
 });
 
 /// Loads a parsed courseware file's Markdown through daemon.
-Future<(CoursewareFile, String)> loadParsedCourseware(
-  Api api,
-  String lectureId,
-  String file,
-) async {
+Future<(CoursewareFile, String)> loadParsedCourseware(Api api, String lectureId, String file) async {
   final list = jsonList(await api.get('/api/lectures/$lectureId/courseware'))
       .map((e) => CoursewareFile((e as Map).cast<String, dynamic>()));
   var f = list.where((x) => x.path == file || x.name == file).firstOrNull;
   if (f == null && file.isNotEmpty) {
-    final aliases = jsonList(
-      await api.get('/api/lectures/$lectureId/courseware', {
-        'former_path': file,
-      }),
-    );
+    final aliases = jsonList(await api.get('/api/lectures/$lectureId/courseware', {'former_path': file}));
     if (aliases.length == 1) {
       f = CoursewareFile((aliases.single as Map).cast<String, dynamic>());
     }
@@ -45,10 +37,7 @@ Future<(CoursewareFile, String)> loadParsedCourseware(
   return readPreparedCourseware(api, f);
 }
 
-Future<(CoursewareFile, String)> readPreparedCourseware(
-  Api api,
-  CoursewareFile f,
-) async {
+Future<(CoursewareFile, String)> readPreparedCourseware(Api api, CoursewareFile f) async {
   if (!f.parsed) throw Exception(l10n.coursewareNotParsed);
   final res = await http.get(Uri.parse(api.fileUrl(f.mdPath)));
   if (res.statusCode != 200) {
@@ -67,13 +56,8 @@ Future<void> openCoursewareReader(
   Api? preparedBy,
 }) => Navigator.of(context, rootNavigator: true).push(
   MaterialPageRoute(
-    builder: (_) => _CoursewareReaderPage(
-      file: file,
-      lectureId: lectureId,
-      query: query,
-      onRef: onRef,
-      preparedBy: preparedBy,
-    ),
+    builder: (_) =>
+        _CoursewareReaderPage(file: file, lectureId: lectureId, query: query, onRef: onRef, preparedBy: preparedBy),
   ),
 );
 
@@ -98,11 +82,7 @@ class _CoursewareReaderPage extends StatefulWidget {
 class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
   late final _data = widget.preparedBy != null
       ? readPreparedCourseware(widget.preparedBy!, widget.file)
-      : loadParsedCourseware(
-          context.read<AppState>().api,
-          widget.lectureId,
-          widget.file.path,
-        );
+      : loadParsedCourseware(context.read<AppState>().api, widget.lectureId, widget.file.path);
   final _reader = MdReaderController();
   bool _search = false;
 
@@ -126,20 +106,13 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
           final doc = d == null ? null : MdDoc(d.$2);
           return LayoutBuilder(
             builder: (context, c) {
-              final tocPane =
-                  c.maxWidth >= 1040 && (doc?.headings.isNotEmpty ?? false);
+              final tocPane = c.maxWidth >= 1040 && (doc?.headings.isNotEmpty ?? false);
               final parsedBy = l10n.coursewareParsedBy(
-                widget.file.pages > 0
-                    ? l10n.coursewarePages(widget.file.pages)
-                    : '',
+                widget.file.pages > 0 ? l10n.coursewarePages(widget.file.pages) : '',
               );
               return Scaffold(
                 appBar: AppBar(
-                  title: Text(
-                    widget.file.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  title: Text(widget.file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   actions: [
                     // On a phone the title needs the room; the logo keeps the credit.
                     Tooltip(
@@ -150,20 +123,11 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(4),
-                              child: Image.asset(
-                                'assets/brands/mineru.png',
-                                width: 18,
-                                height: 18,
-                              ),
+                              child: Image.asset('assets/brands/mineru.png', width: 18, height: 18),
                             ),
                             if (!context.isCompact) ...[
                               const SizedBox(width: 6),
-                              Text(
-                                parsedBy,
-                                style: tt.labelMedium?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
+                              Text(parsedBy, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                             ],
                           ],
                         ),
@@ -184,11 +148,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                             showDragHandle: true,
                             builder: (s) => SizedBox(
                               height: MediaQuery.sizeOf(s).height * 0.6,
-                              child: ReaderToc(
-                                doc: doc,
-                                controller: _reader,
-                                onPicked: () => Navigator.pop(s),
-                              ),
+                              child: ReaderToc(doc: doc, controller: _reader, onPicked: () => Navigator.pop(s)),
                             ),
                           ),
                           icon: const Icon(Icons.toc_rounded),
@@ -229,8 +189,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                                   ReaderSearchBar(
                                     doc: doc,
                                     controller: _reader,
-                                    onClose: () =>
-                                        setState(() => _search = false),
+                                    onClose: () => setState(() => _search = false),
                                   ),
                                 Expanded(
                                   child: MarkdownReader(
@@ -239,11 +198,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                                     lectureId: widget.lectureId,
                                     baseDir: p.posix.dirname(d!.$1.mdPath),
                                     initialQuery: widget.query,
-                                    onRef: (ref) => widget.onRef(
-                                      context,
-                                      ref,
-                                      lectureId: widget.lectureId,
-                                    ),
+                                    onRef: (ref) => widget.onRef(context, ref, lectureId: widget.lectureId),
                                     maxWidth: 820,
                                   ),
                                 ),
@@ -284,11 +239,7 @@ class _CoursewarePreviewState extends State<CoursewarePreview> {
   Widget build(BuildContext context) => Column(
     children: [
       if (search)
-        ReaderSearchBar(
-          doc: doc,
-          controller: controller,
-          onClose: () => setState(() => search = false),
-        )
+        ReaderSearchBar(doc: doc, controller: controller, onClose: () => setState(() => search = false))
       else
         Align(
           alignment: AlignmentDirectional.centerEnd,
@@ -299,11 +250,7 @@ class _CoursewarePreviewState extends State<CoursewarePreview> {
           ),
         ),
       Expanded(
-        child: MarkdownReader(
-          doc: doc,
-          controller: controller,
-          allowRemoteImages: false,
-        ),
+        child: MarkdownReader(doc: doc, controller: controller, allowRemoteImages: false),
       ),
     ],
   );

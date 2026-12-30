@@ -2,6 +2,7 @@
 // canvas and its normal API. The release application never imports this entry.
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming, PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -32,7 +33,9 @@ Future<void> main() async {
     if (e.kind != PointerDeviceKind.stylus) return;
     final now = e.timeStamp.inMicroseconds;
     if (e is PointerDownEvent) {
-      moves = 0; gap = 0; previous = now;
+      moves = 0;
+      gap = 0;
+      previous = now;
       inputs.writeln('down,$now,${e.position.dx},${e.position.dy},0,0');
     } else if (e is PointerMoveEvent) {
       moves++;
@@ -46,20 +49,28 @@ Future<void> main() async {
   var pending = Future<void>.value();
   SchedulerBinding.instance.addTimingsCallback((List<FrameTiming> frames) {
     for (final f in frames) {
-      timings.writeln('${f.timestampInMicroseconds(FramePhase.vsyncStart)},'
-          '${f.buildDuration.inMicroseconds},${f.rasterDuration.inMicroseconds},'
-          '${f.totalSpan.inMicroseconds}');
+      timings.writeln(
+        '${f.timestampInMicroseconds(FramePhase.vsyncStart)},'
+        '${f.buildDuration.inMicroseconds},${f.rasterDuration.inMicroseconds},'
+        '${f.totalSpan.inMicroseconds}',
+      );
     }
     pending = pending.then((_) => timings.flush());
   });
-  runApp(MaterialApp(
-    theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
-    home: Scaffold(body: StudyCanvasSurface(
-      prefs: prefs,
-      child: StudyCanvas.notebook(
-        api: Api(url, const String.fromEnvironment('PROBE_TOKEN')),
-        id: id, name: '缩放实测', onBack: () {},
+  runApp(
+    MaterialApp(
+      theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+      home: Scaffold(
+        body: StudyCanvasSurface(
+          prefs: prefs,
+          child: StudyCanvas.notebook(
+            api: Api(url, const String.fromEnvironment('PROBE_TOKEN')),
+            id: id,
+            name: '缩放实测',
+            onBack: () {},
+          ),
+        ),
       ),
-    )),
-  ));
+    ),
+  );
 }

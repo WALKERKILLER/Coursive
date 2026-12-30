@@ -1,7 +1,9 @@
 import '../../../l10n/l10n.dart';
 import '../camera/canvas_guides.dart';
 import '../model/anchor_graph.dart';
+
 import 'package:flutter/foundation.dart';
+
 import '../scope/canvas_config.dart';
 import '../scope/canvas_ports.dart';
 import '../scope/canvas_pointer_contacts.dart';
@@ -170,11 +172,18 @@ mixin StudyTransforms on EditingBase {
       final single = session.resizesSingleCard ? session.originals.single : null;
       final frame = single?.contentRect ?? boundsOfSelection()!;
       Size resolve(Size raw, Size minimum) => grip.resolve(
-        original: frame.size, raw: raw, minimum: minimum, center: frame.center, corner: corner,
+        original: frame.size,
+        raw: raw,
+        minimum: minimum,
+        center: frame.center,
+        corner: corner,
         angle: single == null ? 0 : StudyCardTransform(single).angle,
-        centered: centered, proportional: single == null || keys.isShiftPressed,
-        enabled: !keys.isControlPressed && !keys.isMetaPressed, zoom: d.zoom,
-        neighbors: (area) => d.cardsIn(area)
+        centered: centered,
+        proportional: single == null || keys.isShiftPressed,
+        enabled: !keys.isControlPressed && !keys.isMetaPressed,
+        zoom: d.zoom,
+        neighbors: (area) => d
+            .cardsIn(area)
             .where((c) => c.onCanvas && d.visible(c.layer) && !session.cardIds.contains(c.id))
             .map((c) => c.visualBounds),
       );
@@ -187,8 +196,10 @@ mixin StudyTransforms on EditingBase {
         final scale = session.limitScale(1 + change * (centered ? 2 : 1));
         final size = resolve(frame.size * scale, frame.size * session.limitScale(0));
         final factor = session.limitScale(size.width / frame.width);
-        session.preview(scale: factor,
-            translation: centered ? (frame.center - session.pivot) * (1 - factor) : Offset.zero);
+        session.preview(
+          scale: factor,
+          translation: centered ? (frame.center - session.pivot) * (1 - factor) : Offset.zero,
+        );
       }
       final reduce = MediaQuery.disableAnimationsOf(context);
       final entered = selectionTransform.presentGuides(canvasScope.mount, canvasScope.input.cursor, reduce);
@@ -209,7 +220,8 @@ mixin StudyTransforms on EditingBase {
       session.preview(angle: snapped - selectionTransform.rotationBase);
       if (selectionTransform.angleSnap.locked != null &&
           before != selectionTransform.angleSnap.locked &&
-          !MediaQuery.disableAnimationsOf(context) && defaultTargetPlatform == TargetPlatform.android &&
+          !MediaQuery.disableAnimationsOf(context) &&
+          defaultTargetPlatform == TargetPlatform.android &&
           e.kind != PointerDeviceKind.mouse) {
         unawaited(HapticFeedback.selectionClick());
       }
@@ -252,13 +264,13 @@ mixin StudyTransforms on EditingBase {
           (e.position - drag.down).distance < drag.slop &&
           d == document &&
           d.connectionById(link.id) == link) {
-        if(link.anchorLink case final edge?){
-          final a=d.endpointBounds(link.from),b=d.endpointBounds(link.to);
-          if(a==null||b==null)return;
-          final press=canvasScope.viewport.toWorld(_surfacePoint(e.position));
-          final nearFrom=(a.center-press).distance<(b.center-press).distance;
-          final anchor=canvasScope.evidence.anchorAt(nearFrom?edge.source:edge.target,link.id);
-          if(anchor!=null)unawaited(canvasScope.evidence.focusSource(anchor));
+        if (link.anchorLink case final edge?) {
+          final a = d.endpointBounds(link.from), b = d.endpointBounds(link.to);
+          if (a == null || b == null) return;
+          final press = canvasScope.viewport.toWorld(_surfacePoint(e.position));
+          final nearFrom = (a.center - press).distance < (b.center - press).distance;
+          final anchor = canvasScope.evidence.anchorAt(nearFrom ? edge.source : edge.target, link.id);
+          if (anchor != null) unawaited(canvasScope.evidence.focusSource(anchor));
         }
         update(() => editingConnectionId = link.id);
       }
@@ -276,12 +288,15 @@ mixin StudyTransforms on EditingBase {
     final drop = _surfacePoint(e.position);
     if (!(Offset.zero & canvasScope.viewport.size).contains(drop)) return;
     final target = drag.resolve(drop);
-    final passage=target==null?null:d.passageViews[target.card.id]?.passageAt(canvasScope.viewport.toWorld(drop));
-    final valid = target != null && _commitCardLink(d, card, drag, target,passage);
+    final passage = target == null
+        ? null
+        : d.passageViews[target.card.id]?.passageAt(canvasScope.viewport.toWorld(drop));
+    final valid = target != null && _commitCardLink(d, card, drag, target, passage);
     if (MediaQuery.disableAnimationsOf(context)) return;
-    links.feedback.value = (valid
-        ? canvasScope.viewport.toScreen(StudyCardTransform(target.card).edgeCenter(target.edge))
-        : drop, valid);
+    links.feedback.value = (
+      valid ? canvasScope.viewport.toScreen(StudyCardTransform(target.card).edgeCenter(target.edge)) : drop,
+      valid,
+    );
     if (valid && defaultTargetPlatform == TargetPlatform.android && e.kind != PointerDeviceKind.mouse) {
       unawaited(HapticFeedback.lightImpact());
     }
@@ -304,20 +319,24 @@ mixin StudyTransforms on EditingBase {
     final to = moveFrom ? card.id : target.card.id;
     final fromEdge = moveFrom ? target.edge : drag.edge;
     final toEdge = moveFrom ? drag.edge : target.edge;
-    bool matches(StudyConnection c) =>
-        c.from == from && c.to == to && c.fromEdge == fromEdge && c.toEdge == toEdge;
-    if (passage==null && d.connectionsFor([from]).any(matches)) return false;
+    bool matches(StudyConnection c) => c.from == from && c.to == to && c.fromEdge == fromEdge && c.toEdge == toEdge;
+    if (passage == null && d.connectionsFor([from]).any(matches)) return false;
     final id = link?.id ?? studyId();
-    final prior=link?.anchorLink;
-    final anchor=passage==null&&prior==null?null:AnchorLink(id,
-      moveFrom?passage??Locator.cardRef(from):prior?.source??Locator.cardRef(from),
-      moveFrom?prior?.target??Locator.cardRef(to):passage??Locator.cardRef(to),
-      prior?.relation??AnchorRelation.expand,prior?.preview??l10n.studyLinkTitle);
+    final prior = link?.anchorLink;
+    final anchor = passage == null && prior == null
+        ? null
+        : AnchorLink(
+            id,
+            moveFrom ? passage ?? Locator.cardRef(from) : prior?.source ?? Locator.cardRef(from),
+            moveFrom ? prior?.target ?? Locator.cardRef(to) : passage ?? Locator.cardRef(to),
+            prior?.relation ?? AnchorRelation.expand,
+            prior?.preview ?? l10n.studyLinkTitle,
+          );
     d.checkpointConnection(id);
     if (link == null) {
-      d.connections.add(StudyConnection(id, from, to, '',anchorLink:anchor, fromEdge: fromEdge, toEdge: toEdge));
+      d.connections.add(StudyConnection(id, from, to, '', anchorLink: anchor, fromEdge: fromEdge, toEdge: toEdge));
     } else {
-      d.connections[index] = link.copy(from: from, to: to, anchorLink:anchor,fromEdge: fromEdge, toEdge: toEdge);
+      d.connections[index] = link.copy(from: from, to: to, anchorLink: anchor, fromEdge: fromEdge, toEdge: toEdge);
     }
     d.changed();
     // Keep prompt link persistence, after the drop frame and outside the input callback.
@@ -340,24 +359,35 @@ mixin StudyTransforms on EditingBase {
             final feedback = links.feedback.value;
             if (feedback == null) return const SizedBox.shrink();
             final (at, ok) = feedback;
-            return Stack(children: [
-              Positioned(left: at.dx - 15, top: at.dy - 15,
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(feedback),
-                  tween: Tween(begin: 1, end: 0), duration: const Duration(milliseconds: 160),
-                  onEnd: () {
-                    if (links.feedback.value == feedback) links.feedback.value = null;
-                  },
-                  builder: (_, t, child) => Opacity(opacity: t, child: child),
-                  child: CircleAvatar(radius: 15,
-                    backgroundColor: ok ? chrome.accent : Theme.of(context).colorScheme.error,
-                    child: Icon(ok ? Icons.check : Icons.close, color: chrome.paper, size: 17)),
-                )),
-            ]);
+            return Stack(
+              children: [
+                Positioned(
+                  left: at.dx - 15,
+                  top: at.dy - 15,
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(feedback),
+                    tween: Tween(begin: 1, end: 0),
+                    duration: const Duration(milliseconds: 160),
+                    onEnd: () {
+                      if (links.feedback.value == feedback) links.feedback.value = null;
+                    },
+                    builder: (_, t, child) => Opacity(opacity: t, child: child),
+                    child: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: ok ? chrome.accent : Theme.of(context).colorScheme.error,
+                      child: Icon(ok ? Icons.check : Icons.close, color: chrome.paper, size: 17),
+                    ),
+                  ),
+                ),
+              ],
+            );
           }
           return RepaintBoundary(
             child: _LinkPreview(
-              drag, links.tip, chrome.accent, preview,
+              drag,
+              links.tip,
+              chrome.accent,
+              preview,
               reduceMotion: MediaQuery.disableAnimationsOf(context),
             ),
           );
@@ -377,10 +407,7 @@ mixin StudyTransforms on EditingBase {
 
   @override
   StudyCard? get singleFrameCard =>
-      (!selectionReady || !cropOnly) &&
-          detail.objectId == null &&
-          selection.length == 1 &&
-          detail.strokeIds.isEmpty
+      (!selectionReady || !cropOnly) && detail.objectId == null && selection.length == 1 && detail.strokeIds.isEmpty
       ? document!.cardById(selection.single)
       : null;
 
@@ -403,8 +430,7 @@ mixin StudyTransforms on EditingBase {
     if (actions == null && !selectionReady && !showGrips && single?.positionLocked != true) {
       return const SizedBox.shrink();
     }
-    final card =
-        (canvasScope.tools.activeTool == StudyTool.select || canvasScope.tools.activeTool == StudyTool.region)
+    final card = (canvasScope.tools.activeTool == StudyTool.select || canvasScope.tools.activeTool == StudyTool.region)
         ? single
         : null;
     // Only positions change during a preview. Scope listeners and decoration
@@ -438,9 +464,7 @@ mixin StudyTransforms on EditingBase {
           session,
           if (cropOnly) canvasScope.input.cursor,
         ]),
-        child: actions == null
-            ? null
-            : Visibility(visible: session == null, maintainState: true, child: actions),
+        child: actions == null ? null : Visibility(visible: session == null, maintainState: true, child: actions),
         builder: (_, bar) => _screenTransformFrame(d, corners(), card, bar, targets),
       ),
     );
@@ -469,7 +493,9 @@ mixin StudyTransforms on EditingBase {
       child: MouseRegion(
         cursor: corner == null
             ? SystemMouseCursors.grab
-            : corner.isEven ? SystemMouseCursors.resizeUpLeftDownRight : SystemMouseCursors.resizeUpRightDownLeft,
+            : corner.isEven
+            ? SystemMouseCursors.resizeUpLeftDownRight
+            : SystemMouseCursors.resizeUpRightDownLeft,
         child: Center(
           child: Container(
             width: corner == null ? 28 : 12,
@@ -551,8 +577,7 @@ mixin StudyTransforms on EditingBase {
     final direction = top - screenBounds.center;
     final gripDistance = links.isNotEmpty ? 46.0 : 32.0;
     final grip =
-        top +
-        (direction.distance < 1 ? Offset(0, -gripDistance) : direction / direction.distance * gripDistance);
+        top + (direction.distance < 1 ? Offset(0, -gripDistance) : direction / direction.distance * gripDistance);
     Rect target(Offset p) => Rect.fromCircle(center: p, radius: _hitRadius);
     return Stack(
       alignment: Alignment.topLeft,
@@ -563,7 +588,7 @@ mixin StudyTransforms on EditingBase {
         for (var i = 0; i < links.length; i++)
           _targetAt(studyLinkTarget(points, i, resize.isEmpty ? 0 : _hitRadius), links[i]),
         if (rotation != null) _targetAt(target(grip), rotation),
-        if (bar != null && (card == null || compactActionRect(d,card)==null))
+        if (bar != null && (card == null || compactActionRect(d, card) == null))
           SizedBox.expand(
             child: CustomSingleChildLayout(
               delegate: CanvasFloatingLayout(screenBounds, canvasScope.bars.topBarsBottom, [
@@ -581,11 +606,7 @@ mixin StudyTransforms on EditingBase {
             child: _angleLabel('${size.width.round()} × ${size.height.round()}'),
           ),
         if (selectionTransform.rotationLabel != null)
-          Positioned(
-            left: grip.dx + 24,
-            top: grip.dy - 16,
-            child: _angleLabel(selectionTransform.rotationLabel!),
-          ),
+          Positioned(left: grip.dx + 24, top: grip.dy - 16, child: _angleLabel(selectionTransform.rotationLabel!)),
       ],
     );
   }
@@ -613,7 +634,11 @@ class _LinkPreviewState extends State<_LinkPreview> with SingleTickerProviderSta
   void _updateHint() {
     final (port, locked) = widget.hint;
     lastPort = port ?? lastPort;
-    final next = port == null ? 0.0 : locked ? 1.0 : .45;
+    final next = port == null
+        ? 0.0
+        : locked
+        ? 1.0
+        : .45;
     if (widget.reduceMotion || goal == null) {
       intensity.value = next;
     } else if (next != goal) {
@@ -665,12 +690,15 @@ class _CardLinkPreviewPainter extends CustomPainter {
     Offset screen(Offset world) => world * d.zoom + d.camera;
     final fixed = screen(StudyCardTransform(drag.card!).edgeCenter(drag.edge));
     var tip = target == null ? position : screen(StudyCardTransform(target.card).edgeCenter(target.edge));
-    final view=d.passageViews[target?.card.id];
-    final p=view?.passageAt((position-d.camera)/d.zoom);
-    final r=p==null?null:view?.passageRect(p);
-    if(r!=null){
-      canvas.drawRect(Rect.fromPoints(screen(r.topLeft),screen(r.bottomRight)).inflate(3),Paint()..color=accent.withValues(alpha:.2));
-      tip=screen(r.center);
+    final view = d.passageViews[target?.card.id];
+    final p = view?.passageAt((position - d.camera) / d.zoom);
+    final r = p == null ? null : view?.passageRect(p);
+    if (r != null) {
+      canvas.drawRect(
+        Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight)).inflate(3),
+        Paint()..color = accent.withValues(alpha: .2),
+      );
+      tip = screen(r.center);
     }
     final fixedCenter = screen(drag.card!.rect.center);
     final movingCenter = target == null ? null : screen(target.card.rect.center);

@@ -1,6 +1,6 @@
 import { CORE, discoveryTool } from "./tool-discovery.mjs";
 export { CORE, GROUPS } from "./tool-discovery.mjs";
-import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
+import { ExecutionContext, ToolRegistry } from "./tool-registry/index.mjs";
 // Tools the resident assistant can call. All data comes from daemon; the
 // assistant reads and organizes here, and operates the app with the tools in
 // operate.mjs.
@@ -10,7 +10,17 @@ import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 // context of every request.
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, get, lectureCanvasId, readStudyCanvas, readNotebookCanvas, withScheduledAccess, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
+import {
+	api,
+	get,
+	lectureCanvasId,
+	readStudyCanvas,
+	readNotebookCanvas,
+	withScheduledAccess,
+	saveConfirmedTimeline,
+	scheduleItemPath,
+	timelinePath,
+} from "./daemon.mjs";
 import { checkQuiz } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
 import { draftTimeline } from "./timeline.mjs";
@@ -30,7 +40,7 @@ const json = (v) => JSON.stringify(v, null, 1);
 const enc = encodeURIComponent;
 
 const GUIDE = {
- setup: `首页 → 功能准备及设置 → 诊断可检查组件。在线播放按需缓冲，不必先下载整段视频；离线播放需下载。转写复用本地视频，没有时获取临时音视频，再用 ffmpeg 提取音频。导入本地视频还需 ffprobe。画布 PDF 导入在 macOS 使用随应用安装的 PDFKit 辅助程序，在 Windows 使用随应用安装的 PDFium，在 Linux 和 Android 使用 pdfinfo、pdftoppm、pdftotext。遇到导入失败先检查 pdf_backend 的诊断。助手运行环境和模型配置分开检查；看图还需支持图像的模型或视觉模型。media_tools 只表示可执行文件存在，不代表模型、网络或解码已验证。缺失字段表示未检查。`,
+	setup: `首页 → 功能准备及设置 → 诊断可检查组件。在线播放按需缓冲，不必先下载整段视频；离线播放需下载。转写复用本地视频，没有时获取临时音视频，再用 ffmpeg 提取音频。导入本地视频还需 ffprobe。画布 PDF 导入在 macOS 使用随应用安装的 PDFKit 辅助程序，在 Windows 使用随应用安装的 PDFium，在 Linux 和 Android 使用 pdfinfo、pdftoppm、pdftotext。遇到导入失败先检查 pdf_backend 的诊断。助手运行环境和模型配置分开检查；看图还需支持图像的模型或视觉模型。media_tools 只表示可执行文件存在，不代表模型、网络或解码已验证。缺失字段表示未检查。`,
 	overview: `Coursive 是录播课程的桌面/移动学习客户端。课程来自本机导入的视频，或来自已安装的来源插件。主要页面：
 - 首页：继续观看、即将到来的日程、最近课程、下载动态。
 - 课程：全部课程（可置顶、改别名、设颜色），点进课程看节次列表，可多选批量下载。
@@ -80,18 +90,25 @@ async function groundQuote(p, conv) {
 	const q = squash(p.quote);
 	if (q.length < 4) throw new Error("quote 太短：请逐字摘录提到这件事和日期的原话");
 	if (!DATE_RE.test(p.quote)) {
-		throw new Error("原话里没有明确的日期（如“10月20日”“下周三”“明天”）。只有出现日期时才能标记日程；没有日期就不要标记，必要时在回复里提醒用户。");
+		throw new Error(
+			"原话里没有明确的日期（如“10月20日”“下周三”“明天”）。只有出现日期时才能标记日程；没有日期就不要标记，必要时在回复里提醒用户。",
+		);
 	}
 	switch (p.source) {
 		case "transcript": {
 			if (!p.lecture_id || p.t_sec == null) throw new Error("来自录音的标记需要 lecture_id 和 t_sec");
 			const from = Math.max(0, p.t_sec - 240) * 1000;
-			const segs = await get(`/api/lectures/${enc(p.lecture_id)}/transcript?from_ms=${from}&to_ms=${(p.t_sec + 240) * 1000}`);
+			const segs = await get(
+				`/api/lectures/${enc(p.lecture_id)}/transcript?from_ms=${from}&to_ms=${(p.t_sec + 240) * 1000}`,
+			);
 			// Find the utterance where the quote starts.
 			const joined = segs.map((g) => squash(g.text));
 			const all = joined.join("");
 			const at = all.indexOf(q);
-			if (at < 0) throw new Error(`在 [${clock(p.t_sec * 1000)}] 前后 4 分钟的转写里找不到这段原话。请用 read_transcript 读到原文后逐字摘录。`);
+			if (at < 0)
+				throw new Error(
+					`在 [${clock(p.t_sec * 1000)}] 前后 4 分钟的转写里找不到这段原话。请用 read_transcript 读到原文后逐字摘录。`,
+				);
 			let pos = 0;
 			for (let i = 0; i < segs.length; i++) {
 				if (pos + joined[i].length > at) return segs[i].start_ms;
@@ -105,7 +122,9 @@ async function groundQuote(p, conv) {
 		case "courseware": {
 			if (!p.lecture_id || !p.file) throw new Error("来自课件的标记需要 lecture_id 和 file");
 			for (let off = 0, i = 0; i < 20; i++) {
-				const r = await get(`/api/lectures/${enc(p.lecture_id)}/courseware/text?path=${enc(p.file)}&offset=${off}&max=20000`);
+				const r = await get(
+					`/api/lectures/${enc(p.lecture_id)}/courseware/text?path=${enc(p.file)}&offset=${off}&max=20000`,
+				);
 				if (squash(r.text).includes(q)) return -1;
 				if (!r.more) break;
 				off = r.next - 200;
@@ -136,7 +155,9 @@ async function unread(conv, lectureId) {
 	const r = conv.reads?.[lectureId];
 	if (!r) return null;
 	if (!r.end) {
-		const tail = await get(`/api/lectures/${enc(lectureId)}/transcript?from_ms=${Math.max(0, ...r.spans.map((x) => x[1]))}`);
+		const tail = await get(
+			`/api/lectures/${enc(lectureId)}/transcript?from_ms=${Math.max(0, ...r.spans.map((x) => x[1]))}`,
+		);
 		r.end = tail.length ? tail.at(-1).end_ms : Math.max(...r.spans.map((x) => x[1]));
 	}
 	const spans = [...r.spans].sort((a, b) => a[0] - b[0]);
@@ -164,15 +185,21 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 	const core = [...CORE, ...(extra.core ?? [])];
 	if (conv.kind === "task") core.push("propose_canvas_note");
 	const saveOutline = async (lectureId, text, before) => {
-		const base = before ?? await get(timelinePath(lectureId));
+		const base = before ?? (await get(timelinePath(lectureId)));
 		if (!extra.act) {
 			if (base.length) throw Error("覆盖大纲需要用户通过确认卡应用");
 			const chapters = await saveConfirmedTimeline(api, lectureId, text, base);
-			return { content: [{type: "text", text: `已保存 ${chapters.length} 个章节`}], details: { timeline: chapters, lecture_id: lectureId } };
+			return {
+				content: [{ type: "text", text: `已保存 ${chapters.length} 个章节` }],
+				details: { timeline: chapters, lecture_id: lectureId },
+			};
 		}
 		return extra.act({
-			kind: "outline", title: base.length ? "覆盖课次大纲" : "保存课次大纲", doneTitle: "大纲已保存",
-			forceConfirm: !!base.length, lines: [lectureId, ...base.map((c) => c.title)],
+			kind: "outline",
+			title: base.length ? "覆盖课次大纲" : "保存课次大纲",
+			doneTitle: "大纲已保存",
+			forceConfirm: !!base.length,
+			lines: [lectureId, ...base.map((c) => c.title)],
 			op: { type: "save_outline", lecture_id: lectureId, text, base },
 			said: (r) => `已保存 ${r.timeline.length} 个章节`,
 		});
@@ -184,18 +211,24 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			label: "功能介绍",
 			description: "Look up how Coursive features work. Use when the user asks how to do something in the app.",
 			parameters: Type.Object({
-				topic: Type.Union(Object.keys(GUIDE).map((k) => Type.Literal(k)), { description: "Feature area" }),
+				topic: Type.Union(
+					Object.keys(GUIDE).map((k) => Type.Literal(k)),
+					{ description: "Feature area" },
+				),
 			}),
 			execute: async (_id, { topic }) => {
-                if (topic !== "setup") return text(GUIDE[topic] ?? GUIDE.overview);
-                const h = await get("/api/health");
-                return text(`${GUIDE.setup}\n${json({ffmpeg: h.ffmpeg, media_tools: h.media_tools ?? null, pdf_backend: h.pdf_backend ?? null})}`);
-            },
+				if (topic !== "setup") return text(GUIDE[topic] ?? GUIDE.overview);
+				const h = await get("/api/health");
+				return text(
+					`${GUIDE.setup}\n${json({ ffmpeg: h.ffmpeg, media_tools: h.media_tools ?? null, pdf_backend: h.pdf_backend ?? null })}`,
+				);
+			},
 		},
 		{
 			name: "current_context",
 			label: "当前页面",
-			description: "Get what the user is looking at right now in the app: page, course, lecture, open canvas, selected cards, document page and playback position. When live.state is stale, the view changed after the message was sent: the message is about the earlier fields, live.views is what is shown now.",
+			description:
+				"Get what the user is looking at right now in the app: page, course, lecture, open canvas, selected cards, document page and playback position. When live.state is stale, the view changed after the message was sent: the message is about the earlier fields, live.views is what is shown now.",
 			parameters: Type.Object({}),
 			execute: async () => {
 				const sent = conv.context ?? { screen: "unknown" };
@@ -209,21 +242,25 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "list_courses",
 			label: "课程列表",
-			description: "List the user's enrolled courses with ids, teachers, terms and how many lectures are stored locally.",
+			description:
+				"List the user's enrolled courses with ids, teachers, terms and how many lectures are stored locally.",
 			parameters: Type.Object({
 				query: Type.Optional(Type.String({ description: "Filter by title/teacher substring" })),
 			}),
 			execute: async (_id, { query }) => {
 				let cs = await get("/api/courses");
 				if (query) cs = cs.filter((c) => `${c.title}${c.alias}${c.teacher}`.includes(query));
-				const rows = cs.map((c) => `- ${c.alias || c.title} (id ${c.id}) · ${c.teacher} · ${c.term} · 本地 ${c.local_lectures} 节`);
+				const rows = cs.map(
+					(c) => `- ${c.alias || c.title} (id ${c.id}) · ${c.teacher} · ${c.term} · 本地 ${c.local_lectures} 节`,
+				);
 				return text(rows.join("\n") || "没有匹配的课程", { count: cs.length });
 			},
 		},
 		{
 			name: "list_lectures",
 			label: "节次列表",
-			description: "List lectures of a course with dates and which artifacts (video/slides/transcript/courseware) exist locally.",
+			description:
+				"List lectures of a course with dates and which artifacts (video/slides/transcript/courseware) exist locally.",
 			parameters: Type.Object({ course_id: Type.String() }),
 			execute: async (_id, { course_id }) => {
 				const r = await get(`/api/courses/${enc(course_id)}/lectures`);
@@ -289,7 +326,8 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "lecture_info",
 			label: "节次详情",
-			description: "Get a lecture's metadata (date, room, duration), local files, slide times, bookmarks, notes and whether it has an outline.",
+			description:
+				"Get a lecture's metadata (date, room, duration), local files, slide times, bookmarks, notes and whether it has an outline.",
 			parameters: Type.Object({ lecture_id: Type.String() }),
 			execute: async (_id, { lecture_id }) => {
 				const r = await get(`/api/lectures/${enc(lecture_id)}`);
@@ -310,7 +348,10 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					local_files: r.assets.map((a) => `${a.kind}: ${a.path}`),
 					transcript_segments: r.lecture.segments,
 					outline_chapters: (r.timeline ?? []).length,
-					slide_times: slides.filter((s) => s.is_key).map((s) => clock(s.t_sec * 1000)).join(", "),
+					slide_times: slides
+						.filter((s) => s.is_key)
+						.map((s) => clock(s.t_sec * 1000))
+						.join(", "),
 					bookmarks: r.bookmarks.map((b) => `${clock(b.t_ms)} ${b.label}`),
 					notes: r.notes.map((n) => `${n.title} (id ${n.id})`),
 				};
@@ -367,8 +408,14 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				body: Type.String({ description: "Markdown content" }),
 				lecture_id: Type.Optional(Type.String()),
 				course_id: Type.Optional(Type.String()),
-				note_id: Type.Optional(Type.String({ description: "Only to rewrite a note the user explicitly asked you to change; omit to create a new note" })),
-				replace: Type.Optional(Type.Boolean({ description: "Required with note_id: confirms the user asked to overwrite that note" })),
+				note_id: Type.Optional(
+					Type.String({
+						description: "Only to rewrite a note the user explicitly asked you to change; omit to create a new note",
+					}),
+				),
+				replace: Type.Optional(
+					Type.Boolean({ description: "Required with note_id: confirms the user asked to overwrite that note" }),
+				),
 				partial: Type.Optional(Type.Boolean({ description: "The user asked for notes on only part of the lecture" })),
 			}),
 			execute: async (_id, p) => {
@@ -381,7 +428,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const lecture_id = old?.lecture_id ?? p.lecture_id ?? "";
 				if (lecture_id) {
 					const lecture = (await get(`/api/lectures/${enc(lecture_id)}`)).lecture;
-					if (!lecture || course_id && course_id !== lecture.course_id) throw Error("节次与目标课程不匹配");
+					if (!lecture || (course_id && course_id !== lecture.course_id)) throw Error("节次与目标课程不匹配");
 					course_id = lecture.course_id;
 				}
 				if (extra.act && course_id) await resolveWorkspaceCourse(api, conv, course_id);
@@ -389,25 +436,35 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					const u = await unread(conv, p.lecture_id);
 					if (u && u.ratio > 0.1) {
 						const list = u.gaps.map(([a, b]) => `[${clock(a)}]–[${clock(b)}]`).join("、");
-						throw new Error(`字幕还有 ${list} 没有读（约 ${Math.round(u.ratio * 100)}%）。整节课的笔记必须以完整字幕为依据：先用 read_transcript 读完这些部分，补充笔记后再保存。只整理部分内容时传 partial: true。`);
+						throw new Error(
+							`字幕还有 ${list} 没有读（约 ${Math.round(u.ratio * 100)}%）。整节课的笔记必须以完整字幕为依据：先用 read_transcript 读完这些部分，补充笔记后再保存。只整理部分内容时传 partial: true。`,
+						);
 					}
 				}
 				const note = {
-					id: p.note_id ?? "", title: old?.title ?? p.title, body: p.body,
-					lecture_id, course_id, source: old?.source ?? "agent",
+					id: p.note_id ?? "",
+					title: old?.title ?? p.title,
+					body: p.body,
+					lecture_id,
+					course_id,
+					source: old?.source ?? "agent",
 				};
 				if (!extra.act) {
 					const n = await api("PUT", "/api/notes", note);
 					return text(`已保存笔记「${n.title}」(id ${n.id})，文件：${n.path}`, { note: n });
 				}
 				return extra.act({
-					kind: "save_note", title: `${old ? "覆盖" : "新建"}笔记「${note.title}」`,
+					kind: "save_note",
+					title: `${old ? "覆盖" : "新建"}笔记「${note.title}」`,
 					doneTitle: "笔记已保存",
-					...(old ? noteRevision(note, old.body) : {
-						forceConfirm: true, lines: [course_id || "本地资料库", "创建后无法在聊天中撤销"],
-						op: { type: "save_note", receipt: true, note },
-					}),
-					said: ({note: n}) => `已保存[笔记「${n.title}」](coursive://note/${enc(n.id)})，文件：${n.path}`,
+					...(old
+						? noteRevision(note, old.body)
+						: {
+								forceConfirm: true,
+								lines: [course_id || "本地资料库", "创建后无法在聊天中撤销"],
+								op: { type: "save_note", receipt: true, note },
+							}),
+					said: ({ note: n }) => `已保存[笔记「${n.title}」](coursive://note/${enc(n.id)})，文件：${n.path}`,
 				});
 			},
 		},
@@ -443,7 +500,9 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				}
 				const d = dayDiff(p.due_date, anchor);
 				if (d < -1 || d > 200) {
-					throw new Error(`due_date ${p.due_date} 与参照日期 ${anchor}（${weekday(anchor)}）相差 ${d} 天，不合理。相对日期要以${p.source === "chat" ? "今天" : "这节课的日期"}为准重新换算。`);
+					throw new Error(
+						`due_date ${p.due_date} 与参照日期 ${anchor}（${weekday(anchor)}）相差 ${d} 天，不合理。相对日期要以${p.source === "chat" ? "今天" : "这节课的日期"}为准重新换算。`,
+					);
 				}
 				const item = {
 					kind: p.kind,
@@ -457,17 +516,22 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					quote: p.quote.trim().slice(0, 200),
 					source: "agent",
 				};
-				if (extra.act) return extra.act({
-					kind: "schedule", title: `添加日程「${item.title}」`, doneTitle: "日程已保存",
-					lines: [`${item.due_date} ${item.due_time}`.trim()],
-					op: { type: "new_schedule", item, receipt: true },
-					said: (r) => r.duplicate ? `日程里已有「${r.item.title}」` : `已加入日程「${r.item.title}」`,
-				});
+				if (extra.act)
+					return extra.act({
+						kind: "schedule",
+						title: `添加日程「${item.title}」`,
+						doneTitle: "日程已保存",
+						lines: [`${item.due_date} ${item.due_time}`.trim()],
+						op: { type: "new_schedule", item, receipt: true },
+						said: (r) => (r.duplicate ? `日程里已有「${r.item.title}」` : `已加入日程「${r.item.title}」`),
+					});
 				const r = await api("POST", "/api/schedule", item);
 				const it = r.item;
 				const when = `${it.due_date}（${weekday(it.due_date)}${it.due_time ? " " + it.due_time : ""}）`;
 				return text(
-					r.duplicate ? `日程里已有「${it.title}」${when}，没有重复添加。` : `已加入日程「${it.title}」${when}，参照日期 ${anchor}（${weekday(anchor)}）。`,
+					r.duplicate
+						? `日程里已有「${it.title}」${when}，没有重复添加。`
+						: `已加入日程「${it.title}」${when}，参照日期 ${anchor}（${weekday(anchor)}）。`,
 					{ schedule: it, duplicate: r.duplicate },
 				);
 			},
@@ -475,7 +539,8 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "list_schedule",
 			label: "查看日程",
-			description: "List schedule items (homework, exams, activities) in a date range; include local_note on learning platform assignments. Open items only unless include_done.",
+			description:
+				"List schedule items (homework, exams, activities) in a date range; include local_note on learning platform assignments. Open items only unless include_done.",
 			parameters: Type.Object({
 				from: Type.Optional(Type.String({ description: "YYYY-MM-DD, default today" })),
 				to: Type.Optional(Type.String()),
@@ -490,9 +555,11 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const items = await get(`/api/schedule?${q}`);
 				const rows = items.map(
 					(i) =>
-						`- ${i.due_date} ${weekday(i.due_date)}${i.due_time ? " " + i.due_time : ""} · ${i.title} [${i.kind}${i.done ? " 已完成" : ""}] · ${i.course_title || "无课程"} (id ${i.id}, ${i.source})${i.local_note ? " · local_note: "+i.local_note : ""}`,
+						`- ${i.due_date} ${weekday(i.due_date)}${i.due_time ? " " + i.due_time : ""} · ${i.title} [${i.kind}${i.done ? " 已完成" : ""}] · ${i.course_title || "无课程"} (id ${i.id}, ${i.source})${i.local_note ? " · local_note: " + i.local_note : ""}`,
 				);
-				return text(`今天是 ${today()} ${weekday(today())}\n${rows.join("\n") || "这段时间没有日程"}`, { count: items.length });
+				return text(`今天是 ${today()} ${weekday(today())}\n${rows.join("\n") || "这段时间没有日程"}`, {
+					count: items.length,
+				});
 			},
 		},
 		{
@@ -506,7 +573,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				due_date: Type.Optional(Type.String()),
 				due_time: Type.Optional(Type.String()),
 				done: Type.Optional(Type.Boolean()),
-				local_note: Type.Optional(Type.String({description:"Local LMS note, at most 8000 UTF-8 bytes"})),
+				local_note: Type.Optional(Type.String({ description: "Local LMS note, at most 8000 UTF-8 bytes" })),
 				remove: Type.Optional(Type.Boolean()),
 			}),
 			execute: async (_id, { id, remove, ...patch }) => {
@@ -518,32 +585,65 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					if (it.source !== "agent") throw new Error("这条是用户自己添加的，不能删除；请让用户在日程页处理。");
 					if (!extra.act) throw Error("删除日程需要用户通过确认卡应用");
 					return extra.act({
-						kind: "schedule", title: `删除日程「${it.title}」`, doneTitle: "日程已删除",
-						lines: [it.due_date, it.title], forceConfirm: true,
-						op: { type: "delete_schedule", id, base: it }, said: () => `已删除「${it.title}」`,
+						kind: "schedule",
+						title: `删除日程「${it.title}」`,
+						doneTitle: "日程已删除",
+						lines: [it.due_date, it.title],
+						forceConfirm: true,
+						op: { type: "delete_schedule", id, base: it },
+						said: () => `已删除「${it.title}」`,
 					});
 				}
 				if (!extra.act && it.source !== "agent") throw Error("修改原日程需要用户通过确认卡应用");
-				if (patch.local_note !== undefined){
-					if(it.source!=="lms"||Object.keys(patch).length!==1||typeof patch.local_note!=="string"||Buffer.byteLength(patch.local_note)>8000)throw Error("本地备注仅适用于平台作业，请单独修改");
-					const before=it.local_note??"", after=patch.local_note.trim()?patch.local_note:"";
-					const edit=(from,to)=>({type:"edit_schedule",id,patch:{local_note:to},expected:{local_note:from}});
-					return extra.act?.({forceConfirm:true,kind:"schedule",title:`修改「${it.title}」本地备注`,doneTitle:"已保存本地备注",
-					  lines:[`${before} → ${after}`],op:edit(before,after),undo:edit(after,before),said:()=>"本地备注已更新"});
+				if (patch.local_note !== undefined) {
+					if (
+						it.source !== "lms" ||
+						Object.keys(patch).length !== 1 ||
+						typeof patch.local_note !== "string" ||
+						Buffer.byteLength(patch.local_note) > 8000
+					)
+						throw Error("本地备注仅适用于平台作业，请单独修改");
+					const before = it.local_note ?? "",
+						after = patch.local_note.trim() ? patch.local_note : "";
+					const edit = (from, to) => ({
+						type: "edit_schedule",
+						id,
+						patch: { local_note: to },
+						expected: { local_note: from },
+					});
+					return extra.act?.({
+						forceConfirm: true,
+						kind: "schedule",
+						title: `修改「${it.title}」本地备注`,
+						doneTitle: "已保存本地备注",
+						lines: [`${before} → ${after}`],
+						op: edit(before, after),
+						undo: edit(after, before),
+						said: () => "本地备注已更新",
+					});
 				}
-				if (it.source === "lms" && Object.keys(patch).some(key => key !== "done")) throw Error("平台作业仅可单独修改完成状态或本地备注");
+				if (it.source === "lms" && Object.keys(patch).some((key) => key !== "done"))
+					throw Error("平台作业仅可单独修改完成状态或本地备注");
 				if (patch.title !== undefined) patch.title = patch.title.trim();
-				const original = Object.fromEntries(Object.keys(patch).map(key => [key, it[key]]));
-				const expected = Object.fromEntries(["source","kind","course_id","title","due_date","due_time","done"].map(key => [key, it[key]]));
-				if (extra.act) return extra.act({
-					forceConfirm: it.source !== "agent",
-					undo: { type: "edit_schedule", id, patch: original, expected: {...expected, ...patch} },
-					kind: "schedule", title: `修改日程「${it.title}」`, doneTitle: "日程已更新",
-					lines: Object.entries(patch).map(([key, value]) => `${key}：${it[key]} → ${value}`),
-					op: { type: "edit_schedule", id, patch, expected }, said: () => `已更新「${it.title}」`,
-				});
+				const original = Object.fromEntries(Object.keys(patch).map((key) => [key, it[key]]));
+				const expected = Object.fromEntries(
+					["source", "kind", "course_id", "title", "due_date", "due_time", "done"].map((key) => [key, it[key]]),
+				);
+				if (extra.act)
+					return extra.act({
+						forceConfirm: it.source !== "agent",
+						undo: { type: "edit_schedule", id, patch: original, expected: { ...expected, ...patch } },
+						kind: "schedule",
+						title: `修改日程「${it.title}」`,
+						doneTitle: "日程已更新",
+						lines: Object.entries(patch).map(([key, value]) => `${key}：${it[key]} → ${value}`),
+						op: { type: "edit_schedule", id, patch, expected },
+						said: () => `已更新「${it.title}」`,
+					});
 				const r = await api("PATCH", path, { ...patch, base: expected });
-				return text(`已更新「${r.title}」${r.due_date} ${weekday(r.due_date)}${r.done ? "（已完成）" : ""}`, { schedule: r });
+				return text(`已更新「${r.title}」${r.due_date} ${weekday(r.due_date)}${r.done ? "（已完成）" : ""}`, {
+					schedule: r,
+				});
 			},
 		},
 		{
@@ -590,23 +690,31 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			parameters: Type.Object({ lecture_id: Type.String() }),
 			execute: async (_id, { lecture_id }) => {
 				const fs = await get(`/api/lectures/${enc(lecture_id)}/courseware`);
-				const rows = fs.map((f) => `- ${f.name} (path ${f.path}) · ${f.parse?.state === "done" ? `已解析 ${f.parse.pages || "?"} 页` : f.parse?.state === "failed" ? "解析失败" : "未解析"}`);
+				const rows = fs.map(
+					(f) =>
+						`- ${f.name} (path ${f.path}) · ${f.parse?.state === "done" ? `已解析 ${f.parse.pages || "?"} 页` : f.parse?.state === "failed" ? "解析失败" : "未解析"}`,
+				);
 				return text(rows.join("\n") || "这节课还没有课件。课件需要用户自己上传（播放器 → 资料 → 课件）。");
 			},
 		},
 		{
 			name: "read_courseware",
 			label: "阅读课件",
-			description: "Read the parsed Markdown of a courseware file, paged by offset (UTF-16 units); search_courseware gives offsets of relevant passages.",
+			description:
+				"Read the parsed Markdown of a courseware file, paged by offset (UTF-16 units); search_courseware gives offsets of relevant passages.",
 			parameters: Type.Object({
 				lecture_id: Type.String(),
 				file: Type.String({ description: "path or name from list_courseware" }),
 				offset: Type.Optional(Type.Number()),
 			}),
 			execute: async (_id, { lecture_id, file, offset = 0 }) => {
-				const r = await get(`/api/lectures/${enc(lecture_id)}/courseware/text?path=${enc(file)}&offset=${offset}&max=12000`);
+				const r = await get(
+					`/api/lectures/${enc(lecture_id)}/courseware/text?path=${enc(file)}&offset=${offset}&max=12000`,
+				);
 				const note = `（图片路径相对于 ${r.dir}/，view_images 时写成 ${r.dir}/images/xxx.jpg）\n\n`;
-				return text(note + r.text + (r.more ? `\n…(未完，共 ${r.total} 字，可用 offset=${r.next} 继续)` : ""), { more: r.more });
+				return text(note + r.text + (r.more ? `\n…(未完，共 ${r.total} 字，可用 offset=${r.next} 继续)` : ""), {
+					more: r.more,
+				});
 			},
 		},
 		{
@@ -634,10 +742,15 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const list = [...picked.values()].sort((a, b) => a.t_sec - b.t_sec);
 				const seen = await seeImages(
 					conv.pipeline,
-					list.map((x) => ({ label: `PPT 第 ${x.idx} 张（[${clock(x.t_sec * 1000)}] 起显示）`, path: `/api/lectures/${enc(lecture_id)}/slides/${x.idx}/image` })),
+					list.map((x) => ({
+						label: `PPT 第 ${x.idx} 张（[${clock(x.t_sec * 1000)}] 起显示）`,
+						path: `/api/lectures/${enc(lecture_id)}/slides/${x.idx}/image`,
+					})),
 					signal,
 				);
-				const embed = list.map((x) => `![PPT ${x.idx} · ${clock(x.t_sec * 1000)}](coursive://slide/${lecture_id}/${x.idx})`).join("\n");
+				const embed = list
+					.map((x) => `![PPT ${x.idx} · ${clock(x.t_sec * 1000)}](coursive://slide/${lecture_id}/${x.idx})`)
+					.join("\n");
 				return {
 					content: [...seen.content, { type: "text", text: `\n在笔记里嵌入这些页时使用：\n${embed}` }],
 					details: { lecture_id, slides: list.map((x) => x.idx), mode: seen.mode },
@@ -655,15 +768,23 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				scope: Type.Optional(Type.Union([Type.Literal("lecture"), Type.Literal("course")], { default: "course" })),
 			}),
 			execute: async (_id, { lecture_id, query, scope = "course" }) => {
-				const hits = await get(`/api/lectures/${enc(lecture_id)}/courseware/search?q=${enc(query)}&scope=${scope}&limit=8`);
+				const hits = await get(
+					`/api/lectures/${enc(lecture_id)}/courseware/search?q=${enc(query)}&scope=${scope}&limit=8`,
+				);
 				if (!hits.length) {
 					const fs = await get(`/api/lectures/${enc(lecture_id)}/courseware`);
-					return text(fs.length ? `课件里没有找到“${query}”，可以换个说法或更短的关键词。` : "这节课还没有课件（需要用户在 播放器 → 资料 → 课件 上传）。请只依据字幕和 PPT。");
+					return text(
+						fs.length
+							? `课件里没有找到“${query}”，可以换个说法或更短的关键词。`
+							: "这节课还没有课件（需要用户在 播放器 → 资料 → 课件 上传）。请只依据字幕和 PPT。",
+					);
 				}
 				const rows = hits.map((h) => {
 					const where = `${h.name}${h.page ? ` 第 ${h.page} 页` : ""}`;
 					const cite = `[课件·${where}](coursive://courseware/${h.lecture_id}?file=${enc(h.file)}&q=${enc(query)})`;
-					const imgs = h.images?.length ? `\n插图（可用 view_images 查看，嵌入写 ![说明](coursive://file/路径)）：${h.images.join("，")}` : "";
+					const imgs = h.images?.length
+						? `\n插图（可用 view_images 查看，嵌入写 ![说明](coursive://file/路径)）：${h.images.join("，")}`
+						: "";
 					return `### ${where}（lecture ${h.lecture_id}，file ${h.file}，offset ${h.offset}）\n${h.snippet}${imgs}\n引用写法：${cite}`;
 				});
 				return text(rows.join("\n\n"), { count: hits.length });
@@ -672,17 +793,24 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "view_images",
 			label: "查看插图",
-			description: "Look at courseware figures by their library paths (from search_courseware or read_courseware; up to 6 per call).",
+			description:
+				"Look at courseware figures by their library paths (from search_courseware or read_courseware; up to 6 per call).",
 			parameters: Type.Object({ paths: Type.Array(Type.String(), { minItems: 1, maxItems: 6 }) }),
 			execute: async (_id, { paths }, signal) => {
 				const clean = paths.map((x) => x.replace(/^coursive:\/\/file\//, "").replace(/^\/+/, ""));
 				const seen = await seeImages(
 					conv.pipeline,
-					clean.map((x) => ({ label: `插图 ${x.split("/").pop()}`, path: `/files/${x.split("/").map(enc).join("/")}` })),
+					clean.map((x) => ({
+						label: `插图 ${x.split("/").pop()}`,
+						path: `/files/${x.split("/").map(enc).join("/")}`,
+					})),
 					signal,
 				);
 				const embed = clean.map((x) => `![插图](coursive://file/${x})`).join("\n");
-				return { content: [...seen.content, { type: "text", text: `\n在笔记里嵌入时使用：\n${embed}` }], details: { mode: seen.mode } };
+				return {
+					content: [...seen.content, { type: "text", text: `\n在笔记里嵌入时使用：\n${embed}` }],
+					details: { mode: seen.mode },
+				};
 			},
 		},
 		{
@@ -696,14 +824,22 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				lecture_id: Type.Optional(Type.String()),
 				course_id: Type.Optional(Type.String({ description: "Only for a course-wide set without lecture_id" })),
 				difficulty: Type.Union(["easy", "medium", "hard"].map((k) => Type.Literal(k))),
-				partial: Type.Optional(Type.Boolean({ description: "The set covers only part of the lecture, or the lecture has no transcript" })),
+				partial: Type.Optional(
+					Type.Boolean({ description: "The set covers only part of the lecture, or the lecture has no transcript" }),
+				),
 				questions: Type.Array(
 					Type.Object({
 						stem: Type.String({ description: "Markdown, LaTeX allowed" }),
-						options: Type.Array(Type.Object({ text: Type.String(), rationale: Type.String({ description: "Why this option is right or wrong" }) }), {
-							minItems: 2,
-							maxItems: 6,
-						}),
+						options: Type.Array(
+							Type.Object({
+								text: Type.String(),
+								rationale: Type.String({ description: "Why this option is right or wrong" }),
+							}),
+							{
+								minItems: 2,
+								maxItems: 6,
+							},
+						),
 						answer: Type.Integer({ description: "Index of the correct option, from 0" }),
 						hint: Type.Optional(Type.String({ description: "Points the way without giving the answer" })),
 						topic: Type.Optional(Type.String({ description: "2–6 字的知识点" })),
@@ -717,16 +853,29 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const problem = checkQuiz(p, conv.reads, coverage);
 				if (problem) throw new Error(problem);
 				const { partial: _, ...body } = p;
-				if (extra.act) return extra.act({
-					kind: "quiz", title: `保存练习「${body.title}」`, doneTitle: "练习已保存",
-					lines: [`${body.questions.length} 道题`],
-					op: { type: "new_quiz", receipt: true, quiz: { ...body, source: "agent" } },
-					said: ({quiz}) => `已保存练习「${quiz.title}」`,
-				});
+				if (extra.act)
+					return extra.act({
+						kind: "quiz",
+						title: `保存练习「${body.title}」`,
+						doneTitle: "练习已保存",
+						lines: [`${body.questions.length} 道题`],
+						op: { type: "new_quiz", receipt: true, quiz: { ...body, source: "agent" } },
+						said: ({ quiz }) => `已保存练习「${quiz.title}」`,
+					});
 				const q = await api("POST", "/api/quizzes", { ...body, source: "agent" });
-				return text(`已保存练习「${q.title}」${q.count} 题（id ${q.id}）。聊天里会显示练习卡片，用户点“开始练习”即可作答。`, {
-					quiz: { id: q.id, title: q.title, count: q.count, difficulty: q.difficulty, lecture_id: q.lecture_id, lecture_title: q.lecture_title ?? "" },
-				});
+				return text(
+					`已保存练习「${q.title}」${q.count} 题（id ${q.id}）。聊天里会显示练习卡片，用户点“开始练习”即可作答。`,
+					{
+						quiz: {
+							id: q.id,
+							title: q.title,
+							count: q.count,
+							difficulty: q.difficulty,
+							lecture_id: q.lecture_id,
+							lecture_title: q.lecture_title ?? "",
+						},
+					},
+				);
 			},
 		},
 		{
@@ -737,14 +886,18 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			execute: async (_id, { course_id = "", lecture_id = "" }) => {
 				const qs = await get(`/api/quizzes?course_id=${enc(course_id)}&lecture_id=${enc(lecture_id)}`);
 				const score = (s) => (s ? `${s.correct}/${s.total}` : "未作答");
-				const rows = qs.map((q) => `- ${q.title} · ${q.count} 题 · ${q.difficulty} · 最好 ${score(q.best)} · 最近 ${score(q.last)} · 已练 ${q.attempts} 次 (id ${q.id})`);
+				const rows = qs.map(
+					(q) =>
+						`- ${q.title} · ${q.count} 题 · ${q.difficulty} · 最好 ${score(q.best)} · 最近 ${score(q.last)} · 已练 ${q.attempts} 次 (id ${q.id})`,
+				);
 				return text(rows.join("\n") || "还没有练习");
 			},
 		},
 		{
 			name: "read_quiz_results",
 			label: "查看作答",
-			description: "Read the student's latest attempt at a practice set: score, and each missed question with their choice and the correct answer. Use before explaining mistakes or writing a follow-up set on them.",
+			description:
+				"Read the student's latest attempt at a practice set: score, and each missed question with their choice and the correct answer. Use before explaining mistakes or writing a follow-up set on them.",
 			parameters: Type.Object({ quiz_id: Type.String() }),
 			execute: async (_id, { quiz_id }) => {
 				const q = await get(`/api/quizzes/${enc(quiz_id)}`);
@@ -758,7 +911,9 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 						return `第 ${i + 1} 题${x.topic ? `［${x.topic}］` : ""} ${x.stem}\n  ${chose}；正确 ${L(x.answer)}「${x.options[x.answer].text}」 出处 ${x.ref ?? "无"}`;
 					});
 				const head = `「${q.title}」最近一次 ${q.last.correct}/${q.last.total}，最好 ${q.best.correct}/${q.best.total}，共练 ${q.attempts} 次。`;
-				return text(missed.length ? `${head}\n做错的题：\n${missed.join("\n")}` : `${head}\n最近一次全部答对。`, { quiz_id });
+				return text(missed.length ? `${head}\n做错的题：\n${missed.join("\n")}` : `${head}\n最近一次全部答对。`, {
+					quiz_id,
+				});
 			},
 		},
 		{
@@ -769,7 +924,11 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			parameters: Type.Object({
 				actions: Type.Array(
 					Type.Object({
-						kind: Type.Union(["seek", "open_lecture", "open_course", "open_note", "open_schedule", "download"].map((k) => Type.Literal(k))),
+						kind: Type.Union(
+							["seek", "open_lecture", "open_course", "open_note", "open_schedule", "download"].map((k) =>
+								Type.Literal(k),
+							),
+						),
 						label: Type.String({ description: "Short button text" }),
 						lecture_id: Type.Optional(Type.String()),
 						course_id: Type.Optional(Type.String()),
@@ -787,19 +946,27 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		tools.push({
 			name: "propose_canvas_note",
 			label: "提交画布草稿",
-			description: "Submit a note for human review on the specified lecture or notebook canvas. The card appears only after acceptance.",
+			description:
+				"Submit a note for human review on the specified lecture or notebook canvas. The card appears only after acceptance.",
 			parameters: Type.Object({
 				kind: Type.Union([Type.Literal("lecture"), Type.Literal("notebook")]),
-				id: Type.String(), title: Type.String(), text: Type.String(),
+				id: Type.String(),
+				title: Type.String(),
+				text: Type.String(),
 			}),
-			execute: async (callId, {kind, id, title, text: body}) => {
-				const board = kind === "lecture" ? await readStudyCanvas(await lectureCanvasId(id)) : await readNotebookCanvas(id);
-				const layer = board.layers.find(layer => layer.visible && !layer.locked);
+			execute: async (callId, { kind, id, title, text: body }) => {
+				const board =
+					kind === "lecture" ? await readStudyCanvas(await lectureCanvasId(id)) : await readNotebookCanvas(id);
+				const layer = board.layers.find((layer) => layer.visible && !layer.locked);
 				if (!layer) throw Error("画布没有可放置草稿的图层");
-				const task = createHash("sha256").update(conv.session.sessionId + "/" + callId).digest("hex").slice(0, 32);
+				const task = createHash("sha256")
+					.update(conv.session.sessionId + "/" + callId)
+					.digest("hex")
+					.slice(0, 32);
 				const receipt = await api("POST", "/api/desk/" + kind + "/" + enc(id) + "/drafts/" + task, {
-					title, base: board.base_hash ?? "",
-					operations: [{op: "add", id: "note-" + task, layer: layer.id, title, text: body, x: 40, y: 80}],
+					title,
+					base: board.base_hash ?? "",
+					operations: [{ op: "add", id: "note-" + task, layer: layer.id, title, text: body, x: 40, y: 80 }],
 				});
 				if (receipt?.task !== task || receipt.state !== "pending") throw Error("画布未返回待审核的草稿回执");
 				return text("画布草稿已提交，等待审核", receipt);
@@ -808,8 +975,14 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 	}
 	tools.push(...(extra.tools ?? []));
 	tools.unshift(discoveryTool(conv, pluginGroups, extra.groups, tools));
-	const context = new ExecutionContext("pi", {identity: conv.session?.sessionId, receiptScope: conv.session?.sessionId});
-	return new ToolRegistry(context, tools.map((t) => guard(conv, { ...t, exposure: core.includes(t.name) ? undefined : "deferred" }))).piTools();
+	const context = new ExecutionContext("pi", {
+		identity: conv.session?.sessionId,
+		receiptScope: conv.session?.sessionId,
+	});
+	return new ToolRegistry(
+		context,
+		tools.map((t) => guard(conv, { ...t, exposure: core.includes(t.name) ? undefined : "deferred" })),
+	).piTools();
 }
 
 // ---- harness ----
@@ -838,11 +1011,15 @@ export function guard(conv, tool) {
 			if (conv.replaying && kind) throw new Error("重新生成时仅可读取，请在新消息中确认写入。");
 			const scheduled = conv.kind === "task" || Boolean(conv.writes);
 			if (scheduled && kind) {
-				throw new Error(`这个定时任务没有被允许「${TASK_WRITES[kind]}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);
+				throw new Error(
+					`这个定时任务没有被允许「${TASK_WRITES[kind]}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`,
+				);
 			}
 			conv.calls = (conv.calls ?? 0) + 1;
 			if (conv.calls > TURN_TOOL_BUDGET) {
-				throw new Error(`本轮已调用 ${TURN_TOOL_BUDGET} 次工具，已达上限。请基于已获得的信息直接回答，并告诉用户还缺什么。`);
+				throw new Error(
+					`本轮已调用 ${TURN_TOOL_BUDGET} 次工具，已达上限。请基于已获得的信息直接回答，并告诉用户还缺什么。`,
+				);
 			}
 			const r = scheduled
 				? await withScheduledAccess(() => run(id, params, signal, ...rest))

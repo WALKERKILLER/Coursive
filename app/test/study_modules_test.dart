@@ -40,12 +40,7 @@ class ShelfPlayer extends fixture.FixturePlayer {
   @override
   final segments = [
     for (final (i, t) in ['缓存命中更快', '未命中要访问主存', '局部性原理'].indexed)
-      Segment({
-        'idx': i,
-        'start_ms': i * 4000,
-        'end_ms': i * 4000 + 3500,
-        'text': t,
-      }),
+      Segment({'idx': i, 'start_ms': i * 4000, 'end_ms': i * 4000 + 3500, 'text': t}),
   ];
   @override
   final chapters = [
@@ -86,27 +81,14 @@ void main() {
   });
 
   test('note Markdown becomes headings, lists, code and paragraphs', () {
-    final blocks = studyBlocksFromMarkdown(
-      '# 缓存\n命中率高。\n\n- 时间局部性\n- 空间局部性\n\n1. 查标签\n2. 比较\n\n```c\nint x;\n```',
-    );
-    expect(blocks.map((b) => b.type), [
-      'heading',
-      'paragraph',
-      'list',
-      'steps',
-      'code',
-    ]);
+    final blocks = studyBlocksFromMarkdown('# 缓存\n命中率高。\n\n- 时间局部性\n- 空间局部性\n\n1. 查标签\n2. 比较\n\n```c\nint x;\n```');
+    expect(blocks.map((b) => b.type), ['heading', 'paragraph', 'list', 'steps', 'code']);
     expect(blocks[2].items, ['时间局部性', '空间局部性']);
     expect(blocks[4].language, 'c');
-    expect(
-      studyBlocksFromMarkdown(List.filled(40, '段落').join('\n\n')).length,
-      32,
-    );
+    expect(studyBlocksFromMarkdown(List.filled(40, '段落').join('\n\n')).length, 32);
   });
 
-  testWidgets('subtitles drag from the shelf onto the canvas as cited cards', (
-    t,
-  ) async {
+  testWidgets('subtitles drag from the shelf onto the canvas as cited cards', (t) async {
     final api = AnswerApi(StudyDocument().json());
     final player = ShelfPlayer();
     final key = await fixture.open(t, api, player: player);
@@ -133,9 +115,7 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
     await gesture.up();
     await t.pumpAndSettle();
-    final chapterCard = key.currentState!.document!.cards.lastWhere(
-      (c) => c.type == 'note',
-    );
+    final chapterCard = key.currentState!.document!.cards.lastWhere((c) => c.type == 'note');
     expect(chapterCard, isNot(same(placed)));
     expect(chapterCard.blocks.single.text.split('\n'), hasLength(3));
     final d = key.currentState!.document!;
@@ -151,27 +131,18 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('notebook and lecture menus offer the same working actions', (
-    t,
-  ) async {
+  testWidgets('notebook and lecture menus offer the same working actions', (t) async {
     final menus = <List<String>>[];
     var created = 0;
     for (final notebook in [false, true]) {
       final api = AnswerApi(StudyDocument().json());
       api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
-      await fixture.open(
-        t,
-        api,
-        notebook: notebook,
-        onNewCanvas: () => created++,
-      );
+      await fixture.open(t, api, notebook: notebook, onNewCanvas: () => created++);
       await t.tap(find.byTooltip('画布菜单'));
       await t.pumpAndSettle();
       menus.add(
         t
-            .widgetList<PopupMenuItem<String>>(
-              find.byType(PopupMenuItem<String>),
-            )
+            .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
             .where((item) => item.value != null)
             .map((item) => item.value!.replaceFirst('canvas/', ''))
             .toList(),
@@ -197,127 +168,101 @@ void main() {
     expect(created, 2);
   });
 
-  testWidgets(
-    'a lecture canvas switches to the video page from the video tools',
-    (t) async {
-      var classic = 0;
-      await fixture.open(
-        t,
-        AnswerApi(StudyDocument().json()),
-        onClassic: () => classic++,
-      );
-      await t.tap(find.byTooltip('页面与材料'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ListTile, '视频'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('切换到视频页'));
-      await t.pumpAndSettle();
-      expect(classic, 1);
-    },
-  );
+  testWidgets('a lecture canvas switches to the video page from the video tools', (t) async {
+    var classic = 0;
+    await fixture.open(t, AnswerApi(StudyDocument().json()), onClassic: () => classic++);
+    await t.tap(find.byTooltip('页面与材料'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ListTile, '视频'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('切换到视频页'));
+    await t.pumpAndSettle();
+    expect(classic, 1);
+  });
 
-  testWidgets(
-    'drawer restores complete answers and ignores historical canvas operations',
-    (t) async {
-      final api = AnswerApi(StudyDocument().json());
-      final key = await fixture.open(t, api);
-      expect(find.byTooltip('课程资料'), findsNothing);
-      await fixture.startShelfConversation(t);
-      final input = find.byKey(const ValueKey('drawer-input'));
-      for (final question in ['first question', 'second question']) {
-        await t.enterText(input, question);
-        await t.pump();
-        await t.tap(find.byTooltip('发送问题'));
-        await t.pumpAndSettle();
-      }
-      final saved = api.conversations.values.single;
-      expect((saved['turns'] as List).map((t) => t['state']), ['done', 'done']);
-      expect(key.currentState!.document!.cards, isEmpty);
-      saved['turns'][0]['state'] = 'pending';
-      saved['turns'][0]['result'] = {
-        'operations': [
-          {'op': 'create', 'id': 'legacy-card'},
-        ],
-      };
-      await fixture.close(t);
-      final reopened = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('drawer-capsule')));
-      await t.pumpAndSettle();
-      expect(find.text('first question'), findsOneWidget);
-      expect(find.text('second question'), findsOneWidget);
-      expect(reopened.currentState!.document!.cards, isEmpty);
-      await fixture.close(t);
-    },
-  );
-  testWidgets(
-    'conversation cards retain drafts while folded and pins only on request',
-    (t) async {
-      final doc = StudyDocument()
-        ..camera = Offset.zero
-        ..zoom = 1
-        ..cards.add(
-          StudyCard(
-            id: 'text',
-            type: 'text',
-            layer: 'main',
-            rect: const Rect.fromLTWH(100, 150, 300, 200),
-            text: '课程原文',
-          ),
-        );
-      final api = AnswerApi(
-        doc.json(),
-        sources: [
-          {'kind': 'text', 'objectId': 'text', 'quote': '课程原文'},
-        ],
-      );
-      final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField).last, '保留这份草稿');
-      await t.tap(find.byTooltip('收起小 C').hitTestable().last);
-      await t.pumpAndSettle();
-      expect(find.byTooltip('发送问题'), findsNothing);
-      final camera = key.currentState!.document!.camera;
-      await t.dragFrom(const Offset(1300, 600), const Offset(-100, 40));
-      await t.pumpAndSettle();
-      expect(
-        key.currentState!.document!.camera,
-        isNot(camera),
-        reason: 'a folded card leaves the canvas available',
-      );
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        '保留这份草稿',
-      );
+  testWidgets('drawer restores complete answers and ignores historical canvas operations', (t) async {
+    final api = AnswerApi(StudyDocument().json());
+    final key = await fixture.open(t, api);
+    expect(find.byTooltip('课程资料'), findsNothing);
+    await fixture.startShelfConversation(t);
+    final input = find.byKey(const ValueKey('drawer-input'));
+    for (final question in ['first question', 'second question']) {
+      await t.enterText(input, question);
+      await t.pump();
       await t.tap(find.byTooltip('发送问题'));
       await t.pumpAndSettle();
-      final d = key.currentState!.document!;
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(1));
-      await t.tap(find.byTooltip('贴到画布'));
-      await t.pumpAndSettle();
-      final pinned = d.cards.last;
-      expect(pinned.type, 'text');
-      expect(pinned.text, 'Model transport fixture answer');
-      expect(pinned.sources.single.objectId, 'text');
-      await key.currentState!.flush();
-      expect(StudyDocument.fromJson(api.doc).cards.last.text, pinned.text);
-      // The answer now leads back to its card instead of pinning a copy.
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(find.byTooltip('贴到画布'), findsOneWidget);
-      await t.tap(find.byTooltip('贴到画布'));
-      await t.pumpAndSettle();
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
-      d.undo();
-      await t.pumpAndSettle();
-      expect(d.cards.any((c) => c.id == pinned.id), false);
-      expect(api.conversations.values.single['turns'], hasLength(1));
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+    }
+    final saved = api.conversations.values.single;
+    expect((saved['turns'] as List).map((t) => t['state']), ['done', 'done']);
+    expect(key.currentState!.document!.cards, isEmpty);
+    saved['turns'][0]['state'] = 'pending';
+    saved['turns'][0]['result'] = {
+      'operations': [
+        {'op': 'create', 'id': 'legacy-card'},
+      ],
+    };
+    await fixture.close(t);
+    final reopened = await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+    await t.pumpAndSettle();
+    expect(find.text('first question'), findsOneWidget);
+    expect(find.text('second question'), findsOneWidget);
+    expect(reopened.currentState!.document!.cards, isEmpty);
+    await fixture.close(t);
+  });
+  testWidgets('conversation cards retain drafts while folded and pins only on request', (t) async {
+    final doc = StudyDocument()
+      ..camera = Offset.zero
+      ..zoom = 1
+      ..cards.add(
+        StudyCard(id: 'text', type: 'text', layer: 'main', rect: const Rect.fromLTWH(100, 150, 300, 200), text: '课程原文'),
+      );
+    final api = AnswerApi(
+      doc.json(),
+      sources: [
+        {'kind': 'text', 'objectId': 'text', 'quote': '课程原文'},
+      ],
+    );
+    final key = await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '保留这份草稿');
+    await t.tap(find.byTooltip('收起小 C').hitTestable().last);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('发送问题'), findsNothing);
+    final camera = key.currentState!.document!.camera;
+    await t.dragFrom(const Offset(1300, 600), const Offset(-100, 40));
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.camera, isNot(camera), reason: 'a folded card leaves the canvas available');
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, '保留这份草稿');
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    expect(d.cards.where((c) => c.type == 'text'), hasLength(1));
+    await t.tap(find.byTooltip('贴到画布'));
+    await t.pumpAndSettle();
+    final pinned = d.cards.last;
+    expect(pinned.type, 'text');
+    expect(pinned.text, 'Model transport fixture answer');
+    expect(pinned.sources.single.objectId, 'text');
+    await key.currentState!.flush();
+    expect(StudyDocument.fromJson(api.doc).cards.last.text, pinned.text);
+    // The answer now leads back to its card instead of pinning a copy.
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('贴到画布'), findsOneWidget);
+    await t.tap(find.byTooltip('贴到画布'));
+    await t.pumpAndSettle();
+    expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
+    d.undo();
+    await t.pumpAndSettle();
+    expect(d.cards.any((c) => c.id == pinned.id), false);
+    expect(api.conversations.values.single['turns'], hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
   testWidgets('the agent stage fits a phone in dark mode', (t) async {
     final api = AnswerApi(StudyDocument().json());
@@ -335,10 +280,7 @@ void main() {
     await t.tap(find.byTooltip('发送问题'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    expect(
-      find.textContaining('Model transport fixture answer', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Model transport fixture answer', findRichText: true), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

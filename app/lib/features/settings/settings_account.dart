@@ -22,10 +22,7 @@ class SettingsAccountSection extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: cs.secondaryContainer,
-        borderRadius: BorderRadius.circular(Corners.xlIncreased),
-      ),
+      decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(Corners.xlIncreased)),
       child: Row(
         children: [
           Tooltip(
@@ -43,16 +40,12 @@ class SettingsAccountSection extends StatelessWidget {
               children: [
                 Text(
                   userDisplayName(context),
-                  style: tt.titleLarge?.copyWith(
-                    color: cs.onSecondaryContainer,
-                  ),
+                  style: tt.titleLarge?.copyWith(color: cs.onSecondaryContainer),
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   l10n.settingsProfileLocal,
-                  style: tt.bodyMedium?.copyWith(
-                    color: cs.onSecondaryContainer.withValues(alpha: 0.8),
-                  ),
+                  style: tt.bodyMedium?.copyWith(color: cs.onSecondaryContainer.withValues(alpha: 0.8)),
                 ),
               ],
             ),
@@ -75,13 +68,7 @@ class SettingsLayoutSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(
-      IconData icon,
-      String title,
-      String body,
-      VoidCallback onTap, {
-      bool chevron = true,
-    }) => ListTile(
+    Widget tile(IconData icon, String title, String body, VoidCallback onTap, {bool chevron = true}) => ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon),
       title: Text(title),
@@ -91,15 +78,10 @@ class SettingsLayoutSettings extends StatelessWidget {
     );
     return Column(
       children: [
-        tile(
-          Icons.dashboard_outlined,
-          l10n.homeLayoutEditHome,
-          l10n.homeLayoutEditHomeBody,
-          () {
-            ShellNav.goTo(Tabs.home);
-            HomePage.editing.value = true;
-          },
-        ),
+        tile(Icons.dashboard_outlined, l10n.homeLayoutEditHome, l10n.homeLayoutEditHomeBody, () {
+          ShellNav.goTo(Tabs.home);
+          HomePage.editing.value = true;
+        }),
         tile(
           Icons.view_sidebar_outlined,
           l10n.navEditRail,
@@ -112,18 +94,12 @@ class SettingsLayoutSettings extends StatelessWidget {
           l10n.navEditDockBody,
           () => showNavEditor(context, NavTarget.dock),
         ),
-        tile(
-          Icons.restart_alt_rounded,
-          l10n.homeLayoutResetAll,
-          l10n.homeLayoutResetAllBody,
-          () {
-            final prefs = context.read<UiPrefs>();
-            NavLayout.reset(prefs);
-            prefs.update((p) => p.homeTiles = null);
-            showToast(context, l10n.homeLayoutReset, kind: ToastKind.success);
-          },
-          chevron: false,
-        ),
+        tile(Icons.restart_alt_rounded, l10n.homeLayoutResetAll, l10n.homeLayoutResetAllBody, () {
+          final prefs = context.read<UiPrefs>();
+          NavLayout.reset(prefs);
+          prefs.update((p) => p.homeTiles = null);
+          showToast(context, l10n.homeLayoutReset, kind: ToastKind.success);
+        }, chevron: false),
       ],
     );
   }
@@ -142,15 +118,9 @@ class SettingsSourcesEntry extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.extension_outlined),
           title: Text(l10n.sourcesTitle),
-          subtitle: Text(
-            ss.isEmpty
-                ? l10n.sourcesNone
-                : l10n.sourcesSummary(ss.length, signed),
-          ),
+          subtitle: Text(ss.isEmpty ? l10n.sourcesNone : l10n.sourcesSummary(ss.length, signed)),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () =>
-              Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => const SourcesPage())),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesPage())),
         ),
         if (ss.any((s) => s.signedIn && s.hasLms))
           ListTile(
@@ -159,9 +129,7 @@ class SettingsSourcesEntry extends StatelessWidget {
             title: Text(l10n.lmsTitle),
             subtitle: Text(l10n.lmsEntryHint),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => const LmsPage())),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LmsPage())),
           ),
       ],
     );

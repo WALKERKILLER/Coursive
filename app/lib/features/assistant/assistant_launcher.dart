@@ -34,8 +34,7 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
     final mood = a.mood;
     final working = a.busy || mood == BotMood.dreaming;
     final status = switch (mood) {
-      BotMood.idle ||
-      BotMood.listening => _hover ? l10n.assistantLauncherAsk(a.botName) : null,
+      BotMood.idle || BotMood.listening => _hover ? l10n.assistantLauncherAsk(a.botName) : null,
       BotMood.notify => kBotMoodLabels[mood],
       _ => l10n.assistantLauncherStatus(a.botName, kBotMoodLabels[mood]!),
     };
@@ -60,12 +59,7 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              BotAvatar(
-                size: 40,
-                shape: a.botShape,
-                color: a.botColor,
-                mood: mood,
-              ),
+              BotAvatar(size: 40, shape: a.botShape, color: a.botColor, mood: mood),
               AnimatedSize(
                 duration: duration,
                 curve: Motion.emphasized,
@@ -76,10 +70,7 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
                   transitionBuilder: (child, t) => FadeTransition(
                     opacity: t,
                     child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, 0.35),
-                        end: Offset.zero,
-                      ).animate(t),
+                      position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(t),
                       child: child,
                     ),
                   ),
@@ -87,19 +78,13 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
                       ? const SizedBox(key: ValueKey(''), height: 40)
                       : Padding(
                           key: ValueKey(status),
-                          padding: const EdgeInsets.only(
-                            left: Space.sm,
-                            right: Space.sm + 2,
-                          ),
+                          padding: const EdgeInsets.only(left: Space.sm, right: Space.sm + 2),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 200),
                             child: AssistantLiveText(
                               status,
                               live: working,
-                              style: tt.labelLarge?.copyWith(
-                                color: cs.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: tt.labelLarge?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ),
@@ -136,43 +121,25 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
                       child: InkWell(
                         key: const ValueKey('shell-assistant-course'),
                         customBorder: const StadiumBorder(),
-                        onTap: () =>
-                            openCourseAssistant(context, courseId, courseTitle),
+                        onTap: () => openCourseAssistant(context, courseId, courseTitle),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.sm,
-                            Space.md + 2,
-                            Space.sm,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md + 2, Space.sm),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.school_outlined,
-                                size: 18,
-                                color: cs.secondary,
-                              ),
+                              Icon(Icons.school_outlined, size: 18, color: cs.secondary),
                               const SizedBox(width: Space.xs + 2),
                               ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 168,
-                                ),
+                                constraints: const BoxConstraints(maxWidth: 168),
                                 child: Text(
                                   courseTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: tt.labelLarge?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                                  style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
                                 ),
                               ),
                               const SizedBox(width: Space.xxs),
-                              Icon(
-                                Icons.north_east_rounded,
-                                size: 14,
-                                color: cs.onSurfaceVariant,
-                              ),
+                              Icon(Icons.north_east_rounded, size: 14, color: cs.onSurfaceVariant),
                             ],
                           ),
                         ),
@@ -201,11 +168,7 @@ class _Arrival extends StatelessWidget {
     curve: Curves.easeOutBack,
     builder: (context, t, child) => Opacity(
       opacity: t.clamp(0.0, 1.0),
-      child: Transform.scale(
-        scale: 0.6 + 0.4 * t,
-        alignment: Alignment.bottomRight,
-        child: child,
-      ),
+      child: Transform.scale(scale: 0.6 + 0.4 * t, alignment: Alignment.bottomRight, child: child),
     ),
     child: child,
   );

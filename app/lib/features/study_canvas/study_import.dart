@@ -58,7 +58,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
     try {
       final files = dropped.map(StudyImportFile.local).toList();
       if (fromClipboard) {
-        final edit=d.edit;
+        final edit = d.edit;
         final paths = Platform.isMacOS ? await widget.readClipboardFiles() : <String>[];
         for (final path in paths.toSet()) {
           if (await FileSystemEntity.type(path) == FileSystemEntityType.file) {
@@ -106,38 +106,54 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
             );
           } else {
             final data = await Clipboard.getData(Clipboard.kTextPlain);
-            if(!mounted||document!=d||d.edit!=edit)return;
-            final text=data?.text??'';
-            if(await pasteGraph(canvasScope,text,at))return;
-            if(!mounted||document!=d||d.edit!=edit)return;
-            final raw=text.trim();
-            if(raw.isEmpty){toast(l10n.canvasPasteEmpty);return;}
-            final ref=CoursiveRef.parse(raw);
-            if(ref is CanvasRef&&!ref.ink){
-              CanvasRef target=ref;
-              if(ref.notebook){
-                final resolved=await widget.api.resolveLibraryLink(ref.external);
-                if(!mounted||document!=d||d.edit!=edit)return;
-                target=CoursiveRef.parse(resolved['uri'] as String) as CanvasRef;
-              }
-              insertPortal(canvasScope,target,at:at);
+            if (!mounted || document != d || d.edit != edit) return;
+            final text = data?.text ?? '';
+            if (await pasteGraph(canvasScope, text, at)) return;
+            if (!mounted || document != d || d.edit != edit) return;
+            final raw = text.trim();
+            if (raw.isEmpty) {
+              toast(l10n.canvasPasteEmpty);
               return;
             }
-            final uri=webAddress(raw);
-            if(uri!=null){await importMediaLink(pasted:uri,at:at);return;}
-            final local=Uri.tryParse(raw);
-            final path=local?.scheme=='file'&&local!.host.isEmpty?local.toFilePath():raw;
-            if(!Platform.isAndroid&&!Platform.isIOS&&path.length<4096&&!path.contains('\n')&&
-                file_path.isAbsolute(path)&&await File(path).exists()){
+            final ref = CoursiveRef.parse(raw);
+            if (ref is CanvasRef && !ref.ink) {
+              CanvasRef target = ref;
+              if (ref.notebook) {
+                final resolved = await widget.api.resolveLibraryLink(ref.external);
+                if (!mounted || document != d || d.edit != edit) return;
+                target = CoursiveRef.parse(resolved['uri'] as String) as CanvasRef;
+              }
+              insertPortal(canvasScope, target, at: at);
+              return;
+            }
+            final uri = webAddress(raw);
+            if (uri != null) {
+              await importMediaLink(pasted: uri, at: at);
+              return;
+            }
+            final local = Uri.tryParse(raw);
+            final path = local?.scheme == 'file' && local!.host.isEmpty ? local.toFilePath() : raw;
+            if (!Platform.isAndroid &&
+                !Platform.isIOS &&
+                path.length < 4096 &&
+                !path.contains('\n') &&
+                file_path.isAbsolute(path) &&
+                await File(path).exists()) {
               files.add(StudyImportFile.local(XFile(path)));
-            }else{
-              if(!mounted||document!=d||d.edit!=edit)return;
-              if(!d.canAddObjects()||utf8.encode(text).length>800000)throw _ImportIssue(l10n.studyCardLimit);
-              final center=at??canvasScope.viewport.visibleWorld.center;
-              final markdown=RegExp(r'(^|\n)(#{1,6} |[-*] |[0-9]+[.] |> |~~~|```)|\*\*|\]\(|\$\$').hasMatch(text);
-              final card=StudyCard(id:studyId(),layer:d.activeLayer,type:'text',title:raw.split('\n').first.characters.take(48).toString(),
-                  format:markdown?'markdown':'text',text:text,
-                  rect:Rect.fromCenter(center:center,width:500,height:text.length>300?520:240));
+            } else {
+              if (!mounted || document != d || d.edit != edit) return;
+              if (!d.canAddObjects() || utf8.encode(text).length > 800000) throw _ImportIssue(l10n.studyCardLimit);
+              final center = at ?? canvasScope.viewport.visibleWorld.center;
+              final markdown = RegExp(r'(^|\n)(#{1,6} |[-*] |[0-9]+[.] |> |~~~|```)|\*\*|\]\(|\$\$').hasMatch(text);
+              final card = StudyCard(
+                id: studyId(),
+                layer: d.activeLayer,
+                type: 'text',
+                title: raw.split('\n').first.characters.take(48).toString(),
+                format: markdown ? 'markdown' : 'text',
+                text: text,
+                rect: Rect.fromCenter(center: center, width: 500, height: text.length > 300 ? 520 : 240),
+              );
               d.checkpoint();
               d.cards.add(card);
               canvasScope.edits.clearSelection();
@@ -259,6 +275,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       final slot = d.cardById(placeholder.id);
       return slot?.generation == placeholder.generation ? slot : null;
     }
+
     try {
       final dynamic result;
       if (file != null) {
@@ -266,7 +283,11 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
         if (current() == null) return;
         final ext = file_path.extension(file.name).toLowerCase().replaceFirst('.', '');
         final demo = ext == 'html' || ext == 'svg';
-        final limit = demo ? 256 << 10 : _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
+        final limit = demo
+            ? 256 << 10
+            : _recordingExtensions.contains(ext)
+            ? 8 << 30
+            : 300 << 20;
         final sizeMessage = demo ? l10n.widgetSizeLimit : l10n.studyImportSizeLimit(limit >> 20);
         if (length > limit) {
           throw _ImportIssue(sizeMessage);
@@ -336,10 +357,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       child: ValueListenableBuilder<double?>(
         valueListenable: progress,
         builder: (_, value, _) => Center(
-          child: LinearProgressIndicator(
-            value: value == 1 ? null : value,
-            semanticsLabel: l10n.studyImporting,
-          ),
+          child: LinearProgressIndicator(value: value == 1 ? null : value, semanticsLabel: l10n.studyImporting),
         ),
       ),
     );
@@ -351,9 +369,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
     if (base == null ||
         card.source.isEmpty ||
         (card.generation != 'file-original' &&
-            !_officeExtensions.contains(
-              file_path.posix.extension(card.source).toLowerCase().replaceFirst('.', ''),
-            ))) {
+            !_officeExtensions.contains(file_path.posix.extension(card.source).toLowerCase().replaceFirst('.', '')))) {
       return;
     }
     try {
@@ -471,11 +487,7 @@ List<StudyCard> _placeImport(StudyCard slot, List data) {
   final cards = <StudyCard>[];
   var top = slot.rect.top;
   for (final row in data) {
-    final card = StudyCard.fromJson({
-      ...row as Map,
-      if (cards.isEmpty) 'id': slot.id,
-      'layer': slot.layer,
-    });
+    final card = StudyCard.fromJson({...row as Map, if (cards.isEmpty) 'id': slot.id, 'layer': slot.layer});
     card.rect = Offset(slot.rect.left, top) & _importSize(slot, card.rect.size);
     card.headerTitle = slot.headerTitle;
     card.rotation = slot.rotation;
@@ -494,8 +506,7 @@ const _officeExtensions = {'doc', 'docx', 'ppt', 'pptx'};
 
 String? _clipboardImageExtension(Uint8List bytes) {
   bool matches(List<int> signature, [int at = 0]) =>
-      bytes.length >= at + signature.length &&
-      listEquals(bytes.sublist(at, at + signature.length), signature);
+      bytes.length >= at + signature.length && listEquals(bytes.sublist(at, at + signature.length), signature);
   if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
   if (matches([255, 216, 255])) return 'jpg';
   if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a'))) {
@@ -506,10 +517,6 @@ String? _clipboardImageExtension(Uint8List bytes) {
   }
   return null;
 }
-
-
-
-
 
 class _ImportIssue implements Exception {
   const _ImportIssue(this.message);

@@ -42,8 +42,7 @@ void main() {
     for (final name in ['miss', 'hit']) {
       final t = <int>[];
       for (int i = 0; i < 60; i++) {
-        final x = name == 'miss' ? 1400.0 : 65.0,
-            y = name == 'miss' ? 1400.0 : 140.0;
+        final x = name == 'miss' ? 1400.0 : 65.0, y = name == 'miss' ? 1400.0 : 140.0;
         if (name == 'hit') d.checkpoint();
         final w = Stopwatch()..start();
         final hit = d.erase(Offset(x, y), Offset(x + 1, y + 1), 2);
@@ -52,11 +51,7 @@ void main() {
         if (name == 'hit') d.undo();
         if (i >= 10) t.add(w.elapsedMicroseconds);
       }
-      expectWithinBudget(
-        name,
-        t,
-        Duration(milliseconds: name == 'miss' ? 2 : 6),
-      );
+      expectWithinBudget(name, t, Duration(milliseconds: name == 'miss' ? 2 : 6));
     }
   });
   testWidgets('retained card pan frame time', (t) async {
@@ -83,10 +78,7 @@ void main() {
         samples.add(clock.elapsedMicroseconds);
       }
       expect(live.camera, start + (pass.isEven ? const Offset(-2960, -1036) : Offset.zero));
-      expect(
-        find.byKey(const ValueKey('study-frame/c0')),
-        pass.isEven ? findsNothing : findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('study-frame/c0')), pass.isEven ? findsNothing : findsOneWidget);
       expect(live.zoom, .25);
     }
     await gesture.panZoomEnd();
@@ -110,10 +102,7 @@ void main() {
     final written = <int>[];
     for (int i = 0; i < writes; i++) {
       final w = Stopwatch()..start();
-      final g = await t.startGesture(
-        Offset(700, 440.0 + i * 2),
-        kind: ui.PointerDeviceKind.stylus,
-      );
+      final g = await t.startGesture(Offset(700, 440.0 + i * 2), kind: ui.PointerDeviceKind.stylus);
       await g.moveBy(const Offset(36, 2));
       await g.up();
       await t.pump();
@@ -130,10 +119,7 @@ void main() {
     expect(frame, findsOneWidget);
     final gripBefore = t.getCenter(frame);
     await t.sendKeyDownEvent(LogicalKeyboardKey.space);
-    final pan = await t.startGesture(
-      const Offset(730, 530),
-      kind: ui.PointerDeviceKind.mouse,
-    );
+    final pan = await t.startGesture(const Offset(730, 530), kind: ui.PointerDeviceKind.mouse);
     final pans = <int>[];
     for (int i = 0; i < 32; i++) {
       final w = Stopwatch()..start();
@@ -146,11 +132,7 @@ void main() {
     await t.sendKeyUpEvent(LogicalKeyboardKey.space);
     await t.pump();
     expect(t.getCenter(frame), gripBefore + const Offset(160, 96));
-    expectWithinBudget(
-      'pan with card selected',
-      pans,
-      const Duration(milliseconds: 45),
-    );
+    expectWithinBudget('pan with card selected', pans, const Duration(milliseconds: 45));
 
     await t.tap(find.byKey(const ValueKey('study-tool-pan')));
     await t.pumpAndSettle();

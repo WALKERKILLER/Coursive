@@ -88,20 +88,20 @@ async function stopTree(child) {
 	if (!child.pid) return;
 	if (windows) {
 		const taskkill = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
-		await exec(taskkill, ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5000 }).catch(
-			() => child.kill("SIGKILL"),
+		await exec(taskkill, ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5000 }).catch(() =>
+			child.kill("SIGKILL"),
 		);
 		return;
 	}
-	if (!await signalGroupAfterExit(child, "SIGTERM")) return;
+	if (!(await signalGroupAfterExit(child, "SIGTERM"))) return;
 	for (let i = 0; i < 10; i++) {
 		await delay(25);
-		if (!await signalGroupAfterExit(child, 0)) return;
+		if (!(await signalGroupAfterExit(child, 0))) return;
 	}
-	if (!await signalGroupAfterExit(child, "SIGKILL")) return;
+	if (!(await signalGroupAfterExit(child, "SIGKILL"))) return;
 	// The group can outlive a leader whose stdio has already closed.
 	for (let i = 0; i < 80; i++) {
-		if (!await signalGroupAfterExit(child, 0)) return;
+		if (!(await signalGroupAfterExit(child, 0))) return;
 		await delay(25);
 	}
 	throw new Error("CLI_CLEANUP");

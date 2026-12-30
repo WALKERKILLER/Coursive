@@ -139,8 +139,7 @@ class CanvasShot extends StatelessWidget {
                           fit: BoxFit.cover,
                           gaplessPlayback: true,
                           semanticLabel: l10n.studyShot,
-                          errorBuilder: (_, _, _) =>
-                              Icon(Icons.broken_image_outlined, size: 18, color: cs.outline),
+                          errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, size: 18, color: cs.outline),
                         ),
                       ),
                       if (failed)
@@ -172,10 +171,7 @@ class CanvasShot extends StatelessWidget {
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onRemove,
-                    child: const Padding(
-                      padding: EdgeInsets.all(3),
-                      child: Icon(Icons.close_rounded, size: 12),
-                    ),
+                    child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.close_rounded, size: 12)),
                   ),
                 ),
               ),

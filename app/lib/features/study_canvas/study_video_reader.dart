@@ -25,12 +25,10 @@ mixin StudyVideoReader on MaterialReaderBase {
     final key = (card.sourceLectureId, card.originalPath);
     return canvasScope.media.recordings.putIfAbsent(key, () async {
       try {
-        final detail = await widget.api.get(
-          '/api/lectures/${Uri.encodeComponent(key.$1)}',
+        final detail = await widget.api.get('/api/lectures/${Uri.encodeComponent(key.$1)}');
+        final videos = (detail['assets'] as List? ?? const []).whereType<Map>().where(
+          (asset) => asset['kind'] == 'video',
         );
-        final videos = (detail['assets'] as List? ?? const [])
-            .whereType<Map>()
-            .where((asset) => asset['kind'] == 'video');
         // The lecture player resolves the first recording. Attachments can
         // share the lecture directory without sharing its timeline.
         if (videos.firstOrNull?['path'] != key.$2) return null;
@@ -39,26 +37,16 @@ mixin StudyVideoReader on MaterialReaderBase {
         return (
           lectureId: key.$1,
           paths: {key.$2},
-          chapters: [
-            for (final row in jsonList(detail['timeline']).whereType<Map>())
-              Chapter(row.cast()),
-          ],
-          bookmarks: [
-            for (final row in jsonList(detail['bookmarks']).whereType<Map>())
-              Bookmark(row.cast()),
-          ],
+          chapters: [for (final row in jsonList(detail['timeline']).whereType<Map>()) Chapter(row.cast())],
+          bookmarks: [for (final row in jsonList(detail['bookmarks']).whereType<Map>()) Bookmark(row.cast())],
           hasCaptions:
               ((lecture?['segments'] as num?) ?? 0) > 0 ||
-              (detail['assets'] as List? ?? const []).whereType<Map>().any(
-                (a) => a['kind'] == 'transcript',
-              ),
+              (detail['assets'] as List? ?? const []).whereType<Map>().any((a) => a['kind'] == 'transcript'),
           duration: (lecture?['duration_s'] as num? ?? 0).toInt() * 1000,
           position: (playback?['position_ms'] as num? ?? 0).toInt(),
         );
       } catch (_) {
-        canvasScope.media.recordings.remove(
-          key,
-        ); // Retry offline metadata on the next action.
+        canvasScope.media.recordings.remove(key); // Retry offline metadata on the next action.
         return null;
       }
     });
@@ -76,19 +64,13 @@ mixin StudyVideoReader on MaterialReaderBase {
         : null;
     final prefs = context.watch<UiPrefs?>();
     return FutureBuilder(
-      future: card.sourceLectureId.isEmpty || card.originalPath.isEmpty
-          ? null
-          : _recordingInfo(card),
+      future: card.sourceLectureId.isEmpty || card.originalPath.isEmpty ? null : _recordingInfo(card),
       builder: (_, snapshot) => EmbeddedVideoPreview(
         poster: poster,
         rate: canvasScope.media.videoRates[card.id] ?? prefs?.defaultSpeed ?? 1,
-        onRate: (rate) =>
-            update(() => canvasScope.media.videoRates[card.id] = rate),
-        captions: snapshot.data?.hasCaptions == true
-            ? prefs?.showSubtitles
-            : null,
-        onCaptions: () =>
-            prefs?.update((p) => p.showSubtitles = !p.showSubtitles),
+        onRate: (rate) => update(() => canvasScope.media.videoRates[card.id] = rate),
+        captions: snapshot.data?.hasCaptions == true ? prefs?.showSubtitles : null,
+        onCaptions: () => prefs?.update((p) => p.showSubtitles = !p.showSubtitles),
         onBookmark: snapshot.data == null
             ? null
             : () async {
@@ -99,15 +81,9 @@ mixin StudyVideoReader on MaterialReaderBase {
                     info.lectureId,
                     canvasScope.media.localVideoTimes[card.id] ?? info.position,
                   );
-                  canvasScope.media.recordings.remove((
-                    card.sourceLectureId,
-                    card.originalPath,
-                  ));
+                  canvasScope.media.recordings.remove((card.sourceLectureId, card.originalPath));
                   if (mounted) {
-                    toast(
-                      l10n.playerBookmarkAdded(fmtClock(mark.tMs)),
-                      kind: ToastKind.success,
-                    );
+                    toast(l10n.playerBookmarkAdded(fmtClock(mark.tMs)), kind: ToastKind.success);
                   }
                 } catch (_) {
                   if (mounted) {
@@ -116,10 +92,7 @@ mixin StudyVideoReader on MaterialReaderBase {
                 }
               },
         durationMs: snapshot.data?.duration ?? 0,
-        positionMs:
-            canvasScope.media.localVideoTimes[card.id] ??
-            snapshot.data?.position ??
-            0,
+        positionMs: canvasScope.media.localVideoTimes[card.id] ?? snapshot.data?.position ?? 0,
         onPlay: () => openVideo(card, expanded: false),
         onExpand: () => openVideo(card, expanded: true),
         onSeek: (ms) => openVideo(card, expanded: false, at: ms),
@@ -130,12 +103,7 @@ mixin StudyVideoReader on MaterialReaderBase {
   final _videoLinks = <String, String>{};
   final _offsets = <String, int>{};
   @override
-  Future<void> openVideo(
-    StudyCard card, {
-    required bool expanded,
-    int? at,
-    bool paused = false,
-  }) async {
+  Future<void> openVideo(StudyCard card, {required bool expanded, int? at, bool paused = false}) async {
     final focus = PlaybackFocus.instance;
     final ticket = focus.request();
     final ref = card.mediaRef;
@@ -155,11 +123,7 @@ mixin StudyVideoReader on MaterialReaderBase {
           case 'asset':
             break;
           case 'lecture':
-            await playReadingReference(
-              resolved['lecture_id'] as String,
-              at,
-              ticket: ticket,
-            );
+            await playReadingReference(resolved['lecture_id'] as String, at, ticket: ticket);
             return;
           case 'link':
             _videoLinks[card.id] = widget.api.uri('/api/sources/links/stream', {
@@ -169,8 +133,7 @@ mixin StudyVideoReader on MaterialReaderBase {
             }).toString();
           case 'public':
             final url = ref.at(anchor);
-            if (url == null ||
-                !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+            if (url == null || !await launchUrl(url, mode: LaunchMode.externalApplication)) {
               await reconnect.read(anchor);
             }
             return;
@@ -181,24 +144,18 @@ mixin StudyVideoReader on MaterialReaderBase {
       }
       if (expanded) {
         if (at != null) {
-          canvasScope.media.localVideoTimes[card.id] =
-              at - (_offsets[card.id] ?? 0);
+          canvasScope.media.localVideoTimes[card.id] = at - (_offsets[card.id] ?? 0);
         }
         focusReader(card);
         return;
       }
       update(() => canvasScope.media.activeLocalVideo = card.id);
       await WidgetsBinding.instance.endOfFrame;
-      if (mounted &&
-          focus.current(ticket) &&
-          canvasScope.media.activeLocalVideo == card.id) {
-        while (canvasScope.media.localVideoKeys[card.id]?.currentState ==
-                null &&
+      if (mounted && focus.current(ticket) && canvasScope.media.activeLocalVideo == card.id) {
+        while (canvasScope.media.localVideoKeys[card.id]?.currentState == null &&
             canvasScope.viewport.fly.isAnimating) {
           await WidgetsBinding.instance.endOfFrame;
-          if (!mounted ||
-              !focus.current(ticket) ||
-              canvasScope.media.activeLocalVideo != card.id) {
+          if (!mounted || !focus.current(ticket) || canvasScope.media.activeLocalVideo != card.id) {
             return;
           }
         }
@@ -226,14 +183,10 @@ mixin StudyVideoReader on MaterialReaderBase {
     }
   }
 
-  Widget videoBody(StudyCard card) =>
-      canvasScope.media.activeLocalVideo != card.id
+  Widget videoBody(StudyCard card) => canvasScope.media.activeLocalVideo != card.id
       ? _videoPoster(card)
       : CanvasLocalVideo(
-          key: canvasScope.media.localVideoKeys.putIfAbsent(
-            card.id,
-            () => GlobalKey<CanvasLocalVideoState>(),
-          ),
+          key: canvasScope.media.localVideoKeys.putIfAbsent(card.id, () => GlobalKey<CanvasLocalVideoState>()),
           url:
               _videoLinks[card.id] ??
               (card.path.isEmpty || _offsets.containsKey(card.id)
@@ -247,10 +200,7 @@ mixin StudyVideoReader on MaterialReaderBase {
                   context: context,
                   builder: (_) => Dialog(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: 720,
-                        maxHeight: 640,
-                      ),
+                      constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: canvasScope.transfer.transcriptBody(card),
@@ -259,13 +209,9 @@ mixin StudyVideoReader on MaterialReaderBase {
                   ),
                 ),
           prepare: canvasScope.mount.flush,
-          posterUrl: card.source.toLowerCase().endsWith('.jpg')
-              ? widget.api.fileUrl(card.source)
-              : null,
+          posterUrl: card.source.toLowerCase().endsWith('.jpg') ? widget.api.fileUrl(card.source) : null,
           linked: () =>
-              card.sourceLectureId.isEmpty || card.originalPath.isEmpty
-              ? Future.value(null)
-              : _recordingInfo(card),
+              card.sourceLectureId.isEmpty || card.originalPath.isEmpty ? Future.value(null) : _recordingInfo(card),
           rate: canvasScope.media.videoRates[card.id],
           onRate: (rate) => canvasScope.media.videoRates[card.id] = rate,
           focused: focusedMaterial?.id == card.id,
@@ -273,15 +219,10 @@ mixin StudyVideoReader on MaterialReaderBase {
             if (mounted && focusedMaterial == card) update(() {});
           },
           initialMs: _offsets.containsKey(card.id)
-              ? ((canvasScope.media.localVideoTimes[card.id] ?? 0) +
-                        _offsets[card.id]!)
-                    .clamp(0, 604800000)
+              ? ((canvasScope.media.localVideoTimes[card.id] ?? 0) + _offsets[card.id]!).clamp(0, 604800000)
               : canvasScope.media.localVideoTimes[card.id],
           onPosition: (position) {
-            final ms = (position - (_offsets[card.id] ?? 0)).clamp(
-              0,
-              604800000,
-            );
+            final ms = (position - (_offsets[card.id] ?? 0)).clamp(0, 604800000);
             canvasScope.media.localVideoTimes[card.id] = ms;
             if (canvasScope.media.activeLocalVideo == card.id) {
               canvasScope.media.publishPosition(card.sourceLectureId, ms);
@@ -290,11 +231,7 @@ mixin StudyVideoReader on MaterialReaderBase {
         );
 
   @override
-  Future<void> playReadingReference(
-    String lecture,
-    int? ms, {
-    int? ticket,
-  }) async {
+  Future<void> playReadingReference(String lecture, int? ms, {int? ticket}) async {
     if (!mounted || lecture.isEmpty) return;
     final focus = PlaybackFocus.instance;
     final request = ticket ?? focus.request();
@@ -302,26 +239,18 @@ mixin StudyVideoReader on MaterialReaderBase {
     final recording = lecture != widget.player?.lectureId
         ? null
         : document!.cards.where((card) => card.type == 'lecture').firstOrNull;
-    if (recording != null &&
-        !widget.ctl.mediaLoading &&
-        widget.ctl.mediaError == null &&
-        widget.ctl.source != null) {
+    if (recording != null && !widget.ctl.mediaLoading && widget.ctl.mediaError == null && widget.ctl.source != null) {
       returnToMaterial = focusedMaterial;
       openMaterialReader(recording);
       try {
-        await widget.ctl.playFrom(
-          ms ?? widget.ctl.position.value.inMilliseconds,
-          ticket: request,
-        );
+        await widget.ctl.playFrom(ms ?? widget.ctl.position.value.inMilliseconds, ticket: request);
       } catch (_) {
         if (mounted) toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
       }
       return;
     }
     await widget.player?.pause();
-    if (!context.mounted ||
-        !focus.current(request) ||
-        ModalRoute.isCurrentOf(context) != true) {
+    if (!context.mounted || !focus.current(request) || ModalRoute.isCurrentOf(context) != true) {
       return;
     }
     final buildRecording = context.read<RecordingPageBuilder>();
@@ -334,11 +263,7 @@ mixin StudyVideoReader on MaterialReaderBase {
               canvasScope.media.publishPosition(id, position.inMilliseconds);
             }
           },
-          child: buildRecording(
-            lectureId: lecture,
-            startMs: ms,
-            playbackTicket: request,
-          ),
+          child: buildRecording(lectureId: lecture, startMs: ms, playbackTicket: request),
         ),
       ),
     );

@@ -46,7 +46,11 @@ abstract final class Hitokoto {
       final r = await http.get(Uri.parse('https://v1.hitokoto.cn/?$q')).timeout(const Duration(seconds: 6));
       if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
       final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
-      final quote = Quote('${m['hitokoto'] ?? ''}'.trim(), from: '${m['from'] ?? ''}'.trim(), who: '${m['from_who'] ?? ''}'.trim());
+      final quote = Quote(
+        '${m['hitokoto'] ?? ''}'.trim(),
+        from: '${m['from'] ?? ''}'.trim(),
+        who: '${m['from_who'] ?? ''}'.trim(),
+      );
       if (quote.text.isEmpty) throw Exception('empty');
       await sp.setString('hitokoto.last.$categories', jsonEncode(quote.toJson()));
       return _current[categories] = quote;
@@ -59,8 +63,8 @@ abstract final class Hitokoto {
   /// Older clients stored a single quote for the default categories.
   static Future<Quote?> cached(String categories) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('hitokoto.last.$categories') ??
-        (categories == 'dik' ? prefs.getString('hitokoto.last') : null);
+    final raw =
+        prefs.getString('hitokoto.last.$categories') ?? (categories == 'dik' ? prefs.getString('hitokoto.last') : null);
     return raw == null ? null : Quote.fromJson(jsonDecode(raw) as Map);
   }
 }

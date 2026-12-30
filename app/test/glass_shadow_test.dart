@@ -56,8 +56,7 @@ void main() {
     Widget control() => pane(
       child: ValueListenableBuilder(
         valueListenable: count,
-        builder: (_, value, _) =>
-            TextButton(onPressed: () => count.value++, child: Text('Tap $value')),
+        builder: (_, value, _) => TextButton(onPressed: () => count.value++, child: Text('Tap $value')),
       ),
     );
     await t.pumpWidget(control());
@@ -68,10 +67,7 @@ void main() {
     await t.pumpAndSettle();
     await t.pumpWidget(control());
     expect(find.text('Tap 1'), findsOneWidget);
-    expect(
-      t.getSemantics(find.byType(TextButton)).getSemanticsData().hasAction(ui.SemanticsAction.tap),
-      isTrue,
-    );
+    expect(t.getSemantics(find.byType(TextButton)).getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue);
     expect(images.single, same(first));
     expect(first.debugDisposed, isFalse);
     await t.pumpWidget(const SizedBox());

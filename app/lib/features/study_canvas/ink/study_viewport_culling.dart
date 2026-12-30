@@ -62,13 +62,8 @@ class StudyViewportCulling {
   /// A search may reveal a card hidden behind a later one. Keep this in the
   /// viewport so no layer, export or document history entry changes.
   void revealSearchHit(StudyDocument document, StudyCard target) {
-    final above = document
-        .cardsIn(target.visualBounds)
-        .skipWhile((c) => c != target)
-        .skip(1);
-    final next = above.any((c) => c.onCanvas && document.visible(c.layer))
-        ? target.id
-        : null;
+    final above = document.cardsIn(target.visualBounds).skipWhile((c) => c != target).skip(1);
+    final next = above.any((c) => c.onCanvas && document.visible(c.layer)) ? target.id : null;
     if (next == _searchHit) return;
     _searchHit = next;
     revision.value++;
@@ -85,10 +80,7 @@ class StudyViewportCulling {
     final id = _searchHit;
     if (id != null && capture == null && identical(document, _document)) {
       final card = document.cardById(id);
-      if (card != null &&
-          card.onCanvas &&
-          document.visible(card.layer) &&
-          card.containsWorld(point)) {
+      if (card != null && card.onCanvas && document.visible(card.layer) && card.containsWorld(point)) {
         return card;
       }
     }
@@ -135,27 +127,23 @@ class StudyViewportCulling {
     }
     if (_coverage.contains(view.topLeft) && _coverage.contains(view.bottomRight)) {
       final buffer = view.inflate(_cardMargin / zoom);
-      if (buffer.left < _west && buffer.top < _north &&
-          buffer.right > _east && buffer.bottom > _south) {
+      if (buffer.left < _west && buffer.top < _north && buffer.right > _east && buffer.bottom > _south) {
         return;
       }
     }
     revision.value++;
   }
 
-  List<StudyCard> layout(
-    Rect view,
-    StudyDocument document, {
-    Set<String> retain = const {},
-    bool lesson = false,
-  }) {
+  List<StudyCard> layout(Rect view, StudyDocument document, {Set<String> retain = const {}, bool lesson = false}) {
     if (document != _document) {
       if (_document != null) reset();
       _document = document;
       _unbind = document.listenForRetiredInk(pictures.retire);
     }
     _resetEdges();
-    _wholeLesson = capture == null && document.cards.length < studyDenseCardCount &&
+    _wholeLesson =
+        capture == null &&
+        document.cards.length < studyDenseCardCount &&
         (lesson || (retain.isNotEmpty && document.cards.every((card) => retain.contains(card.id))));
     final margin = _cardMargin / document.zoom;
     final area = view.inflate(margin);
@@ -203,8 +191,7 @@ class StudyViewportCulling {
       final x = math.max(view.left - bounds.right, bounds.left - view.right);
       final y = math.max(view.top - bounds.bottom, bounds.top - view.bottom);
       final rx = reach(y, view.height), ry = reach(x, view.width);
-      if (bounds.overlaps(area) &&
-          (!sweeping || _resident.contains(card) || x < rx && y < ry)) {
+      if (bounds.overlaps(area) && (!sweeping || _resident.contains(card) || x < rx && y < ry)) {
         _west = math.min(_west, bounds.right);
         _north = math.min(_north, bounds.bottom);
         _east = math.max(_east, bounds.left);
@@ -242,11 +229,7 @@ class StudyViewportCulling {
 /// Stored ink has its own full-resolution budget, separate from card faces.
 class CanvasRasterBudget {
   CanvasRasterBudget(TargetPlatform platform, this.pixelRatio)
-    : enabled = const {
-        TargetPlatform.android,
-        TargetPlatform.iOS,
-        TargetPlatform.macOS,
-      }.contains(platform);
+    : enabled = const {TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS}.contains(platform);
   final bool enabled;
   final double pixelRatio;
   static const _mi = 1024 * 1024;
@@ -270,5 +253,4 @@ class CanvasRasterBudget {
     final cost = inkPixels(size, zoom);
     return cost != null && cost <= inkLimit(preview: preview);
   }
-
 }

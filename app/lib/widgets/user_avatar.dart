@@ -47,7 +47,15 @@ class UserAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<UserProfile>();
-    return AvatarView(bytes: p.avatarBytes, kind: p.kind, value: p.value, tone: p.tone, frame: p.frame, name: userDisplayName(context), size: size);
+    return AvatarView(
+      bytes: p.avatarBytes,
+      kind: p.kind,
+      value: p.value,
+      tone: p.tone,
+      frame: p.frame,
+      name: userDisplayName(context),
+      size: size,
+    );
   }
 }
 
@@ -75,27 +83,43 @@ class AvatarView extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = avatarToneColors(context, tone);
     Widget initial() => ColoredBox(
-          color: bg,
-          child: Center(
-            child: Text(
-              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-              style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w600, color: fg, height: 1),
-            ),
-          ),
-        );
+      color: bg,
+      child: Center(
+        child: Text(
+          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w600, color: fg, height: 1),
+        ),
+      ),
+    );
     final Widget child = switch (kind) {
       AvatarKind.emoji => ColoredBox(
-          color: bg,
-          child: Center(child: Text(value, style: TextStyle(fontSize: size * 0.54, height: 1.15), textAlign: TextAlign.center)),
+        color: bg,
+        child: Center(
+          child: Text(
+            value,
+            style: TextStyle(fontSize: size * 0.54, height: 1.15),
+            textAlign: TextAlign.center,
+          ),
         ),
+      ),
       AvatarKind.art => _ArtAvatar(seed: value),
-      AvatarKind.file => bytes == null ? initial() : Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
-      AvatarKind.url => Image.network(value, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
+      AvatarKind.file =>
+        bytes == null
+            ? initial()
+            : Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
+      AvatarKind.url => Image.network(
+        value,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => initial(),
+      ),
       AvatarKind.initial => initial(),
     };
     return SizedBox.square(
       dimension: size,
-      child: frame == AvatarFrame.circle ? ClipOval(child: child) : ClipPath(clipper: _FrameClipper(frame), child: child),
+      child: frame == AvatarFrame.circle
+          ? ClipOval(child: child)
+          : ClipPath(clipper: _FrameClipper(frame), child: child),
     );
   }
 }
@@ -126,6 +150,9 @@ class _ArtAvatar extends StatelessWidget {
     final spec = CourseArtSpec.of('avatar:$seed');
     final hue = (spec.seed % 360).toDouble();
     final s = _schemeOf(HSLColor.fromAHSL(1, hue, 0.5, 0.5).toColor(), Theme.of(context).brightness);
-    return CustomPaint(painter: CourseArtPainter(spec: spec, s: s, t: 0, spin: 0, layout: spec.layout == 2 ? 1 : spec.layout), child: const SizedBox.expand());
+    return CustomPaint(
+      painter: CourseArtPainter(spec: spec, s: s, t: 0, spin: 0, layout: spec.layout == 2 ? 1 : spec.layout),
+      child: const SizedBox.expand(),
+    );
   }
 }

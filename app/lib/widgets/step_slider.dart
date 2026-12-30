@@ -43,7 +43,11 @@ class _StepSliderState<T> extends State<StepSlider<T>> with SingleTickerProvider
   static const _height = 44.0; // handle height and touch target
   static const _inset = 8.0; // keeps the end stops off the rounded track ends
 
-  late final AnimationController _pos = AnimationController(vsync: this, value: _fraction(_index), duration: Motion.medium1);
+  late final AnimationController _pos = AnimationController(
+    vsync: this,
+    value: _fraction(_index),
+    duration: Motion.medium1,
+  );
   late int _shown = _index; // the stop the thumb points at, during drags too
   bool _dragging = false, _focused = false, _hovered = false;
   double _width = 0;
@@ -136,69 +140,77 @@ class _StepSliderState<T> extends State<StepSlider<T>> with SingleTickerProvider
           LogicalKeySet(LogicalKeyboardKey.end): const _StepIntent(99),
         },
         actions: {_StepIntent: CallbackAction<_StepIntent>(onInvoke: (i) => _step(i.delta))},
-        child: LayoutBuilder(builder: (context, c) {
-          _width = c.maxWidth;
-          // Pointer positions are measured from the start edge.
-          double dx(Offset local) => rtl ? _width - local.dx : local.dx;
-          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: _enabled ? (d) => _commit((_fractionAt(dx(d.localPosition)) * _last).round()) : null,
-              onHorizontalDragStart: _enabled
-                  ? (d) {
-                      setState(() => _dragging = true);
-                      _dragUpdate(dx(d.localPosition));
-                    }
-                  : null,
-              onHorizontalDragUpdate: _enabled ? (d) => _dragUpdate(dx(d.localPosition)) : null,
-              onHorizontalDragEnd: _enabled ? (_) => _dragEnd() : null,
-              onHorizontalDragCancel: _enabled ? _dragEnd : null,
-              child: SizedBox(
-                height: _height,
-                child: AnimatedBuilder(
-                  animation: _pos,
-                  builder: (context, _) => CustomPaint(
-                    painter: _TrackPainter(
-                      fraction: _pos.value,
-                      stops: widget.values.length,
-                      selected: _shown,
-                      inset: _inset,
-                      active: active,
-                      inactive: inactive,
-                      onActive: _enabled ? cs.onPrimary : cs.surface,
-                      onInactive: _enabled ? cs.onSecondaryContainer : cs.onSurface.withValues(alpha: 0.38),
-                      handleWidth: _dragging ? 2 : 4,
-                      focus: _focused ? cs.secondary : (_hovered && _enabled ? active.withValues(alpha: 0.24) : null),
-                      rtl: rtl,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.xs),
-            _Labels(
-              inset: _inset,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            _width = c.maxWidth;
+            // Pointer positions are measured from the start edge.
+            double dx(Offset local) => rtl ? _width - local.dx : local.dx;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (i, l) in widget.labels.indexed)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _enabled ? () => _commit(i) : null,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xxs),
-                      child: AnimatedDefaultTextStyle(
-                        duration: Motion.durationOf(context, Motion.short3),
-                        style: (tt.labelMedium ?? const TextStyle()).copyWith(
-                          color: i == _shown ? (_enabled ? active : label) : label,
-                          fontWeight: i == _shown ? FontWeight.w600 : FontWeight.w400,
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: _enabled ? (d) => _commit((_fractionAt(dx(d.localPosition)) * _last).round()) : null,
+                  onHorizontalDragStart: _enabled
+                      ? (d) {
+                          setState(() => _dragging = true);
+                          _dragUpdate(dx(d.localPosition));
+                        }
+                      : null,
+                  onHorizontalDragUpdate: _enabled ? (d) => _dragUpdate(dx(d.localPosition)) : null,
+                  onHorizontalDragEnd: _enabled ? (_) => _dragEnd() : null,
+                  onHorizontalDragCancel: _enabled ? _dragEnd : null,
+                  child: SizedBox(
+                    height: _height,
+                    child: AnimatedBuilder(
+                      animation: _pos,
+                      builder: (context, _) => CustomPaint(
+                        painter: _TrackPainter(
+                          fraction: _pos.value,
+                          stops: widget.values.length,
+                          selected: _shown,
+                          inset: _inset,
+                          active: active,
+                          inactive: inactive,
+                          onActive: _enabled ? cs.onPrimary : cs.surface,
+                          onInactive: _enabled ? cs.onSecondaryContainer : cs.onSurface.withValues(alpha: 0.38),
+                          handleWidth: _dragging ? 2 : 4,
+                          focus: _focused
+                              ? cs.secondary
+                              : (_hovered && _enabled ? active.withValues(alpha: 0.24) : null),
+                          rtl: rtl,
                         ),
-                        child: Text(l, maxLines: 1),
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: Space.xs),
+                _Labels(
+                  inset: _inset,
+                  children: [
+                    for (final (i, l) in widget.labels.indexed)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _enabled ? () => _commit(i) : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xxs),
+                          child: AnimatedDefaultTextStyle(
+                            duration: Motion.durationOf(context, Motion.short3),
+                            style: (tt.labelMedium ?? const TextStyle()).copyWith(
+                              color: i == _shown ? (_enabled ? active : label) : label,
+                              fontWeight: i == _shown ? FontWeight.w600 : FontWeight.w400,
+                            ),
+                            child: Text(l, maxLines: 1),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
-            ),
-          ]);
-        }),
+            );
+          },
+        ),
       ),
     );
   }
@@ -248,17 +260,32 @@ class _TrackPainter extends CustomPainter {
     // over the whole width, so its end colour tells how far it goes.
     final aEnd = x - _gap - handleWidth / 2;
     if (aEnd > 0.5) {
-      final r = RRect.fromLTRBAndCorners(0, top, aEnd, bottom,
-          topLeft: const Radius.circular(_outer), bottomLeft: const Radius.circular(_outer),
-          topRight: const Radius.circular(_inner), bottomRight: const Radius.circular(_inner));
-      final shader = LinearGradient(colors: [Color.lerp(inactive, active, 0.45)!, active]).createShader(Rect.fromLTRB(0, top, w, bottom));
+      final r = RRect.fromLTRBAndCorners(
+        0,
+        top,
+        aEnd,
+        bottom,
+        topLeft: const Radius.circular(_outer),
+        bottomLeft: const Radius.circular(_outer),
+        topRight: const Radius.circular(_inner),
+        bottomRight: const Radius.circular(_inner),
+      );
+      final shader = LinearGradient(colors: [Color.lerp(inactive, active, 0.45)!, active])
+          .createShader(Rect.fromLTRB(0, top, w, bottom));
       canvas.drawRRect(r, Paint()..shader = shader);
     }
     final iStart = x + _gap + handleWidth / 2;
     if (w - iStart > 0.5) {
-      final r = RRect.fromLTRBAndCorners(iStart, top, w, bottom,
-          topLeft: const Radius.circular(_inner), bottomLeft: const Radius.circular(_inner),
-          topRight: const Radius.circular(_outer), bottomRight: const Radius.circular(_outer));
+      final r = RRect.fromLTRBAndCorners(
+        iStart,
+        top,
+        w,
+        bottom,
+        topLeft: const Radius.circular(_inner),
+        bottomLeft: const Radius.circular(_inner),
+        topRight: const Radius.circular(_outer),
+        bottomRight: const Radius.circular(_outer),
+      );
       canvas.drawRRect(r, Paint()..color = inactive);
     }
 
@@ -266,22 +293,38 @@ class _TrackPainter extends CustomPainter {
     for (var i = 0; i < stops; i++) {
       final sx = inset + i / (stops - 1) * span;
       if ((sx - x).abs() < _gap + handleWidth) continue;
-      canvas.drawCircle(Offset(sx, cy), _dot, Paint()..color = sx < x ? onActive.withValues(alpha: 0.9) : onInactive.withValues(alpha: 0.7));
+      canvas.drawCircle(
+        Offset(sx, cy),
+        _dot,
+        Paint()..color = sx < x ? onActive.withValues(alpha: 0.9) : onInactive.withValues(alpha: 0.7),
+      );
     }
 
-    final handle = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, cy), width: handleWidth, height: size.height), Radius.circular(handleWidth / 2));
+    final handle = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(x, cy), width: handleWidth, height: size.height),
+      Radius.circular(handleWidth / 2),
+    );
     if (focus != null) {
-      canvas.drawRRect(handle.inflate(3), Paint()
-        ..color = focus!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2);
+      canvas.drawRRect(
+        handle.inflate(3),
+        Paint()
+          ..color = focus!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
     }
     canvas.drawRRect(handle, Paint()..color = active);
   }
 
   @override
   bool shouldRepaint(_TrackPainter o) =>
-      o.fraction != fraction || o.selected != selected || o.handleWidth != handleWidth || o.focus != focus || o.active != active || o.inactive != inactive || o.stops != stops;
+      o.fraction != fraction ||
+      o.selected != selected ||
+      o.handleWidth != handleWidth ||
+      o.focus != focus ||
+      o.active != active ||
+      o.inactive != inactive ||
+      o.stops != stops;
 }
 
 /// Lays labels out centred under their stops, kept inside the bounds.
@@ -348,5 +391,6 @@ class _RenderLabels extends RenderBox
   void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 
   @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

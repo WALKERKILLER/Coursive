@@ -19,25 +19,14 @@ Course _course(
   bool pinned = false,
   double progress = 0,
   String learnt = '',
-}) => Course({
-  'id': id,
-  'title': title,
-  'term': term,
-  'pinned': pinned,
-  'progress': progress,
-  'last_learn_at': learnt,
-});
+}) => Course({'id': id, 'title': title, 'term': term, 'pinned': pinned, 'progress': progress, 'last_learn_at': learnt});
 
 /// Lets animations finish, and fails if anything keeps animating.
 Future<void> _settle(WidgetTester t) async {
   for (var i = 0; i < 20; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
-  expect(
-    t.binding.hasScheduledFrame,
-    isFalse,
-    reason: 'something keeps animating',
-  );
+  expect(t.binding.hasScheduledFrame, isFalse, reason: 'something keeps animating');
 }
 
 void main() {
@@ -46,13 +35,7 @@ void main() {
     final p = await UiPrefs.load();
     final courses = [
       _course('a', 'Algebra', progress: 0.2, learnt: '2026-03-01'),
-      _course(
-        'b',
-        'Biology',
-        progress: 0.9,
-        learnt: '2026-05-01',
-        pinned: true,
-      ),
+      _course('b', 'Biology', progress: 0.9, learnt: '2026-05-01', pinned: true),
       _course('c', 'Chemistry', progress: 0.5, learnt: '2026-04-01'),
     ];
     List<String> ids() => sortCourses(courses, p).map((c) => c.id).toList();
@@ -71,37 +54,27 @@ void main() {
     expect(ids(), ['c', 'a', 'b']);
   });
 
-  testWidgets(
-    'course art squeezed to no height paints nothing rather than hanging',
-    (t) async {
-      for (final layout in [0, 1, 2, 3, 4]) {
-        await t.pumpWidget(
-          MaterialApp(
-            home: SizedBox(
-              width: 200,
-              height: 0,
-              child: CourseArt(course: _course('a', 'Algebra'), layout: layout),
-            ),
+  testWidgets('course art squeezed to no height paints nothing rather than hanging', (t) async {
+    for (final layout in [0, 1, 2, 3, 4]) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: SizedBox(
+            width: 200,
+            height: 0,
+            child: CourseArt(course: _course('a', 'Algebra'), layout: layout),
           ),
-        );
-      }
-      expect(t.takeException(), isNull);
-    },
-  );
+        ),
+      );
+    }
+    expect(t.takeException(), isNull);
+  });
 
-  testWidgets('every view and size lays out on wide and narrow windows', (
-    t,
-  ) async {
+  testWidgets('every view and size lays out on wide and narrow windows', (t) async {
     await pump(t, const MaterialsPage());
     final prefs = t.element(find.byType(MaterialsPage)).read<UiPrefs>();
     for (final width in [1200.0, 400.0]) {
       t.view.physicalSize = Size(width, 900);
-      for (final (view, size) in [
-        ('cards', 0),
-        ('cards', 1),
-        ('cards', 2),
-        ('list', 1),
-      ]) {
+      for (final (view, size) in [('cards', 0), ('cards', 1), ('cards', 2), ('list', 1)]) {
         prefs.update((p) {
           p.courseView = view;
           p.courseSize = size;
@@ -114,9 +87,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('without grouping the order follows the sort and its direction', (
-    t,
-  ) async {
+  testWidgets('without grouping the order follows the sort and its direction', (t) async {
     await pump(t, const MaterialsPage());
     final prefs = t.element(find.byType(MaterialsPage)).read<UiPrefs>();
     prefs.update((p) {
@@ -126,8 +97,7 @@ void main() {
     await _settle(t);
     double y(String title) => t.getTopLeft(find.text(title)).dy;
     double x(String title) => t.getTopLeft(find.text(title)).dx;
-    bool before(String a, String b) =>
-        y(a) < y(b) || (y(a) == y(b) && x(a) < x(b));
+    bool before(String a, String b) => y(a) < y(b) || (y(a) == y(b) && x(a) < x(b));
     expect(before('Current Pack', 'History Pack'), isTrue);
     prefs.update((p) => p.courseReverse = true);
     await _settle(t);

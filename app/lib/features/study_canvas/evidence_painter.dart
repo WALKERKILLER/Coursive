@@ -3,9 +3,7 @@ import '../../theme/tokens.dart';
 
 import 'dart:math' as math;
 
-
 import 'package:flutter/material.dart';
-
 
 class CanvasEvidencePainter extends CustomPainter {
   CanvasEvidencePainter(this.s)
@@ -28,14 +26,11 @@ class CanvasEvidencePainter extends CustomPainter {
     if (view.problem != null || view.bounds == null) return;
     final landing = s.evidence.evidenceLanding;
     // A followed citation stays lit while the eye settles, then fades.
-    final fade = landing.value == 0
-        ? 1.0
-        : 1 - Curves.easeIn.transform(((landing.value - .65) / .35).clamp(0, 1));
+    final fade = landing.value == 0 ? 1.0 : 1 - Curves.easeIn.transform(((landing.value - .65) / .35).clamp(0, 1));
     if (fade <= 0) return;
     final sweep = Motion.emphasizedDecelerate.transform(s.evidence.evidenceSweep.value);
     final accent = s.chrome.accent;
-    Rect screen(Rect r) =>
-        Rect.fromPoints(s.viewport.toScreen(r.topLeft), s.viewport.toScreen(r.bottomRight));
+    Rect screen(Rect r) => Rect.fromPoints(s.viewport.toScreen(r.topLeft), s.viewport.toScreen(r.bottomRight));
     final bounds = screen(view.bounds!);
     final visible = (Offset.zero & size).deflate(Space.sm);
     if (!visible.overlaps(bounds)) {

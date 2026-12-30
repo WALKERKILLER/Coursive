@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { replaceFile } from "./atomic-file.mjs";
 
-test("failed publication cleans staging and permits the next save", async t => {
+test("failed publication cleans staging and permits the next save", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-publish-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const path = join(dir, "settings");

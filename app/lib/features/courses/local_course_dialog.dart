@@ -10,29 +10,19 @@ import '../../widgets/adaptive_sheet.dart';
 
 /// The largest video the daemon imports.
 const _maxVideo = 4 << 30;
-bool _video(XFile f) =>
-    RegExp(r'\.(mp4|mov|m4v|mkv|webm)$', caseSensitive: false).hasMatch(f.name);
+bool _video(XFile f) => RegExp(r'\.(mp4|mov|m4v|mkv|webm)$', caseSensitive: false).hasMatch(f.name);
 
 /// Creates a course on this device, or with [courseId] adds videos to one.
 /// Returns the course id once the course exists, even if an import failed or
 /// the window was closed afterwards.
-Future<String?> openLocalCourseDialog(
-  BuildContext context,
-  Api api, {
-  String? courseId,
-}) => showAdaptiveSheet<String>(
+Future<String?> openLocalCourseDialog(BuildContext context, Api api, {String? courseId}) => showAdaptiveSheet<String>(
   context,
   draggable: false,
   builder: (_) => LocalCourseDialog(api: api, courseId: courseId),
 );
 
 class LocalCourseDialog extends StatefulWidget {
-  const LocalCourseDialog({
-    super.key,
-    required this.api,
-    this.courseId,
-    this.pickFiles,
-  });
+  const LocalCourseDialog({super.key, required this.api, this.courseId, this.pickFiles});
   final Api api;
   final String? courseId;
   final Future<List<XFile>> Function()? pickFiles;
@@ -71,18 +61,13 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                       acceptedTypeGroups: [
                         const XTypeGroup(
                           label: 'Video',
-                          uniformTypeIdentifiers: [
-                            'public.movie',
-                            'org.matroska.mkv',
-                            'org.webmproject.webm',
-                          ],
+                          uniformTypeIdentifiers: ['public.movie', 'org.matroska.mkv', 'org.webmproject.webm'],
                           extensions: ['mp4', 'mov', 'm4v', 'mkv', 'webm'],
                         ),
                       ],
                     )));
       if (!mounted || files.isEmpty) return;
-      final sized = [for (final f in files) (f, await f.length())]
-        ..sort((a, b) => a.$1.name.compareTo(b.$1.name));
+      final sized = [for (final f in files) (f, await f.length())]..sort((a, b) => a.$1.name.compareTo(b.$1.name));
       if (!mounted) return;
       setState(() {
         _files = sized;
@@ -103,10 +88,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
     try {
       if (_course == null) {
         try {
-          final course = await widget.api.createLocalCourse(
-            _title.text.trim(),
-            teacher: _teacher.text.trim(),
-          );
+          final course = await widget.api.createLocalCourse(_title.text.trim(), teacher: _teacher.text.trim());
           _course = '${course['id']}';
         } catch (e) {
           if (mounted) {
@@ -119,19 +101,9 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
       while (_done < _files.length) {
         final (file, length) = _files[_done];
         if ((!_creating || _lessons) && _video(file)) {
-          await widget.api.importLocalVideo(
-            _course!,
-            file.name,
-            file.openRead(),
-            length,
-          );
+          await widget.api.importLocalVideo(_course!, file.name, file.openRead(), length);
         } else {
-          await widget.api.uploadCanvasFile(
-            await widget.api.spaceIdFor(_course!),
-            file.name,
-            file.openRead(),
-            length,
-          );
+          await widget.api.uploadCanvasFile(await widget.api.spaceIdFor(_course!), file.name, file.openRead(), length);
         }
         if (!mounted) return;
         setState(() => _done++);
@@ -139,10 +111,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
       if (mounted) Navigator.pop(context, _course);
     } catch (e) {
       if (mounted) {
-        setState(
-          () =>
-              _error = l10n.localVideoImportFailed(_files[_done].$1.name, errorText(e)),
-        );
+        setState(() => _error = l10n.localVideoImportFailed(_files[_done].$1.name, errorText(e)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -151,14 +120,10 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
 
   String get _submitLabel {
     if (_error != null) {
-      return _course != null && _done < _files.length
-          ? l10n.localVideosResume
-          : l10n.commonRetry;
+      return _course != null && _done < _files.length ? l10n.localVideosResume : l10n.commonRetry;
     }
     if (_course == null) {
-      return _files.isEmpty
-          ? l10n.localCourseSubmit
-          : l10n.localCourseSubmitWithVideos(_files.length);
+      return _files.isEmpty ? l10n.localCourseSubmit : l10n.localCourseSubmitWithVideos(_files.length);
     }
     return l10n.localVideosSubmit(_files.length);
   }
@@ -184,17 +149,9 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _creating ? l10n.localCourseCreate : l10n.localVideosAdd,
-                style: tt.headlineSmall,
-              ),
+              Text(_creating ? l10n.localCourseCreate : l10n.localVideosAdd, style: tt.headlineSmall),
               const SizedBox(height: Space.sm),
-              Text(
-                _creating
-                    ? l10n.localCourseCreateBody
-                    : l10n.localVideosSectionHint,
-                style: muted,
-              ),
+              Text(_creating ? l10n.localCourseCreateBody : l10n.localVideosSectionHint, style: muted),
               const SizedBox(height: Space.xl),
               if (_creating) ...[
                 TextFormField(
@@ -208,19 +165,14 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                     hintText: l10n.localCourseNameHint,
                     border: const OutlineInputBorder(),
                   ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? l10n.localCourseNameRequired
-                      : null,
+                  validator: (v) => v == null || v.trim().isEmpty ? l10n.localCourseNameRequired : null,
                 ),
                 const SizedBox(height: Space.sm),
                 TextFormField(
                   controller: _teacher,
                   enabled: !locked,
                   textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: l10n.localCourseTeacher,
-                    border: const OutlineInputBorder(),
-                  ),
+                  decoration: InputDecoration(labelText: l10n.localCourseTeacher, border: const OutlineInputBorder()),
                 ),
                 const SizedBox(height: Space.sm),
               ],
@@ -229,9 +181,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                   SwitchListTile(
                     title: Text(l10n.spaceLessons),
                     value: _lessons,
-                    onChanged: locked
-                        ? null
-                        : (v) => setState(() => _lessons = v),
+                    onChanged: locked ? null : (v) => setState(() => _lessons = v),
                   ),
                 Text(l10n.spaceLimit, style: muted),
               ],
@@ -240,12 +190,8 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : _pick,
-                    icon: Icon(
-                      _creating ? Icons.add : Icons.video_library_outlined,
-                    ),
-                    label: Text(
-                      _creating ? l10n.spaceAdd : l10n.localVideosChoose,
-                    ),
+                    icon: Icon(_creating ? Icons.add : Icons.video_library_outlined),
+                    label: Text(_creating ? l10n.spaceAdd : l10n.localVideosChoose),
                   ),
                 )
               else ...[
@@ -265,20 +211,11 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        l10n.localVideosSummary(
-                          _files.length,
-                          fmtBytes(_files.fold<int>(0, (s, f) => s + f.$2)),
-                        ),
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                        l10n.localVideosSummary(_files.length, fmtBytes(_files.fold<int>(0, (s, f) => s + f.$2))),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ),
-                    if (_done == 0)
-                      TextButton(
-                        onPressed: _busy ? null : _pick,
-                        child: Text(l10n.localVideosRechoose),
-                      ),
+                    if (_done == 0) TextButton(onPressed: _busy ? null : _pick, child: Text(l10n.localVideosRechoose)),
                   ],
                 ),
               ],
@@ -286,20 +223,14 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                 const SizedBox(height: Space.md),
                 LinearProgressIndicator(value: _done / _files.length),
                 const SizedBox(height: Space.sm),
-                Text(
-                  l10n.localVideosProgress(_done, _files.length),
-                  style: muted,
-                ),
+                Text(l10n.localVideosProgress(_done, _files.length), style: muted),
               ],
               if (_error != null) ...[
                 const SizedBox(height: Space.lg),
                 InlineError(text: _error!),
                 if (_course != null && _done < _files.length) ...[
                   const SizedBox(height: Space.sm),
-                  Text(
-                    l10n.localVideosPartialSaved,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  Text(l10n.localVideosPartialSaved, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ],
               const SizedBox(height: Space.xl),
@@ -309,22 +240,11 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                 runSpacing: Space.sm,
                 children: [
                   TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.pop(context, _course),
-                    child: Text(
-                      _creating && _course != null
-                          ? l10n.localVideosLater
-                          : l10n.commonCancel,
-                    ),
+                    onPressed: _busy ? null : () => Navigator.pop(context, _course),
+                    child: Text(_creating && _course != null ? l10n.localVideosLater : l10n.commonCancel),
                   ),
                   FilledButton(
-                    onPressed:
-                        _busy ||
-                            _tooLarge ||
-                            (_course != null && _files.isEmpty)
-                        ? null
-                        : _save,
+                    onPressed: _busy || _tooLarge || (_course != null && _files.isEmpty) ? null : _save,
                     child: Text(_submitLabel),
                   ),
                 ],
@@ -339,12 +259,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
 
 /// The chosen files in import order, each marked with its state.
 class _FileList extends StatelessWidget {
-  const _FileList({
-    required this.files,
-    required this.done,
-    required this.busy,
-    required this.onRemove,
-  });
+  const _FileList({required this.files, required this.done, required this.busy, required this.onRemove});
   final List<(XFile, int)> files;
   final int done;
   final bool busy;
@@ -371,30 +286,17 @@ class _FileList extends StatelessWidget {
           if (i < done) {
             lead = Icon(Icons.check_circle_rounded, color: cs.primary);
           } else if (busy && i == done) {
-            lead = const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            );
+            lead = const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5));
           } else if (big) {
             lead = Icon(Icons.error_outline_rounded, color: cs.error);
           } else {
-            lead = Text(
-              '${i + 1}',
-              style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-            );
+            lead = Text('${i + 1}', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant));
           }
           return ListTile(
             dense: true,
             leading: SizedBox.square(dimension: 24, child: Center(child: lead)),
-            title: Text(
-              file.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              big ? l10n.localVideoLimit : fmtBytes(size),
-              style: big ? TextStyle(color: cs.error) : null,
-            ),
+            title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(big ? l10n.localVideoLimit : fmtBytes(size), style: big ? TextStyle(color: cs.error) : null),
             trailing: onRemove == null
                 ? null
                 : IconButton(

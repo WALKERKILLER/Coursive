@@ -103,10 +103,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
         canvasScope.input.pressureEraser = data['pressure_eraser'] != false;
         canvasScope.input.predictionEnabled = data['prediction'] != false;
         canvasScope.input.penButtons = data['pen_buttons'] != false;
-        canvasScope.input.pressureThreshold = ((data['pressure_threshold'] as num? ?? .8).toDouble()).clamp(
-          .55,
-          .98,
-        );
+        canvasScope.input.pressureThreshold = ((data['pressure_threshold'] as num? ?? .8).toDouble()).clamp(.55, .98);
         eraserMode = const {'partial', 'stroke', 'lasso'}.contains(data['eraser_mode'])
             ? '${data['eraser_mode']}'
             : 'partial';
@@ -183,8 +180,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
     canvasScope.input.contacts.toolSelected();
     if (canvasScope.edits.editingConnectionId != null) canvasScope.edits.dismissConnection();
     if (tool != activeTool) canvasScope.edits.links.clear();
-    if (activeTool == tool &&
-        (tool == StudyTool.pen || tool == StudyTool.highlighter || tool == StudyTool.eraser)) {
+    if (activeTool == tool && (tool == StudyTool.pen || tool == StudyTool.highlighter || tool == StudyTool.eraser)) {
       if (canvasScope.viewport.inking && canvasScope.edits.wholeCardSelected) {
         pickPen(presetIndex);
         return;
@@ -204,9 +200,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
     canvasScope.edits.selectionReady = false;
     canvasScope.input.cursor.value++;
     if (tool == StudyTool.pen || tool == StudyTool.highlighter) {
-      final index = presets.indexWhere(
-        (p) => (p.brush.family == 'highlighter') == (tool == StudyTool.highlighter),
-      );
+      final index = presets.indexWhere((p) => (p.brush.family == 'highlighter') == (tool == StudyTool.highlighter));
       if (index >= 0) {
         pickPen(index);
         return;
@@ -250,22 +244,16 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                 unawaited(saveBrushSettings());
               }
 
-              Widget slider(String title, double value, double min, double max, ValueChanged<double> set) =>
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$title · ${value.toStringAsFixed(title == l10n.canvasBrushWidth ? 1 : 2)}',
-                        style: fabricFigures(Theme.of(context).textTheme.labelMedium!),
-                      ),
-                      Slider(
-                        value: value.clamp(min, max),
-                        min: min,
-                        max: max,
-                        onChanged: (v) => change(() => set(v)),
-                      ),
-                    ],
-                  );
+              Widget slider(String title, double value, double min, double max, ValueChanged<double> set) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$title · ${value.toStringAsFixed(title == l10n.canvasBrushWidth ? 1 : 2)}',
+                    style: fabricFigures(Theme.of(context).textTheme.labelMedium!),
+                  ),
+                  Slider(value: value.clamp(min, max), min: min, max: max, onChanged: (v) => change(() => set(v))),
+                ],
+              );
               return SizedBox(
                 height: math.min(620, MediaQuery.sizeOf(context).height - 48),
                 child: DefaultTabController(
@@ -336,10 +324,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                                   color: Theme.of(context).colorScheme.surface,
                                   shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.sm)),
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: Space.sm,
-                                      vertical: Space.xxs,
-                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
                                     child: Text(
                                       l10n.canvasPreviewInk,
                                       style: Theme.of(context).textTheme.labelSmall
@@ -452,9 +437,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             color: Color(penColor),
-                                            border: Border.all(
-                                              color: Theme.of(context).colorScheme.outlineVariant,
-                                            ),
+                                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                                           ),
                                         ),
                                       ),
@@ -503,10 +486,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                                   SegmentedButton<String>(
                                     segments: [
                                       ButtonSegment(value: 'partial', label: Text(l10n.canvasErasePartLabel)),
-                                      ButtonSegment(
-                                        value: 'stroke',
-                                        label: Text(l10n.canvasEraseStrokeLabel),
-                                      ),
+                                      ButtonSegment(value: 'stroke', label: Text(l10n.canvasEraseStrokeLabel)),
                                       ButtonSegment(value: 'lasso', label: Text(l10n.canvasEraseAreaLabel)),
                                     ],
                                     selected: {eraserMode},

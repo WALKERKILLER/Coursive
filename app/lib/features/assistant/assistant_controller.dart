@@ -24,8 +24,7 @@ class ChatSession {
   String get kind => '${j['kind'] ?? 'chat'}';
   String get courseId => '${j['course_id'] ?? ''}';
   String get course => '${j['course'] ?? ''}';
-  DateTime get modified =>
-      DateTime.tryParse('${j['modified']}')?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime get modified => DateTime.tryParse('${j['modified']}')?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0);
   int get messages => (j['messages'] as num?)?.toInt() ?? 0;
 }
 
@@ -45,9 +44,7 @@ class AssistantController extends ChangeNotifier {
 
   ChatTurn? branchOf(ChatMessage user) => core.store.path
       .where(
-        (turn) => user.turnId != null
-            ? turn['id'] == user.turnId
-            : user.runId != null && turn['runId'] == user.runId,
+        (turn) => user.turnId != null ? turn['id'] == user.turnId : user.runId != null && turn['runId'] == user.runId,
       )
       .firstOrNull;
 
@@ -163,9 +160,7 @@ class AssistantController extends ChangeNotifier {
       _wasReady = true;
       unawaited(refreshSessions());
       unawaited(loadModels());
-      unawaited(
-        loadBot(openThread: _selection == 0 && view == 'bot' && sessionId == null && messages.isEmpty),
-      );
+      unawaited(loadBot(openThread: _selection == 0 && view == 'bot' && sessionId == null && messages.isEmpty));
       if (_appState != null) unawaited(pushAppState(_appState!));
     } else if (!ready) {
       _wasReady = false;
@@ -220,8 +215,7 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> setKey(String provider, String key) async {
-    models = (await app.api.saveProvider(provider, {'api_key': key}, keyOnly: true) as Map)
-        .cast<String, dynamic>();
+    models = (await app.api.saveProvider(provider, {'api_key': key}, keyOnly: true) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
@@ -259,10 +253,7 @@ class AssistantController extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> catalogProviders({bool refresh = false}) async {
     if (_catalog != null && !refresh) return _catalog!;
     final r = await app.api.get('/agent/catalog/providers', refresh ? {'refresh': '1'} : null) as Map;
-    return _catalog = jsonList(r['providers'])
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return _catalog = jsonList(r['providers']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
   }
 
   Future<List<Map<String, dynamic>>> catalogModels(String id) async {
@@ -415,12 +406,7 @@ class AssistantController extends ChangeNotifier {
       consolidating = bot['consolidating'] == true;
       notifyListeners();
       final id = bot['session_id'];
-      if (openThread &&
-          id is String &&
-          id.isNotEmpty &&
-          _selection == 0 &&
-          view == 'bot' &&
-          sessionId == null) {
+      if (openThread && id is String && id.isNotEmpty && _selection == 0 && view == 'bot' && sessionId == null) {
         await openSession(id);
       }
     } catch (_) {
@@ -447,10 +433,7 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> memoryFiles() async =>
-      jsonList(await app.api.get('/agent/bot/memory'))
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+      jsonList(await app.api.get('/agent/bot/memory')).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
   Future<Map<String, dynamic>> readMemory(String path) async =>
       (await app.api.get('/agent/bot/memory/file', {'path': path}) as Map).cast<String, dynamic>();
@@ -514,9 +497,7 @@ class AssistantController extends ChangeNotifier {
     view = 'sessions';
     await refreshSessions();
     if (selection != _selection || _disposed) return;
-    final latest = fresh
-        ? null
-        : sessions.where((s) => s.kind == 'course' && s.courseId == courseId).firstOrNull;
+    final latest = fresh ? null : sessions.where((s) => s.kind == 'course' && s.courseId == courseId).firstOrNull;
     if (latest != null) {
       pendingCourse = null;
       await openSession(latest.id);
@@ -602,9 +583,7 @@ class AssistantController extends ChangeNotifier {
     _clear();
     final c = screen.value;
     // A new conversation on a course or lecture page starts as that course's agent.
-    pendingCourse = (c['course_id'] ?? '').isNotEmpty
-        ? (id: c['course_id']!, title: c['course'] ?? '')
-        : null;
+    pendingCourse = (c['course_id'] ?? '').isNotEmpty ? (id: c['course_id']!, title: c['course'] ?? '') : null;
     course = pendingCourse;
     notifyListeners();
   }
@@ -627,8 +606,7 @@ class AssistantController extends ChangeNotifier {
     messages = [];
     notifyListeners();
     try {
-      final r = (await app.api.get('/agent/sessions/${Uri.encodeComponent(id)}') as Map)
-          .cast<String, dynamic>();
+      final r = (await app.api.get('/agent/sessions/${Uri.encodeComponent(id)}') as Map).cast<String, dynamic>();
       if (selection != _selection || _disposed) return;
       core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
@@ -764,8 +742,7 @@ class AssistantController extends ChangeNotifier {
             if (user.files.isNotEmpty) 'files': user.files,
             'context': {
               ..._context(epoch),
-              if (references.isNotEmpty)
-                'references': references.entries.map((e) => '${e.key} ${e.value}').join('\n'),
+              if (references.isNotEmpty) 'references': references.entries.map((e) => '${e.key} ${e.value}').join('\n'),
             },
             'runId': user.runId,
             if (fork != null) ...{'fork': fork, 'expected': core.store.activeLeafId},
@@ -843,8 +820,7 @@ class AssistantController extends ChangeNotifier {
           r.usage = {
             ...?previous,
             ...usage,
-            for (final key in ['input', 'output', 'cost'])
-              key: amount(previous?[key]) + amount(usage[key]),
+            for (final key in ['input', 'output', 'cost']) key: amount(previous?[key]) + amount(usage[key]),
           };
         }
         r.error = e['error']?.toString();

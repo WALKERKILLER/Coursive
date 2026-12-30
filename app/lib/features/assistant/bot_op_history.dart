@@ -44,8 +44,7 @@ abstract final class BotOpHistory {
 
   static bool get canGoBack => _backTab != null;
 
-  static bool canGoBackFrom(Map<String, dynamic> op) =>
-      canGoBack && mapEquals(_target(op), _lastOpen);
+  static bool canGoBackFrom(Map<String, dynamic> op) => canGoBack && mapEquals(_target(op), _lastOpen);
 
   /// The operation without what its chip adds.
   static Map<String, dynamic> _target(Map<String, dynamic> op) =>

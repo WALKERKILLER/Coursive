@@ -5,7 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/settings/notion_page.dart';
 
 class Fake {
-  Map<String, dynamic> status = {'connected': false, 'bot': <dynamic, dynamic>{}, 'auto': false, 'pages': 0, 'running': false};
+  Map<String, dynamic> status = {
+    'connected': false,
+    'bot': <dynamic, dynamic>{},
+    'auto': false,
+    'pages': 0,
+    'running': false,
+  };
   final calls = <(String, String, Object?)>[];
 
   Future<dynamic> call(String m, String p, [Object? body]) async {
@@ -20,7 +26,12 @@ class Fake {
         };
       case ('PUT', '/api/notion'):
         final b = body as Map;
-        if (b['parent'] != null) status = {...status, 'parent': {'id': b['parent'], 'title': '学习', 'url': 'https://www.notion.so/x', 'icon': '📚'}};
+        if (b['parent'] != null) {
+          status = {
+            ...status,
+            'parent': {'id': b['parent'], 'title': '学习', 'url': 'https://www.notion.so/x', 'icon': '📚'},
+          };
+        }
         if (b['auto'] != null) status = {...status, 'auto': b['auto']};
       case ('POST', '/api/notion/sync'):
         status = {...status, 'running': true};
@@ -71,7 +82,10 @@ void main() {
     await tester.pump();
     await tester.pump(); // running: the progress bar animates, so no settling
     expect(api.calls.last.$2, '/api/notion/sync');
-    events.add({'type': 'notion_progress', 'data': {'done': 3, 'total': 12}});
+    events.add({
+      'type': 'notion_progress',
+      'data': {'done': 3, 'total': 12},
+    });
     await tester.pump();
     expect(find.text('正在同步 3 / 12'), findsOneWidget);
 
@@ -79,7 +93,15 @@ void main() {
       ...api.status,
       'running': false,
       'pages': 12,
-      'last': {'at': DateTime.now().millisecondsSinceEpoch, 'created': 12, 'updated': 0, 'unchanged': 0, 'trashed': 0, 'conflicts': ['笔记 · 第一讲'], 'errors': <dynamic>[]},
+      'last': {
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'created': 12,
+        'updated': 0,
+        'unchanged': 0,
+        'trashed': 0,
+        'conflicts': ['笔记 · 第一讲'],
+        'errors': <dynamic>[],
+      },
     };
     events.add({'type': 'notion_synced', 'data': <dynamic, dynamic>{}});
     await tester.pump();
@@ -92,7 +114,22 @@ void main() {
   test('summary', () {
     expect(notionSummary({'connected': false}), '同步到你的 Notion 工作区');
     expect(notionSummary({'connected': true}), '已连接 · 还没选同步位置');
-    expect(notionSummary({'connected': true, 'parent': {'title': '学习'}, 'pages': 4, 'auto': true}), '学习 · 4 个页面 · 自动');
-    expect(notionSummary({'connected': true, 'parent': {'title': '学习'}, 'last': {'error': '令牌失效'}}), '令牌失效');
+    expect(
+      notionSummary({
+        'connected': true,
+        'parent': {'title': '学习'},
+        'pages': 4,
+        'auto': true,
+      }),
+      '学习 · 4 个页面 · 自动',
+    );
+    expect(
+      notionSummary({
+        'connected': true,
+        'parent': {'title': '学习'},
+        'last': {'error': '令牌失效'},
+      }),
+      '令牌失效',
+    );
   });
 }

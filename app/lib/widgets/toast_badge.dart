@@ -239,11 +239,7 @@ class _BadgePainter extends CustomPainter {
         // The tick draws itself, then pops.
         final pop = math.sin(math.pi * _span(v, .7, .92));
         around(c, 0, 1 + .16 * pop, () {
-          stroke([
-            at(-.8, .05),
-            at(-.25, .6),
-            at(.85, -.55),
-          ], Curves.easeInOutCubic.transform(_span(v, .3, .7)));
+          stroke([at(-.8, .05), at(-.25, .6), at(.85, -.55)], Curves.easeInOutCubic.transform(_span(v, .3, .7)));
         });
       case ToastKind.error:
         // The cross strikes twice; the badge shakes after it.

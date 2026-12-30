@@ -15,8 +15,7 @@ class PlayerMaterialsTab extends StatefulWidget {
   State<PlayerMaterialsTab> createState() => _MaterialsTabState();
 }
 
-class _MaterialsTabState extends State<PlayerMaterialsTab>
-    with AutomaticKeepAliveClientMixin {
+class _MaterialsTabState extends State<PlayerMaterialsTab> with AutomaticKeepAliveClientMixin {
   bool? _slides;
 
   @override
@@ -35,26 +34,18 @@ class _MaterialsTabState extends State<PlayerMaterialsTab>
             width: double.infinity,
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
-              style: const ButtonStyle(
-                visualDensity: VisualDensity(vertical: -2),
-              ),
+              style: const ButtonStyle(visualDensity: VisualDensity(vertical: -2)),
               segments: [
                 ButtonSegment(
                   value: true,
                   icon: const Icon(Icons.slideshow_outlined, size: 18),
-                  label: Text(
-                    ctl.slides.isEmpty
-                        ? l10n.assetSlides
-                        : l10n.panelSlidesCount(ctl.slides.length),
-                  ),
+                  label: Text(ctl.slides.isEmpty ? l10n.assetSlides : l10n.panelSlidesCount(ctl.slides.length)),
                 ),
                 ButtonSegment(
                   value: false,
                   icon: const Icon(Icons.description_outlined, size: 18),
                   label: Text(
-                    ctl.courseware.isEmpty
-                        ? l10n.assetCourseware
-                        : l10n.panelCoursewareCount(ctl.courseware.length),
+                    ctl.courseware.isEmpty ? l10n.assetCourseware : l10n.panelCoursewareCount(ctl.courseware.length),
                   ),
                 ),
               ],

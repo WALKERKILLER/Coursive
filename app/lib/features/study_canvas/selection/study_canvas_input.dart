@@ -84,11 +84,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   bool _inHeader(StudyCard card, Offset world) {
     final transform = StudyCardTransform(card);
-    return studyHeaderHit(
-      transform.toLocal(world).dy,
-      transform.layoutSize.height,
-      card.contentScale * document!.zoom,
-    );
+    return studyHeaderHit(transform.toLocal(world).dy, transform.layoutSize.height, card.contentScale * document!.zoom);
   }
 
   Iterable<GlobalKey<CanvasPdfBase>> get _visiblePdfs =>
@@ -131,9 +127,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.bars.shelfKey,
       if (includePdf)
         for (final key in _visiblePdfs)
-          if (!_selectsPdf(key.currentState!.card.id) &&
-              (key.currentState!.root == null || expandedInk))
-            key,
+          if (!_selectsPdf(key.currentState!.card.id) && (key.currentState!.root == null || expandedInk)) key,
     ]) {
       if (_hit(key, global)) return true;
     }
@@ -212,8 +206,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   void _beginCardDrag(StudyCard card, Offset point) {
     final d = document!;
     final extend = HardwareKeyboard.instance.isShiftPressed;
-    final selected =
-        canvasScope.edits.selection.contains(card.id) && canvasScope.edits.detail.objectId == null;
+    final selected = canvasScope.edits.selection.contains(card.id) && canvasScope.edits.detail.objectId == null;
     _toggleCard = selected && extend ? card.id : null;
     if (!selected) {
       if (!extend) canvasScope.edits.selection.clear();
@@ -279,7 +272,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     final card = canvasScope.viewport.visibility.cardAt(d, point);
     if (canvasScope.edits.textCard?.containsWorld(point) == true) return;
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryMouseButton && !contacts.active) {
-      unawaited(openCanvasMenu(canvasScope,at:e.position,card:card));
+      unawaited(openCanvasMenu(canvasScope, at: e.position, card: card));
       return;
     }
     final actions = card == null
@@ -307,9 +300,9 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     }
     realStylus(e);
     final focus = FocusManager.instance.primaryFocus?.context;
-    final editing = focus?.widget is EditableText ||
-        focus?.findAncestorWidgetOfExactType<EditableText>() != null;
-    final hand = e.kind == PointerDeviceKind.mouse &&
+    final editing = focus?.widget is EditableText || focus?.findAncestorWidgetOfExactType<EditableText>() != null;
+    final hand =
+        e.kind == PointerDeviceKind.mouse &&
         !editing &&
         e.buttons == kPrimaryButton &&
         canvasScope.tools.activeTool != StudyTool.pan &&
@@ -350,8 +343,13 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       panOverride: pan,
     );
     contacts.worldStart = contacts.last = point;
-    if (pickShapeHandle(point, enabled: owner == StudyContactOwner.ink &&
-        canvasScope.tools.activeTool != StudyTool.eraser && !temporaryEraser(e, buttons: penButtons))) {
+    if (pickShapeHandle(
+      point,
+      enabled:
+          owner == StudyContactOwner.ink &&
+          canvasScope.tools.activeTool != StudyTool.eraser &&
+          !temporaryEraser(e, buttons: penButtons),
+    )) {
       contacts.claimInk(e, CanvasGesture.inkDrawing);
       return;
     }
@@ -382,9 +380,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     if (handle != null) {
       canvasScope.edits.selectionTransform.selectionHandle = handle;
       canvasScope.edits.selectionTransform.selectionResizeStart = canvasScope.edits.selectionBounds;
-      canvasScope.edits.selectionTransform.selectionResizePolygon = List.of(
-        canvasScope.edits.selectionPolygon,
-      );
+      canvasScope.edits.selectionTransform.selectionResizePolygon = List.of(canvasScope.edits.selectionPolygon);
       contacts.claim(CanvasGesture.objectTransform);
     } else if (canvasScope.edits.insideGroup(point)) {
       _beginTranslation(point, canvasScope.edits.selectionBounds!);
@@ -470,10 +466,17 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       return;
     }
     final keys = HardwareKeyboard.instance;
-    final desktop = const {TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}
-        .contains(defaultTargetPlatform);
-    if (card == null && !pan && canvasScope.tools.activeTool == StudyTool.select &&
-        policy.selects(e.kind) && e.buttons == kPrimaryButton && !keys.isShiftPressed &&
+    final desktop = const {
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }.contains(defaultTargetPlatform);
+    if (card == null &&
+        !pan &&
+        canvasScope.tools.activeTool == StudyTool.select &&
+        policy.selects(e.kind) &&
+        e.buttons == kPrimaryButton &&
+        !keys.isShiftPressed &&
         canvasScope.edits.detail.strokeIds.isNotEmpty &&
         _selectedInkAt(point, d)) {
       // Undo may have replaced the stroke. The spatial index already tested
@@ -484,10 +487,15 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.edits.refreshSelection();
       return;
     }
-    if (card == null && !pan && canvasScope.tools.activeTool == StudyTool.select &&
-        e.buttons == kPrimaryButton && policy.marquee(e,
+    if (card == null &&
+        !pan &&
+        canvasScope.tools.activeTool == StudyTool.select &&
+        e.buttons == kPrimaryButton &&
+        policy.marquee(
+          e,
           desktop: desktop && (d.cards.isNotEmpty || d.strokes.isNotEmpty),
-          modified: keys.isShiftPressed || keys.isMetaPressed || keys.isControlPressed)) {
+          modified: keys.isShiftPressed || keys.isMetaPressed || keys.isControlPressed,
+        )) {
       final edits = canvasScope.edits;
       _boxBase = (
         cards: keys.isShiftPressed ? Set.of(edits.selection) : <String>{},
@@ -520,13 +528,16 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   void _trackEdge(PointerMoveEvent e) {
     final role = contacts.role;
-    if (role != CanvasGesture.objectDragging && role != CanvasGesture.marqueeSelecting &&
+    if (role != CanvasGesture.objectDragging &&
+        role != CanvasGesture.marqueeSelecting &&
         role != CanvasGesture.connectionDragging) {
       return;
     }
     if (role == CanvasGesture.connectionDragging && canvasScope.edits.links.press?.card == null) return;
     final d = document!, local = e.localPosition;
-    canvasScope.viewport.motion.trackEdge(d, local,
+    canvasScope.viewport.motion.trackEdge(
+      d,
+      local,
       active: () => mounted && document == d && contacts.owns(e.pointer) && contacts.role == role,
       reproject: () {
         final p = canvasScope.viewport.toWorld(local);
@@ -698,8 +709,13 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
         .map((c) => c.visualBounds);
     final keys = HardwareKeyboard.instance;
     session.preview(
-      translation: drag.update(raw, d.zoom, targets, shift: keys.isShiftPressed,
-          enabled: !keys.isControlPressed && !keys.isMetaPressed),
+      translation: drag.update(
+        raw,
+        d.zoom,
+        targets,
+        shift: keys.isShiftPressed,
+        enabled: !keys.isControlPressed && !keys.isMetaPressed,
+      ),
     );
     final reduce = MediaQuery.disableAnimationsOf(context);
     final snapped = canvasScope.edits.selectionTransform.presentGuides(canvasScope.mount, cursor, reduce);
@@ -855,9 +871,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     if (canvasScope.edits.links.press != null) canvasScope.edits.endCardLink(e);
     if (canvasScope.edits.transformSession != null) canvasScope.edits.finishTransform();
     final cameraOnly =
-        role == CanvasGesture.cameraPan ||
-        role == CanvasGesture.cameraPinch ||
-        role == CanvasGesture.guardedTouch;
+        role == CanvasGesture.cameraPan || role == CanvasGesture.cameraPinch || role == CanvasGesture.guardedTouch;
     if (role == CanvasGesture.cameraPan) {
       canvasScope.viewport.motion.endPan(d, e, reduceMotion: MediaQuery.disableAnimationsOf(context));
     }

@@ -26,8 +26,7 @@ class _Library extends AppState {
 }
 
 class _Client extends Api {
-  _Client(LibrarySession generation)
-    : super('http://localhost', '', session: generation);
+  _Client(LibrarySession generation) : super('http://localhost', '', session: generation);
   bool online = true;
   final reports = <Map<String, Object>>[];
   final attempts = <Object>[];
@@ -98,26 +97,20 @@ void main() {
       expect(client.reports.single['lecture_id'], 'same');
     }
     expect(first.reports.length, 2);
-    expect(
-      messages.where((m) => m?.contains('activity flush failed') == true),
-      isEmpty,
-    );
+    expect(messages.where((m) => m?.contains('activity flush failed') == true), isEmpty);
   });
 
-  test(
-    'activity switch retries the same unsent report after failed drain',
-    () async {
-      final app = _Library();
-      addTearDown(ActivityTracker.bind(app));
-      final client = app.open('A', 1)..online = false;
-      final tracker = ActivityTracker.instance!;
-      tracker.count('ask', lectureId: 'same');
-      await expectLater(client.quiesce(), throwsA(isA<SocketException>()));
-      expect(client.leases.frozen, isFalse);
-      client.online = true;
-      await client.quiesce();
-      expect(client.attempts.toSet(), hasLength(1));
-      expect(client.reports.single['count'], 1);
-    },
-  );
+  test('activity switch retries the same unsent report after failed drain', () async {
+    final app = _Library();
+    addTearDown(ActivityTracker.bind(app));
+    final client = app.open('A', 1)..online = false;
+    final tracker = ActivityTracker.instance!;
+    tracker.count('ask', lectureId: 'same');
+    await expectLater(client.quiesce(), throwsA(isA<SocketException>()));
+    expect(client.leases.frozen, isFalse);
+    client.online = true;
+    await client.quiesce();
+    expect(client.attempts.toSet(), hasLength(1));
+    expect(client.reports.single['count'], 1);
+  });
 }

@@ -18,8 +18,7 @@ import 'plugin_detail.dart';
 import 'plugin_launcher.dart';
 import 'plugin_market_cards.dart';
 export 'plugin_launcher.dart' show PluginPageLauncher;
-export 'plugin_controls.dart'
-    show pluginsView, openPlugins, PluginSettingsSection;
+export 'plugin_controls.dart' show pluginsView, openPlugins, PluginSettingsSection;
 export 'plugin_consent.dart' show installPlugin, ConsentDialog;
 export 'plugin_detail.dart' show PluginDetailPage, PluginDetailView;
 export 'plugin_settings_form.dart' show PluginSettingsForm;
@@ -35,20 +34,14 @@ class PluginsPage extends StatefulWidget {
 
 // Offline examples cannot grant trust. An added catalog can describe a
 // locally installed package, but only a verified source can enable install.
-Map<String, dynamic>? galleryHostListing(
-  Map<String, dynamic> row,
-  Map<String, dynamic>? installed,
-) {
+Map<String, dynamic>? galleryHostListing(Map<String, dynamic> row, Map<String, dynamic>? installed) {
   final source = row['source'];
   if (source is! String || source.isEmpty) return null;
   if (source.startsWith('bundled:') && row['official'] == true) return row;
-  if (source.startsWith('index:') &&
-      (row['official'] == true || row['community'] == true)) {
+  if (source.startsWith('index:') && (row['official'] == true || row['community'] == true)) {
     return row;
   }
-  if (installed == null ||
-      installed['id'] != row['id'] ||
-      installed['source'] != source) {
+  if (installed == null || installed['id'] != row['id'] || installed['source'] != source) {
     return null;
   }
   // index: packages are staged by the daemon against signed metadata,
@@ -65,11 +58,7 @@ class _PluginsPageState extends State<PluginsPage> {
   Map<String, Map<String, dynamic>> _sourceListings = {};
   void _sourcesChanged(List<Map<String, dynamic>> listings) {
     if (mounted) {
-      setState(
-        () => _sourceListings = {
-          for (final p in listings) 'source/${p['id']}': p,
-        },
-      );
+      setState(() => _sourceListings = {for (final p in listings) 'source/${p['id']}': p});
     }
   }
 
@@ -94,10 +83,7 @@ class _PluginsPageState extends State<PluginsPage> {
               verified: {
                 ..._sourceListings,
                 for (final row in _listings)
-                  'host/${row['id']}': ?galleryHostListing(
-                    row,
-                    store.byId(row['id'] as String),
-                  ),
+                  'host/${row['id']}': ?galleryHostListing(row, store.byId(row['id'] as String)),
               },
               install: (id, source) async {
                 Navigator.pop(dialog);
@@ -108,8 +94,7 @@ class _PluginsPageState extends State<PluginsPage> {
                   }
                 } else {
                   final row = _listing(id);
-                  if (row != null &&
-                      (row['official'] == true || row['community'] == true)) {
+                  if (row != null && (row['official'] == true || row['community'] == true)) {
                     await _install(row);
                   }
                 }
@@ -117,12 +102,7 @@ class _PluginsPageState extends State<PluginsPage> {
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(l10n.commonClose),
-          ),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(l10n.commonClose))],
       ),
     );
   }
@@ -171,19 +151,12 @@ class _PluginsPageState extends State<PluginsPage> {
     }.map((p) => '${p['id']}').toList();
     if (targets.isEmpty) return;
     if (action == 'uninstall' &&
-        !await confirmBulkDelete(
-          context,
-          targets.length,
-          l10n.pluginsUninstallBody,
-          action: l10n.commonUninstall,
-        )) {
+        !await confirmBulkDelete(context, targets.length, l10n.pluginsUninstallBody, action: l10n.commonUninstall)) {
       return;
     }
     final r = await runForEach(
       targets,
-      (id) => action == 'uninstall'
-          ? store.uninstall(id)
-          : store.update(id, {'enabled': action == 'enable'}),
+      (id) => action == 'uninstall' ? store.uninstall(id) : store.update(id, {'enabled': action == 'enable'}),
     );
     if (!mounted) return;
     _pick.end();
@@ -229,34 +202,24 @@ class _PluginsPageState extends State<PluginsPage> {
   }
 
   List<Map<String, dynamic>> get _listings => [
-    for (final p in jsonList(_catalog?['plugins']))
-      (p as Map).cast<String, dynamic>(),
+    for (final p in jsonList(_catalog?['plugins'])) (p as Map).cast<String, dynamic>(),
   ];
 
-  Map<String, dynamic>? _listing(String id) =>
-      _listings.where((p) => p['id'] == id).firstOrNull;
+  Map<String, dynamic>? _listing(String id) => _listings.where((p) => p['id'] == id).firstOrNull;
 
   bool _matches(Map<String, dynamic> p) {
-    if (_category.isNotEmpty &&
-        !jsonList(p['categories']).contains(_category)) {
+    if (_category.isNotEmpty && !jsonList(p['categories']).contains(_category)) {
       return false;
     }
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return true;
-    return [
-      'title',
-      'summary',
-      'description',
-      'id',
-      'author',
-    ].any((k) => '${p[k] ?? ''}'.toLowerCase().contains(q));
+    return ['title', 'summary', 'description', 'id', 'author'].any((k) => '${p[k] ?? ''}'.toLowerCase().contains(q));
   }
 
   void _openDetail(Map<String, dynamic> entry) => Navigator.of(context)
       .push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              PluginDetailPage(entry: entry, onChanged: _loadCatalog),
+          builder: (_) => PluginDetailPage(entry: entry, onChanged: _loadCatalog),
         ),
       )
       .then((_) => _loadCatalog());
@@ -269,10 +232,7 @@ class _PluginsPageState extends State<PluginsPage> {
   Widget build(BuildContext context) {
     final store = context.watch<PluginStore>();
     final sources = context.watch<AppState>().plugins;
-    if (store.ready &&
-        _catalog == null &&
-        _catalogError == null &&
-        !_fetching) {
+    if (store.ready && _catalog == null && _catalogError == null && !_fetching) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _catalog == null) _loadCatalog();
       });
@@ -301,10 +261,7 @@ class _PluginsPageState extends State<PluginsPage> {
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: _header(store, sources, pad, compact),
-                ),
+                child: SingleChildScrollView(primary: false, child: _header(store, sources, pad, compact)),
               ),
               Expanded(
                 child: AnimatedSwitcher(
@@ -322,12 +279,7 @@ class _PluginsPageState extends State<PluginsPage> {
     );
   }
 
-  Widget _header(
-    PluginStore store,
-    List<SourcePlugin> sources,
-    double pad,
-    bool compact,
-  ) {
+  Widget _header(PluginStore store, List<SourcePlugin> sources, double pad, bool compact) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final n = store.installed.length + sources.length;
@@ -345,54 +297,31 @@ class _PluginsPageState extends State<PluginsPage> {
     return ContentWidth(
       max: kMaxContentWidth + 200,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          pad,
-          compact ? Space.xl : Space.xxl,
-          pad,
-          Space.lg,
-        ),
+        padding: EdgeInsets.fromLTRB(pad, compact ? Space.xl : Space.xxl, pad, Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.commonPlugins, style: context.pageTitleStyle),
             const SizedBox(height: Space.xs),
-            Text(
-              sub,
-              style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(sub, style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: Space.lg),
             Row(
               children: [
                 SegmentedButton<int>(
                   showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(
-                      value: 0,
-                      icon: Icon(Icons.explore_outlined),
-                      label: Text(l10n.pluginsDiscoverTab),
-                    ),
+                    ButtonSegment(value: 0, icon: Icon(Icons.explore_outlined), label: Text(l10n.pluginsDiscoverTab)),
                     ButtonSegment(
                       value: 1,
-                      icon: Badge(
-                        isLabelVisible: attention > 0,
-                        child: const Icon(Icons.extension_outlined),
-                      ),
-                      label: Text(
-                        n == 0
-                            ? l10n.commonInstalled
-                            : l10n.pluginsInstalledTab(n),
-                      ),
+                      icon: Badge(isLabelVisible: attention > 0, child: const Icon(Icons.extension_outlined)),
+                      label: Text(n == 0 ? l10n.commonInstalled : l10n.pluginsInstalledTab(n)),
                     ),
                   ],
                   selected: {pluginsView.value},
                   onSelectionChanged: (v) => pluginsView.value = v.first,
                 ),
                 const Spacer(),
-                PluginSourcesMenu(
-                  compact: compact,
-                  onChanged: _refresh,
-                  examples: _examples,
-                ),
+                PluginSourcesMenu(compact: compact, onChanged: _refresh, examples: _examples),
               ],
             ),
           ],
@@ -416,10 +345,7 @@ class _PluginsPageState extends State<PluginsPage> {
         transitionBuilder: (child, a) => FadeTransition(
           opacity: a,
           child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0.02, 0),
-              end: Offset.zero,
-            ).animate(a),
+            position: Tween(begin: const Offset(0.02, 0), end: Offset.zero).animate(a),
             child: child,
           ),
         ),
@@ -441,9 +367,7 @@ class _PluginsPageState extends State<PluginsPage> {
     final all = store.ready ? _listings : <Map<String, dynamic>>[];
     final filtering = _query.trim().isNotEmpty || _category.isNotEmpty;
     final shown = all.where(_matches).toList();
-    final featured = filtering
-        ? const <Map<String, dynamic>>[]
-        : all.where((p) => p['featured'] == true).toList();
+    final featured = filtering ? const <Map<String, dynamic>>[] : all.where((p) => p['featured'] == true).toList();
     final cats = {
       'source',
       for (final p in all) ...jsonList(p['categories']).map((c) => '$c'),
@@ -495,19 +419,11 @@ class _PluginsPageState extends State<PluginsPage> {
     final list = RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          pad,
-          0,
-          pad,
-          Space.huge + MediaQuery.paddingOf(context).bottom,
-        ),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, Space.huge + MediaQuery.paddingOf(context).bottom),
         children: [
-          if (_fetching ||
-              (store.ready && _catalog == null && _catalogError == null))
+          if (_fetching || (store.ready && _catalog == null && _catalogError == null))
             const Padding(padding: EdgeInsets.all(16), child: CenteredLoader())
-          else if (_catalogError != null ||
-              indexProblem.isNotEmpty ||
-              errors.isNotEmpty)
+          else if (_catalogError != null || indexProblem.isNotEmpty || errors.isNotEmpty)
             ErrorState(error: UserFacingError(l10n.pluginCatalogFailed), onRetry: _refresh),
           SearchBar(
             hintText: l10n.pluginsSearch,
@@ -564,18 +480,11 @@ class _PluginsPageState extends State<PluginsPage> {
             ),
           for (final MapEntry(key: name, value: plugins) in groups.entries) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xs,
-                Space.xl,
-                0,
-                Space.md,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, 0, Space.md),
               child: Row(
                 children: [
                   Icon(
-                    name.isEmpty
-                        ? Icons.verified_rounded
-                        : Icons.public_rounded,
+                    name.isEmpty ? Icons.verified_rounded : Icons.public_rounded,
                     size: 20,
                     color: name.isEmpty ? cs.primary : cs.onSurfaceVariant,
                   ),
@@ -589,10 +498,7 @@ class _PluginsPageState extends State<PluginsPage> {
                     ),
                   ),
                   const SizedBox(width: Space.sm),
-                  Text(
-                    '${plugins.length}',
-                    style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  Text('${plugins.length}', style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -626,12 +532,7 @@ class _PluginsPageState extends State<PluginsPage> {
                 maxWidth: paneW + pad,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(0, 0, pad, pad),
-                  child: _shown == null
-                      ? null
-                      : _pane(
-                          _shown!,
-                          onClose: () => setState(() => _picked = null),
-                        ),
+                  child: _shown == null ? null : _pane(_shown!, onClose: () => setState(() => _picked = null)),
                 ),
               ),
             ),
@@ -641,13 +542,7 @@ class _PluginsPageState extends State<PluginsPage> {
     );
   }
 
-  Widget _installed(
-    PluginStore store,
-    List<SourcePlugin> sources,
-    double pad,
-    double width,
-    bool wide,
-  ) {
+  Widget _installed(PluginStore store, List<SourcePlugin> sources, double pad, double width, bool wide) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     if (sources.isEmpty && store.installed.isEmpty) {
@@ -667,18 +562,9 @@ class _PluginsPageState extends State<PluginsPage> {
       );
     }
     final groups = [
-      (
-        l10n.commonNeedsAttention,
-        store.installed.where(pluginNeedsAttention).toList(),
-      ),
-      (
-        l10n.commonEnabled,
-        store.installed.where((p) => p['state'] == 'enabled').toList(),
-      ),
-      (
-        l10n.commonDisabled,
-        store.installed.where((p) => p['state'] == 'disabled').toList(),
-      ),
+      (l10n.commonNeedsAttention, store.installed.where(pluginNeedsAttention).toList()),
+      (l10n.commonEnabled, store.installed.where((p) => p['state'] == 'enabled').toList()),
+      (l10n.commonDisabled, store.installed.where((p) => p['state'] == 'disabled').toList()),
     ];
     final flat = [for (final (_, items) in groups) ...items];
     final picking = _pick.active;
@@ -693,24 +579,18 @@ class _PluginsPageState extends State<PluginsPage> {
               SelectionAction(
                 icon: Icons.toggle_on_outlined,
                 label: l10n.commonEnable,
-                onPressed: picked.any((p) => p['state'] == 'disabled')
-                    ? () => _bulk(store, 'enable')
-                    : null,
+                onPressed: picked.any((p) => p['state'] == 'disabled') ? () => _bulk(store, 'enable') : null,
               ),
               SelectionAction(
                 icon: Icons.toggle_off_outlined,
                 label: l10n.commonDisable,
-                onPressed: picked.any((p) => p['enabled'] == true)
-                    ? () => _bulk(store, 'disable')
-                    : null,
+                onPressed: picked.any((p) => p['enabled'] == true) ? () => _bulk(store, 'disable') : null,
               ),
               SelectionAction(
                 icon: Icons.delete_outline_rounded,
                 label: l10n.commonUninstall,
                 destructive: true,
-                onPressed: picked.isEmpty
-                    ? null
-                    : () => _bulk(store, 'uninstall'),
+                onPressed: picked.isEmpty ? null : () => _bulk(store, 'uninstall'),
               ),
             ],
           )
@@ -720,15 +600,11 @@ class _PluginsPageState extends State<PluginsPage> {
             alignment: AlignmentDirectional.centerEnd,
             child: SelectionStartButton(onPressed: _pick.start),
           );
-    final sourceSelection = _selected?.source == true
-        ? sources.where((p) => p.id == _selected?.id).firstOrNull
-        : null;
+    final sourceSelection = _selected?.source == true ? sources.where((p) => p.id == _selected?.id).firstOrNull : null;
     final selectedAgent = _selected?.source == false
-        ? flat.where((p) => p['id'] == _selected?.id).firstOrNull ??
-              flat.firstOrNull
+        ? flat.where((p) => p['id'] == _selected?.id).firstOrNull ?? flat.firstOrNull
         : flat.firstOrNull;
-    final selectedSource =
-        sourceSelection ?? (selectedAgent == null ? sources.firstOrNull : null);
+    final selectedSource = sourceSelection ?? (selectedAgent == null ? sources.firstOrNull : null);
     Future<void> toggle(Map<String, dynamic> p, bool v) async {
       try {
         await store.update('${p['id']}', {'enabled': v});
@@ -739,10 +615,7 @@ class _PluginsPageState extends State<PluginsPage> {
 
     Widget heading(String title, int count) => Padding(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
-      child: Text(
-        '$title · $count',
-        style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-      ),
+      child: Text('$title · $count', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
     );
 
     List<Widget> rows({required bool cards}) => [
@@ -764,17 +637,11 @@ class _PluginsPageState extends State<PluginsPage> {
                       'id': p.id,
                       'icon': p.icon.isEmpty ? 'school' : p.icon,
                       'title': p.title,
-                      'summary': p.enabled
-                          ? l10n.sourcesVersion(p.version)
-                          : l10n.sourcesDisabled,
+                      'summary': p.enabled ? l10n.sourcesVersion(p.version) : l10n.sourcesDisabled,
                       'state': p.enabled ? 'enabled' : 'disabled',
                     },
                     selected: p == selectedSource,
-                    onTap: picking
-                        ? null
-                        : () => setState(
-                            () => _selected = (id: p.id, source: true),
-                          ),
+                    onTap: picking ? null : () => setState(() => _selected = (id: p.id, source: true)),
                   ),
           ),
       ],
@@ -796,13 +663,9 @@ class _PluginsPageState extends State<PluginsPage> {
                     ? () => _pick.toggle('${p['id']}')
                     : cards
                     ? () => _openDetail(_listing('${p['id']}') ?? p)
-                    : () => setState(
-                        () => _selected = (id: '${p['id']}', source: false),
-                      ),
+                    : () => setState(() => _selected = (id: '${p['id']}', source: false)),
                 onLongPress: picking ? null : () => _pick.start('${p['id']}'),
-                onToggle: cards && !picking && p['state'] != 'needs_consent'
-                    ? (v) => toggle(p, v)
-                    : null,
+                onToggle: cards && !picking && p['state'] != 'needs_consent' ? (v) => toggle(p, v) : null,
               ),
             ),
         ],
@@ -812,19 +675,11 @@ class _PluginsPageState extends State<PluginsPage> {
       return RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            pad,
-            0,
-            pad,
-            120 + MediaQuery.paddingOf(context).bottom,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, 120 + MediaQuery.paddingOf(context).bottom),
           children: [
             ContentWidth(
               max: 760,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rows(cards: true),
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows(cards: true)),
             ),
           ],
         ),
@@ -857,17 +712,9 @@ class _PluginsPageState extends State<PluginsPage> {
                   Expanded(
                     child: selectedSource != null
                         ? ListView(
-                            children: [
-                              SourcePluginCard(
-                                key: ValueKey(selectedSource.id),
-                                plugin: selectedSource,
-                              ),
-                            ],
+                            children: [SourcePluginCard(key: ValueKey(selectedSource.id), plugin: selectedSource)],
                           )
-                        : _pane(
-                            _listing('${selectedAgent!['id']}') ??
-                                selectedAgent,
-                          ),
+                        : _pane(_listing('${selectedAgent!['id']}') ?? selectedAgent),
                   ),
                 ],
               ),

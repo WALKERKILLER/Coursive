@@ -42,7 +42,10 @@ class MdDoc {
       }
       final m = marker == null && offset >= hiddenUntil ? heading.firstMatch(line) : null;
       if (m != null) {
-        if (buf.toString().trim().isNotEmpty || sections.isNotEmpty) { sections.add(buf.toString()); starts.add(sectionStart); }
+        if (buf.toString().trim().isNotEmpty || sections.isNotEmpty) {
+          sections.add(buf.toString());
+          starts.add(sectionStart);
+        }
         sectionStart = offset;
         buf = StringBuffer();
         final title = _plain(m[2]!);
@@ -52,12 +55,15 @@ class MdDoc {
       buf.writeln(line);
       offset += line.length + 1;
     }
-    if (buf.toString().trim().isNotEmpty) { sections.add(buf.toString()); starts.add(sectionStart); }
+    if (buf.toString().trim().isNotEmpty) {
+      sections.add(buf.toString());
+      starts.add(sectionStart);
+    }
     lower = [for (final s in sections) s.toLowerCase()];
   }
 
   late final List<int> fabricPrefix = _prefixCounts();
-  final fabricRepeats = <Map<int,int>>[];
+  final fabricRepeats = <Map<int, int>>[];
   List<int> _prefixCounts() {
     final index = FabricIndex();
     return sections.map((section) {
@@ -84,7 +90,10 @@ class MdDoc {
   List<int> find(String q) {
     final k = q.trim().toLowerCase();
     if (k.isEmpty) return const [];
-    return [for (var i = 0; i < lower.length; i++) if (lower[i].contains(k)) i];
+    return [
+      for (var i = 0; i < lower.length; i++)
+        if (lower[i].contains(k)) i,
+    ];
   }
 }
 
@@ -116,8 +125,7 @@ class MdReaderController extends ChangeNotifier {
     if (section < 0) return null;
     final epoch = state._inputEpoch + 1;
     await state._jump(section);
-    if (!state.mounted || state._inputEpoch != epoch ||
-        state._keys[section]?.currentContext == null) {
+    if (!state.mounted || state._inputEpoch != epoch || state._keys[section]?.currentContext == null) {
       return null;
     }
     return state.doc.starts[section];
@@ -207,7 +215,9 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if (root is RenderParagraph) yield root;
     final children = <RenderObject>[];
     root.visitChildren(children.add);
-    for (final child in children) { yield* _paragraphs(child); }
+    for (final child in children) {
+      yield* _paragraphs(child);
+    }
   }
 
   Future<void> _restoreBookmark(Map mark) async {
@@ -289,8 +299,14 @@ class _MarkdownReaderState extends State<MarkdownReader> {
       heading = doc.headingSections.entries.where((e) => e.value == section).firstOrNull?.key ?? '';
       if (heading.runes.length > 220) heading = '';
     }
-    widget.onBookmark!({'ratio': (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0),
-      'quote': quote, 'fraction': fraction, 'section': section, 'heading': heading, 'occurrence': occurrence});
+    widget.onBookmark!({
+      'ratio': (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0),
+      'quote': quote,
+      'fraction': fraction,
+      'section': section,
+      'heading': heading,
+      'occurrence': occurrence,
+    });
   }
 
   MdDoc get doc => widget.doc;
@@ -354,7 +370,10 @@ class _MarkdownReaderState extends State<MarkdownReader> {
       final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
       if (top <= 96 && e.key > cur) cur = e.key;
     }
-    widget.controller._update(pos.extentAfter < 1 ? _endSection ?? cur : cur, pos.maxScrollExtent <= 0 ? 1 : (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0));
+    widget.controller._update(
+      pos.extentAfter < 1 ? _endSection ?? cur : cur,
+      pos.maxScrollExtent <= 0 ? 1 : (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0),
+    );
   }
 
   Future<void> _jump(int i, {bool flash = false, bool restoring = false}) async {
@@ -383,8 +402,12 @@ class _MarkdownReaderState extends State<MarkdownReader> {
         if (!mounted || request != _jumpRequest || !_scroll.hasClients) return;
         final ctx = _keys[i]?.currentContext;
         if (ctx != null && ctx.mounted) {
-          await Scrollable.ensureVisible(ctx, alignment: 0,
-              duration: Motion.durationOf(context, Motion.short4), curve: Motion.emphasized);
+          await Scrollable.ensureVisible(
+            ctx,
+            alignment: 0,
+            duration: Motion.durationOf(context, Motion.short4),
+            curve: Motion.emphasized,
+          );
           await WidgetsBinding.instance.endOfFrame;
           if (!mounted || request != _jumpRequest || !_scroll.hasClients) return;
           _endSection = _scroll.position.extentAfter < 1 ? i : null;
@@ -407,8 +430,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
         final low = (lower ?? pos.minScrollExtent).clamp(pos.minScrollExtent, pos.maxScrollExtent);
         final high = (upper ?? pos.maxScrollExtent).clamp(low, pos.maxScrollExtent);
         final estimate = pos.maxScrollExtent * i / doc.sections.length;
-        var offset = probe == 0 && estimate > low && estimate < high
-            ? estimate : (low + high) / 2;
+        var offset = probe == 0 && estimate > low && estimate < high ? estimate : (low + high) / 2;
         if ((offset - pos.pixels).abs() < 1) {
           offset = lower == pos.pixels ? high : low;
           if (offset == pos.pixels) return;
@@ -436,28 +458,31 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if (widget.bookmark case final Map mark when !_restoredBookmark) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _restoreBookmark(mark));
     }
-    Widget decorate(int i, Widget child) => widget.decorateSection?.call(doc.sections[i], doc.starts[i], child) ?? child;
+    Widget decorate(int i, Widget child) =>
+        widget.decorateSection?.call(doc.sections[i], doc.starts[i], child) ?? child;
     final list = ListView.builder(
-        controller: _scroll,
-        padding: widget.padding,
-        itemCount: n,
-        itemBuilder: (context, k) {
-          Widget child;
-          if (widget.header != null && k == 0) {
-            child = widget.header!;
-          } else {
-            final i = k - (widget.header == null ? 0 : 1);
-            child = KeyedSubtree(
-              key: _keys.putIfAbsent(i, GlobalKey.new),
-              child: AnimatedContainer(
-                duration: Motion.durationOf(context, Motion.long2),
-                curve: Motion.standard,
-                padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                decoration: BoxDecoration(
-                  color: _flash == i ? cs.tertiaryContainer.withValues(alpha: 0.45) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(Corners.md),
-                ),
-                child: decorate(i, CoursiveMarkdown(
+      controller: _scroll,
+      padding: widget.padding,
+      itemCount: n,
+      itemBuilder: (context, k) {
+        Widget child;
+        if (widget.header != null && k == 0) {
+          child = widget.header!;
+        } else {
+          final i = k - (widget.header == null ? 0 : 1);
+          child = KeyedSubtree(
+            key: _keys.putIfAbsent(i, GlobalKey.new),
+            child: AnimatedContainer(
+              duration: Motion.durationOf(context, Motion.long2),
+              curve: Motion.standard,
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+              decoration: BoxDecoration(
+                color: _flash == i ? cs.tertiaryContainer.withValues(alpha: 0.45) : Colors.transparent,
+                borderRadius: BorderRadius.circular(Corners.md),
+              ),
+              child: decorate(
+                i,
+                CoursiveMarkdown(
                   doc.sections[i],
                   fabric: widget.fabric ?? doc.fabric,
                   fabricPrefix: doc.fabricPrefix[i],
@@ -468,16 +493,21 @@ class _MarkdownReaderState extends State<MarkdownReader> {
                   baseDir: widget.baseDir,
                   onRef: widget.onRef,
                   onFragment: _followFragment,
-                )),
+                ),
               ),
-            );
-          }
-          return Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: widget.maxWidth), child: child));
-        },
+            ),
+          );
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.maxWidth),
+            child: child,
+          ),
+        );
+      },
     );
     final body = NotificationListener<ScrollNotification>(onNotification: _onScroll, child: list);
-    return widget.decorateSection != null ? body :
-        SelectionArea(contextMenuBuilder: readingSelectionMenu, child: body);
+    return widget.decorateSection != null ? body : SelectionArea(contextMenuBuilder: readingSelectionMenu, child: body);
   }
 }
 
@@ -583,30 +613,48 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
       child: Material(
         color: cs.surfaceContainerHigh,
         shape: const StadiumBorder(),
-        child: Row(children: [
-          const SizedBox(width: Space.lg),
-          Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: TextField(
-              controller: _q,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.readerFindHint, border: InputBorder.none, filled: false, isDense: true),
-              onChanged: (v) => setState(() {
-                _hits = widget.doc.find(v);
-                _at = 0;
-                if (_hits.isNotEmpty) widget.controller._state?._jump(_hits.first, flash: true);
-              }),
-              onSubmitted: (_) => _go(1),
+        child: Row(
+          children: [
+            const SizedBox(width: Space.lg),
+            Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: TextField(
+                controller: _q,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: l10n.readerFindHint,
+                  border: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() {
+                  _hits = widget.doc.find(v);
+                  _at = 0;
+                  if (_hits.isNotEmpty) widget.controller._state?._jump(_hits.first, flash: true);
+                }),
+                onSubmitted: (_) => _go(1),
+              ),
             ),
-          ),
-          if (_q.text.isNotEmpty)
-            Text(_hits.isEmpty ? l10n.readerNoMatches : '${_at + 1}/${_hits.length}', style: TextStyle(color: cs.onSurfaceVariant)),
-          IconButton(tooltip: l10n.readerPreviousMatch, onPressed: _hits.isEmpty ? null : () => _go(-1), icon: const Icon(Icons.keyboard_arrow_up_rounded)),
-          IconButton(tooltip: l10n.readerNextMatch, onPressed: _hits.isEmpty ? null : () => _go(1), icon: const Icon(Icons.keyboard_arrow_down_rounded)),
-          IconButton(tooltip: l10n.commonClose, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
-          const SizedBox(width: Space.xs),
-        ]),
+            if (_q.text.isNotEmpty)
+              Text(
+                _hits.isEmpty ? l10n.readerNoMatches : '${_at + 1}/${_hits.length}',
+                style: TextStyle(color: cs.onSurfaceVariant),
+              ),
+            IconButton(
+              tooltip: l10n.readerPreviousMatch,
+              onPressed: _hits.isEmpty ? null : () => _go(-1),
+              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+            ),
+            IconButton(
+              tooltip: l10n.readerNextMatch,
+              onPressed: _hits.isEmpty ? null : () => _go(1),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
+            IconButton(tooltip: l10n.commonClose, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
+            const SizedBox(width: Space.xs),
+          ],
+        ),
       ),
     );
   }

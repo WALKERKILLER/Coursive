@@ -1,4 +1,5 @@
 import '../../core/api.dart' show DaemonEvent, errorText;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,13 +35,13 @@ TaskApi _api(BuildContext context) {
 
 /// Status label and icon of a run; colors come from the theme.
 (String, IconData, bool) runStatus(String s) => switch (s) {
-      'ok' => (l10n.commonFinished, Icons.check_circle_outline_rounded, false),
-      'error' => (l10n.commonFailed, Icons.error_outline_rounded, true),
-      'budget' => (l10n.runCostLimit, Icons.money_off_rounded, true),
-      'aborted' => (l10n.runAborted, Icons.stop_circle_outlined, false),
-      'skipped' => (l10n.runMissed, Icons.skip_next_outlined, false),
-      _ => (s, Icons.circle_outlined, false),
-    };
+  'ok' => (l10n.commonFinished, Icons.check_circle_outline_rounded, false),
+  'error' => (l10n.commonFailed, Icons.error_outline_rounded, true),
+  'budget' => (l10n.runCostLimit, Icons.money_off_rounded, true),
+  'aborted' => (l10n.runAborted, Icons.stop_circle_outlined, false),
+  'skipped' => (l10n.runMissed, Icons.skip_next_outlined, false),
+  _ => (s, Icons.circle_outlined, false),
+};
 
 /// Opens the conversation of a run over the current screen.
 Future<void> openRunConversation(BuildContext context, String sessionId) async {
@@ -55,7 +56,9 @@ Future<void> openRunConversation(BuildContext context, String sessionId) async {
 
 DateTime? _at(Object? ms) => ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null;
 
-List<Map<String, dynamic>> _maps(Object? v) => [for (final x in (v as List? ?? const [])) (x as Map).cast<String, dynamic>()];
+List<Map<String, dynamic>> _maps(Object? v) => [
+  for (final x in (v as List? ?? const [])) (x as Map).cast<String, dynamic>(),
+];
 
 /// "今天", "昨天", "10月12日 周一" — day headers of the run history.
 String _dayLabel(DateTime t, DateTime now) {
@@ -145,7 +148,10 @@ class _TasksPageState extends State<TasksPage> {
 
   /// Enables, pauses or deletes the picked tasks.
   Future<void> _bulk(String action) async {
-    final picked = [for (final t in _tasks ?? const <Map<String, dynamic>>[]) if (_pick.contains('${t['id']}')) t];
+    final picked = [
+      for (final t in _tasks ?? const <Map<String, dynamic>>[])
+        if (_pick.contains('${t['id']}')) t,
+    ];
     final targets = switch (action) {
       'enable' => picked.where((t) => t['enabled'] != true),
       'pause' => picked.where((t) => t['enabled'] == true),
@@ -179,14 +185,22 @@ class _TasksPageState extends State<TasksPage> {
       card: card,
       picked: picking ? _pick.contains(id) : null,
       selected: picking ? _pick.contains(id) : t == sel,
-      onTap: picking ? () => _pick.toggle(id) : card ? () => _open(t) : () => setState(() => _selected = id),
+      onTap: picking
+          ? () => _pick.toggle(id)
+          : card
+          ? () => _open(t)
+          : () => setState(() => _selected = id),
       onLongPress: picking ? null : () => _pick.start(id),
       onToggle: card && !picking ? (v) => _toggle(t, v) : null,
     );
   }
 
   Future<void> _open(Map<String, dynamic> t) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TaskDetailPage(taskId: '${t['id']}', api: widget.api, now: widget.now)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskDetailPage(taskId: '${t['id']}', api: widget.api, now: widget.now),
+      ),
+    );
     _load();
   }
 
@@ -195,41 +209,51 @@ class _TasksPageState extends State<TasksPage> {
     final now = (widget.now ?? DateTime.now)();
     final lastVisit = context.watch<TaskInbox?>()?.lastVisit ?? 0;
     return Scaffold(
-      body: LayoutBuilder(builder: (context, box) {
-        final compact = box.maxWidth < 600;
-        final pad = compact ? Space.lg : Space.xl;
-        final tasks = _tasks;
-        final Widget body;
-        if (tasks == null) {
-          body = _error == null ? const CenteredLoader() : ErrorState(error: _error!, onRetry: _load);
-        } else if (_view == 1) {
-          body = _history(now, pad, lastVisit);
-        } else if (tasks.isEmpty) {
-          body = TaskTemplateGallery(pad: pad, onPick: (t) => _edit(t?.toJson()));
-        } else if (box.maxWidth >= 880) {
-          body = _split(tasks, now, pad, box.maxWidth);
-        } else {
-          body = RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(padding: EdgeInsets.fromLTRB(pad, 0, pad, 120 + MediaQuery.paddingOf(context).bottom), children: [
-              ContentWidth(
-                max: 760,
-                child: Column(children: [
-                  for (final t in tasks)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: Space.sm),
-                      child: _row(t, now, card: true),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final compact = box.maxWidth < 600;
+          final pad = compact ? Space.lg : Space.xl;
+          final tasks = _tasks;
+          final Widget body;
+          if (tasks == null) {
+            body = _error == null ? const CenteredLoader() : ErrorState(error: _error!, onRetry: _load);
+          } else if (_view == 1) {
+            body = _history(now, pad, lastVisit);
+          } else if (tasks.isEmpty) {
+            body = TaskTemplateGallery(pad: pad, onPick: (t) => _edit(t?.toJson()));
+          } else if (box.maxWidth >= 880) {
+            body = _split(tasks, now, pad, box.maxWidth);
+          } else {
+            body = RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 120 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  ContentWidth(
+                    max: 760,
+                    child: Column(
+                      children: [
+                        for (final t in tasks)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: Space.sm),
+                            child: _row(t, now, card: true),
+                          ),
+                      ],
                     ),
-                ]),
+                  ),
+                ],
               ),
-            ]),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context, tasks, now, pad, compact),
+              Expanded(child: body),
+            ],
           );
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _header(context, tasks, now, pad, compact),
-          Expanded(child: body),
-        ]);
-      }),
+        },
+      ),
     );
   }
 
@@ -239,11 +263,13 @@ class _TasksPageState extends State<TasksPage> {
     String sub = l10n.tasksSubtitle;
     if (tasks != null && tasks.isNotEmpty) {
       final on = tasks.where((t) => t['enabled'] == true).toList();
-      final upcoming = on.where((t) => t['next_run'] is num).toList()..sort((a, b) => (a['next_run'] as num).compareTo(b['next_run'] as num));
+      final upcoming = on.where((t) => t['next_run'] is num).toList()
+        ..sort((a, b) => (a['next_run'] as num).compareTo(b['next_run'] as num));
       sub = [
         l10n.tasksCount(tasks.length),
         on.length == tasks.length ? l10n.commonAllEnabled : l10n.tasksEnabledCount(on.length),
-        if (upcoming.isNotEmpty) l10n.tasksNextUp(upcoming.first['name'] as Object, fmtWhen(_at(upcoming.first['next_run'])!, now)),
+        if (upcoming.isNotEmpty)
+          l10n.tasksNextUp(upcoming.first['name'] as Object, fmtWhen(_at(upcoming.first['next_run'])!, now)),
       ].join(' · ');
     }
     final add = compact
@@ -253,39 +279,53 @@ class _TasksPageState extends State<TasksPage> {
       max: kMaxContentWidth + 200,
       child: Padding(
         padding: EdgeInsets.fromLTRB(pad, compact ? Space.xl : Space.xxl, pad, Space.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l10n.commonScheduledTasks, style: context.pageTitleStyle),
-          const SizedBox(height: Space.xs),
-          Text(sub, style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: Space.lg),
-          Row(children: [
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 0, icon: const Icon(Icons.schedule_rounded), label: Text(tasks == null || tasks.isEmpty ? l10n.commonTasks : l10n.commonTasksCount(tasks.length))),
-                ButtonSegment(value: 1, icon: Icon(Icons.history_rounded), label: Text(l10n.tasksRuns)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.commonScheduledTasks, style: context.pageTitleStyle),
+            const SizedBox(height: Space.xs),
+            Text(sub, style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: Space.lg),
+            Row(
+              children: [
+                SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: const Icon(Icons.schedule_rounded),
+                      label: Text(
+                        tasks == null || tasks.isEmpty ? l10n.commonTasks : l10n.commonTasksCount(tasks.length),
+                      ),
+                    ),
+                    ButtonSegment(value: 1, icon: Icon(Icons.history_rounded), label: Text(l10n.tasksRuns)),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (v) => setState(() => _view = v.first),
+                ),
+                const Spacer(),
+                if (_view == 0 && tasks != null && tasks.isNotEmpty && !_pick.active) ...[
+                  SelectionStartButton(onPressed: _pick.start),
+                  const SizedBox(width: Space.sm),
+                ],
+                add,
               ],
-              selected: {_view},
-              onSelectionChanged: (v) => setState(() => _view = v.first),
             ),
-            const Spacer(),
-            if (_view == 0 && tasks != null && tasks.isNotEmpty && !_pick.active) ...[
-              SelectionStartButton(onPressed: _pick.start),
-              const SizedBox(width: Space.sm),
+            if (_view == 0 && _pick.active && tasks != null) ...[
+              const SizedBox(height: Space.md),
+              _selectionBar(tasks),
             ],
-            add,
-          ]),
-          if (_view == 0 && _pick.active && tasks != null) ...[
-            const SizedBox(height: Space.md),
-            _selectionBar(tasks),
           ],
-        ]),
+        ),
       ),
     );
   }
 
   Widget _selectionBar(List<Map<String, dynamic>> tasks) {
-    final picked = [for (final t in tasks) if (_pick.contains('${t['id']}')) t];
+    final picked = [
+      for (final t in tasks)
+        if (_pick.contains('${t['id']}')) t,
+    ];
     final ids = tasks.map((t) => '${t['id']}');
     return SelectionBar(
       count: picked.length,
@@ -320,35 +360,41 @@ class _TasksPageState extends State<TasksPage> {
       max: kMaxContentWidth + 200,
       child: Padding(
         padding: EdgeInsets.fromLTRB(pad - Space.sm, 0, pad, pad),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            width: width >= 1200 ? 380 : 320,
-            child: ListView(padding: const EdgeInsets.only(bottom: Space.xl), children: [
-              for (final t in tasks)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.xs),
-                  child: _row(t, now, card: false, sel: sel),
-                ),
-            ]),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Material(
-              color: cs.surfaceContainerLow,
-              borderRadius: Corners.all(Corners.xl),
-              clipBehavior: Clip.antiAlias,
-              child: TaskDetailView(
-                key: ValueKey(sel['id']),
-                taskId: '${sel['id']}',
-                api: widget.api,
-                now: widget.now,
-                embedded: true,
-                onChanged: _load,
-                onDeleted: () => setState(() => _selected = null),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: width >= 1200 ? 380 : 320,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: Space.xl),
+                children: [
+                  for (final t in tasks)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Space.xs),
+                      child: _row(t, now, card: false, sel: sel),
+                    ),
+                ],
               ),
             ),
-          ),
-        ]),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Material(
+                color: cs.surfaceContainerLow,
+                borderRadius: Corners.all(Corners.xl),
+                clipBehavior: Clip.antiAlias,
+                child: TaskDetailView(
+                  key: ValueKey(sel['id']),
+                  taskId: '${sel['id']}',
+                  api: widget.api,
+                  now: widget.now,
+                  embedded: true,
+                  onChanged: _load,
+                  onDeleted: () => setState(() => _selected = null),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -356,48 +402,76 @@ class _TasksPageState extends State<TasksPage> {
   Widget _history(DateTime now, double pad, int lastVisit) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final runs = _runs.where((r) => switch (_filter) {
-          'ok' => r['status'] == 'ok',
-          'failed' => r['status'] == 'error' || r['status'] == 'budget',
-          'skipped' => r['status'] == 'skipped',
-          _ => true,
-        });
+    final runs = _runs.where(
+      (r) => switch (_filter) {
+        'ok' => r['status'] == 'ok',
+        'failed' => r['status'] == 'error' || r['status'] == 'budget',
+        'skipped' => r['status'] == 'skipped',
+        _ => true,
+      },
+    );
     final days = <String, List<Map<String, dynamic>>>{};
     for (final r in runs) {
       days.putIfAbsent(_dayLabel(_at(r['started']) ?? now, now), () => []).add(r);
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: EdgeInsets.fromLTRB(pad, 0, pad, 120 + MediaQuery.paddingOf(context).bottom), children: [
-        ContentWidth(
-          max: 840,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-              for (final (k, label) in [('all', l10n.commonAll), ('ok', l10n.commonFinished), ('failed', l10n.commonFailed), ('skipped', l10n.runMissed)])
-                ChoiceChip(label: Text(label), selected: _filter == k, onSelected: (_) => setState(() => _filter = k)),
-            ]),
-            if (days.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.xxl),
-                child: Text(_runs.isEmpty ? l10n.tasksRunsEmpty : l10n.tasksRunsNoMatch, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-            for (final MapEntry(key: day, value: list) in days.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, 0, Space.sm),
-                child: Text(day, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-              Material(
-                color: cs.surfaceContainerLow,
-                borderRadius: Corners.all(Corners.xl),
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  for (final r in list) _RunTile(run: r, now: now, showTask: true, isNew: ((r['finished'] as num?) ?? 0) > lastVisit),
-                ]),
-              ),
-            ],
-          ]),
-        ),
-      ]),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 120 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          ContentWidth(
+            max: 840,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    for (final (k, label) in [
+                      ('all', l10n.commonAll),
+                      ('ok', l10n.commonFinished),
+                      ('failed', l10n.commonFailed),
+                      ('skipped', l10n.runMissed),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _filter == k,
+                        onSelected: (_) => setState(() => _filter = k),
+                      ),
+                  ],
+                ),
+                if (days.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.xxl),
+                    child: Text(
+                      _runs.isEmpty ? l10n.tasksRunsEmpty : l10n.tasksRunsNoMatch,
+                      textAlign: TextAlign.center,
+                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                for (final MapEntry(key: day, value: list) in days.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, 0, Space.sm),
+                    child: Text(day, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ),
+                  Material(
+                    color: cs.surfaceContainerLow,
+                    borderRadius: Corners.all(Corners.xl),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (final r in list)
+                          _RunTile(run: r, now: now, showTask: true, isNew: ((r['finished'] as num?) ?? 0) > lastVisit),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -455,11 +529,18 @@ class _StatePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
       decoration: BoxDecoration(color: bg, borderRadius: Corners.all(Corners.full)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
-        const SizedBox(width: Space.xs),
-        Text(label, style: tt.labelMedium?.copyWith(color: fg)),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: Space.xs),
+          Text(label, style: tt.labelMedium?.copyWith(color: fg)),
+        ],
+      ),
     );
   }
 }
@@ -467,7 +548,16 @@ class _StatePill extends StatelessWidget {
 /// A task in the list: a card with a switch on narrow windows, a selectable
 /// row beside the detail pane otherwise.
 class _TaskRow extends StatelessWidget {
-  const _TaskRow({required this.task, required this.now, required this.onTap, this.onLongPress, this.onToggle, this.card = false, this.selected = false, this.picked});
+  const _TaskRow({
+    required this.task,
+    required this.now,
+    required this.onTap,
+    this.onLongPress,
+    this.onToggle,
+    this.card = false,
+    this.selected = false,
+    this.picked,
+  });
   final Map<String, dynamic> task;
   final DateTime now;
   final VoidCallback onTap;
@@ -492,12 +582,21 @@ class _TaskRow extends StatelessWidget {
     final line = switch (state) {
       'running' => l10n.tasksRunningNow,
       'queued' => l10n.commonQueued,
-      _ => !enabled ? l10n.commonPaused : next == null ? l10n.tasksNoNextRun : l10n.tasksNextRun(fmtWhen(next, now)),
+      _ =>
+        !enabled
+            ? l10n.commonPaused
+            : next == null
+            ? l10n.tasksNoNextRun
+            : l10n.tasksNextRun(fmtWhen(next, now)),
     };
     return Semantics(
       selected: selected,
       child: Material(
-        color: selected ? cs.secondaryContainer : card ? cs.surfaceContainerLow : Colors.transparent,
+        color: selected
+            ? cs.secondaryContainer
+            : card
+            ? cs.surfaceContainerLow
+            : Colors.transparent,
         borderRadius: Corners.all(card ? Corners.xl : Corners.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -505,28 +604,47 @@ class _TaskRow extends StatelessWidget {
           onLongPress: onLongPress,
           child: Padding(
             padding: EdgeInsets.fromLTRB(Space.md, Space.md, card ? Space.sm : Space.md, Space.md),
-            child: Row(children: [
-              AnimatedSwitcher(
-                duration: Motion.durationOf(context, Motion.short4),
-                child: picked != null ? SelectionMark(key: const ValueKey('pick'), selected: picked!) : _TaskGlyph(task: task),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${task['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium?.copyWith(color: enabled ? null : cs.onSurfaceVariant)),
-                  const SizedBox(height: Space.xxs),
-                  Text('${fmtSchedule(task['schedule'] as Map? ?? const {})} · $line',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                  if (last != null) ...[
-                    const SizedBox(height: Space.xs),
-                    _RunLine(run: last.cast<String, dynamic>(), now: now),
-                  ],
-                ]),
-              ),
-              if (state == 'running')
-                const Padding(padding: EdgeInsets.all(Space.sm), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-              if (onToggle != null) Switch(value: enabled, onChanged: onToggle),
-            ]),
+            child: Row(
+              children: [
+                AnimatedSwitcher(
+                  duration: Motion.durationOf(context, Motion.short4),
+                  child: picked != null
+                      ? SelectionMark(key: const ValueKey('pick'), selected: picked!)
+                      : _TaskGlyph(task: task),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${task['name']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.titleMedium?.copyWith(color: enabled ? null : cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        '${fmtSchedule(task['schedule'] as Map? ?? const {})} · $line',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      if (last != null) ...[
+                        const SizedBox(height: Space.xs),
+                        _RunLine(run: last.cast<String, dynamic>(), now: now),
+                      ],
+                    ],
+                  ),
+                ),
+                if (state == 'running')
+                  const Padding(
+                    padding: EdgeInsets.all(Space.sm),
+                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  ),
+                if (onToggle != null) Switch(value: enabled, onChanged: onToggle),
+              ],
+            ),
           ),
         ),
       ),
@@ -546,17 +664,19 @@ class _RunLine extends StatelessWidget {
     final (label, icon, bad) = runStatus('${run['status']}');
     final color = bad ? cs.error : cs.onSurfaceVariant;
     final cost = (run['cost'] as num?) ?? 0;
-    return Row(children: [
-      Icon(icon, size: 16, color: bad ? cs.error : (run['status'] == 'ok' ? cs.primary : color)),
-      const SizedBox(width: Space.xs),
-      Flexible(
-        child: Text(
-          [label, fmtWhen(_at(run['started'])!, now), if (cost > 0) fmtUsd(cost)].join(' · '),
-          style: tt.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
-          overflow: TextOverflow.ellipsis,
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: bad ? cs.error : (run['status'] == 'ok' ? cs.primary : color)),
+        const SizedBox(width: Space.xs),
+        Flexible(
+          child: Text(
+            [label, fmtWhen(_at(run['started'])!, now), if (cost > 0) fmtUsd(cost)].join(' · '),
+            style: tt.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -568,14 +688,22 @@ class TaskDetailPage extends StatelessWidget {
   final DateTime Function()? now;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
-        body: TaskDetailView(taskId: taskId, api: api, now: now, onDeleted: () => Navigator.pop(context)),
-      );
+    appBar: AppBar(),
+    body: TaskDetailView(taskId: taskId, api: api, now: now, onDeleted: () => Navigator.pop(context)),
+  );
 }
 
 /// What a task does, its controls, and its run history.
 class TaskDetailView extends StatefulWidget {
-  const TaskDetailView({super.key, required this.taskId, this.api, this.now, this.embedded = false, this.onChanged, this.onDeleted});
+  const TaskDetailView({
+    super.key,
+    required this.taskId,
+    this.api,
+    this.now,
+    this.embedded = false,
+    this.onChanged,
+    this.onDeleted,
+  });
   final String taskId;
   final TaskApi? api;
   final DateTime Function()? now;
@@ -602,7 +730,10 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     _load();
     if (widget.api == null) {
       _sub = context.read<AppState>().events.listen((e) {
-        if (e['type'] == DaemonEvent.resync || e['type'] == 'agent_task' && (e['data'] as Map?)?['task_id'] == widget.taskId) _load();
+        if (e['type'] == DaemonEvent.resync ||
+            e['type'] == 'agent_task' && (e['data'] as Map?)?['task_id'] == widget.taskId) {
+          _load();
+        }
       });
     }
   }
@@ -676,100 +807,156 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     final last = _runs.isEmpty ? null : _runs.first;
     final tile = widget.embedded ? cs.surfaceContainer : cs.surfaceContainerLow;
     final pad = context.isCompact ? Space.lg : Space.xl;
-    return ListView(padding: EdgeInsets.fromLTRB(pad, widget.embedded ? Space.xl : Space.sm, pad, Space.xxxl), children: [
-      ContentWidth(
-        max: 760,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _TaskGlyph(task: t, size: 56),
-            const SizedBox(width: Space.lg),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${t['name']}', style: tt.headlineSmall),
-                const SizedBox(height: Space.xs),
-                Wrap(spacing: Space.sm, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  _StatePill(task: t),
-                  Text(fmtSchedule(t['schedule'] as Map? ?? const {}), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                ]),
-              ]),
-            ),
-            Tooltip(
-              message: enabled ? l10n.commonPause : l10n.commonEnable,
-              child: Switch(value: enabled, onChanged: (v) => _act(() => _call('PUT', '/agent/tasks/${widget.taskId}', {'enabled': v}))),
-            ),
-          ]),
-          const SizedBox(height: Space.lg),
-          Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-            FilledButton.tonalIcon(
-              onPressed: state == 'idle' ? () => _act(() => _call('POST', '/agent/tasks/${widget.taskId}/run'), l10n.tasksStarted) : null,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(state == 'running' ? l10n.tasksRunningNow : state == 'queued' ? l10n.commonQueued : l10n.tasksRunNow),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                if (await showTaskEditor(context, task: t, api: _call) != null) _act(() async {});
-              },
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(l10n.commonEdit),
-            ),
-            TextButton.icon(
-              onPressed: _delete,
-              style: TextButton.styleFrom(foregroundColor: cs.error),
-              icon: const Icon(Icons.delete_outline_rounded),
-              label: Text(l10n.commonDelete),
-            ),
-          ]),
-          const SizedBox(height: Space.xl),
-          Row(children: [
-            Expanded(child: _Fact(color: tile, icon: Icons.update_rounded, label: l10n.tasksNextRunLabel, value: !enabled ? l10n.commonPaused : next == null ? l10n.commonNone : fmtWhen(next, now))),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: _Fact(
-                color: tile,
-                icon: Icons.history_rounded,
-                label: l10n.tasksLastResult,
-                value: last == null ? l10n.tasksNeverRun : runStatus('${last['status']}').$1,
-                bad: last != null && runStatus('${last['status']}').$3,
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, widget.embedded ? Space.xl : Space.sm, pad, Space.xxxl),
+      children: [
+        ContentWidth(
+          max: 760,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _TaskGlyph(task: t, size: 56),
+                  const SizedBox(width: Space.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${t['name']}', style: tt.headlineSmall),
+                        const SizedBox(height: Space.xs),
+                        Wrap(
+                          spacing: Space.sm,
+                          runSpacing: Space.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _StatePill(task: t),
+                            Text(
+                              fmtSchedule(t['schedule'] as Map? ?? const {}),
+                              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Tooltip(
+                    message: enabled ? l10n.commonPause : l10n.commonEnable,
+                    child: Switch(
+                      value: enabled,
+                      onChanged: (v) => _act(() => _call('PUT', '/agent/tasks/${widget.taskId}', {'enabled': v})),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: _Fact(
-                color: tile,
-                icon: Icons.savings_outlined,
-                label: t['catch_up'] == true ? l10n.tasksCostLimitCatchUp : l10n.tasksCostLimit,
-                value: fmtUsd((t['budget_usd'] as num?) ?? 0.2),
+              const SizedBox(height: Space.lg),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: state == 'idle'
+                        ? () => _act(() => _call('POST', '/agent/tasks/${widget.taskId}/run'), l10n.tasksStarted)
+                        : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(
+                      state == 'running'
+                          ? l10n.tasksRunningNow
+                          : state == 'queued'
+                          ? l10n.commonQueued
+                          : l10n.tasksRunNow,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      if (await showTaskEditor(context, task: t, api: _call) != null) _act(() async {});
+                    },
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.commonEdit),
+                  ),
+                  TextButton.icon(
+                    onPressed: _delete,
+                    style: TextButton.styleFrom(foregroundColor: cs.error),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: Text(l10n.commonDelete),
+                  ),
+                ],
               ),
-            ),
-          ]),
-          const SizedBox(height: Space.md),
-          Row(children: [
-            Icon(Icons.lock_outline_rounded, size: 18, color: cs.onSurfaceVariant),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Text(l10n.tasksReadOnly, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-            ),
-          ]),
-          const SizedBox(height: Space.xl),
-          Text(l10n.tasksPrompt, style: tt.titleSmall),
-          const SizedBox(height: Space.sm),
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(color: tile, borderRadius: Corners.all(Corners.lg)),
-            child: SelectableText('${t['prompt']}', style: tt.bodyMedium?.copyWith(height: 1.6)),
+              const SizedBox(height: Space.xl),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Fact(
+                      color: tile,
+                      icon: Icons.update_rounded,
+                      label: l10n.tasksNextRunLabel,
+                      value: !enabled
+                          ? l10n.commonPaused
+                          : next == null
+                          ? l10n.commonNone
+                          : fmtWhen(next, now),
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: _Fact(
+                      color: tile,
+                      icon: Icons.history_rounded,
+                      label: l10n.tasksLastResult,
+                      value: last == null ? l10n.tasksNeverRun : runStatus('${last['status']}').$1,
+                      bad: last != null && runStatus('${last['status']}').$3,
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: _Fact(
+                      color: tile,
+                      icon: Icons.savings_outlined,
+                      label: t['catch_up'] == true ? l10n.tasksCostLimitCatchUp : l10n.tasksCostLimit,
+                      value: fmtUsd((t['budget_usd'] as num?) ?? 0.2),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 18, color: cs.onSurfaceVariant),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Text(l10n.tasksReadOnly, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.xl),
+              Text(l10n.tasksPrompt, style: tt.titleSmall),
+              const SizedBox(height: Space.sm),
+              Container(
+                padding: const EdgeInsets.all(Space.lg),
+                decoration: BoxDecoration(color: tile, borderRadius: Corners.all(Corners.lg)),
+                child: SelectableText('${t['prompt']}', style: tt.bodyMedium?.copyWith(height: 1.6)),
+              ),
+              const SizedBox(height: Space.xl),
+              Row(
+                children: [
+                  Text(l10n.tasksRuns, style: tt.titleSmall),
+                  const Spacer(),
+                  if (_runs.isNotEmpty)
+                    Text(
+                      l10n.tasksRecentRuns(_runs.length),
+                      style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.xs),
+              if (_runs.isEmpty) Text(l10n.tasksNoRunsYet, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              for (final r in _runs) _RunTile(run: r, now: now),
+            ],
           ),
-          const SizedBox(height: Space.xl),
-          Row(children: [
-            Text(l10n.tasksRuns, style: tt.titleSmall),
-            const Spacer(),
-            if (_runs.isNotEmpty) Text(l10n.tasksRecentRuns(_runs.length), style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-          ]),
-          const SizedBox(height: Space.xs),
-          if (_runs.isEmpty) Text(l10n.tasksNoRunsYet, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          for (final r in _runs) _RunTile(run: r, now: now),
-        ]),
-      ),
-    ]);
+        ),
+      ],
+    );
   }
 }
 
@@ -787,15 +974,32 @@ class _Fact extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(color: color, borderRadius: Corners.all(Corners.lg)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(icon, size: 16, color: cs.onSurfaceVariant),
-          const SizedBox(width: Space.xs),
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant))),
-        ]),
-        const SizedBox(height: Space.xs),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium?.copyWith(color: bad ? cs.error : null)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: cs.onSurfaceVariant),
+              const SizedBox(width: Space.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleMedium?.copyWith(color: bad ? cs.error : null),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -822,11 +1026,12 @@ class _RunTile extends StatelessWidget {
     final (bg, fg) = bad
         ? (cs.errorContainer, cs.onErrorContainer)
         : status == 'ok'
-            ? (cs.primaryContainer, cs.onPrimaryContainer)
-            : (cs.surfaceContainerHighest, cs.onSurfaceVariant);
+        ? (cs.primaryContainer, cs.onPrimaryContainer)
+        : (cs.surfaceContainerHighest, cs.onSurfaceVariant);
     final String title, sub;
     if (showTask) {
-      title = '${run['name'] ?? l10n.tasksDeletedTask}${run['deleted'] == true && run['name'] != null ? l10n.tasksDeletedSuffix : ''}';
+      title =
+          '${run['name'] ?? l10n.tasksDeletedTask}${run['deleted'] == true && run['name'] != null ? l10n.tasksDeletedSuffix : ''}';
       sub = '$label · ${taskTime(started)}$manual${summary.isEmpty ? '' : '\n$summary'}';
     } else {
       title = '$label · ${fmtWhen(started, now)}$manual';
@@ -834,19 +1039,38 @@ class _RunTile extends StatelessWidget {
     }
     return ListTile(
       contentPadding: showTask ? const EdgeInsets.symmetric(horizontal: Space.lg) : EdgeInsets.zero,
-      leading: CircleAvatar(radius: 18, backgroundColor: bg, child: Icon(icon, size: 20, color: fg)),
-      title: Row(children: [
-        Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        if (isNew) ...[
-          const SizedBox(width: Space.sm),
-          Semantics(label: l10n.commonNewBadge, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle))),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: bg,
+        child: Icon(icon, size: 20, color: fg),
+      ),
+      title: Row(
+        children: [
+          Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          if (isNew) ...[
+            const SizedBox(width: Space.sm),
+            Semantics(
+              label: l10n.commonNewBadge,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+              ),
+            ),
+          ],
         ],
-      ]),
+      ),
       subtitle: sub.isEmpty ? null : Text(sub, maxLines: showTask ? 3 : 2, overflow: TextOverflow.ellipsis),
       trailing: status == 'skipped'
           ? null
-          : Text('$dur${cost > 0 ? '\n${fmtUsd(cost)}' : ''}',
-              textAlign: TextAlign.end, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()])),
+          : Text(
+              '$dur${cost > 0 ? '\n${fmtUsd(cost)}' : ''}',
+              textAlign: TextAlign.end,
+              style: tt.labelMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
       onTap: session.isEmpty ? null : () => openRunConversation(context, session),
     );
   }

@@ -22,29 +22,21 @@ class PaperText {
 
   static Iterable<PaperText> card(ExportCard c) sync* {
     final r = c.contentBounds ?? c.bounds;
-    yield PaperText(
-      c.title,
-      Rect.fromLTWH(r.left + 14, r.top + 11, r.width - 28, 25),
-      17,
-      bold: true,
-    );
-    if(c.paperWidth>0){
-      final ratio=r.width/c.paperWidth;
-      yield PaperText(c.markdown,Rect.fromLTWH(r.left+18*ratio,r.top+36+18*ratio,r.width-36*ratio,r.height-36),16*ratio);
+    yield PaperText(c.title, Rect.fromLTWH(r.left + 14, r.top + 11, r.width - 28, 25), 17, bold: true);
+    if (c.paperWidth > 0) {
+      final ratio = r.width / c.paperWidth;
+      yield PaperText(
+        c.markdown,
+        Rect.fromLTWH(r.left + 18 * ratio, r.top + 36 + 18 * ratio, r.width - 36 * ratio, r.height - 36),
+        16 * ratio,
+      );
       return;
     }
-    yield PaperText(
-      c.markdown,
-      Rect.fromLTWH(r.left + 14, r.top + 45, r.width - 28, r.height - 56),
-      14,
-    );
+    yield PaperText(c.markdown, Rect.fromLTWH(r.left + 14, r.top + 45, r.width - 28, r.height - 56), 14);
   }
 
-  factory PaperText.label(String text, Offset center) => PaperText(
-    text,
-    Rect.fromCenter(center: center, width: 160, height: 36),
-    13,
-  );
+  factory PaperText.label(String text, Offset center) =>
+      PaperText(text, Rect.fromCenter(center: center, width: 160, height: 36), 13);
 
   void layout(void Function(TextPainter painter) use) {
     if (rect.isEmpty || text.isEmpty) return;
@@ -101,21 +93,13 @@ ${codes.length} beginbfchar
       final unicode = e.key.codeUnits.map((u) => hex(u, 4)).join();
       map.buf.putString('<${hex(e.value, 2)}> <$unicode>\n');
     }
-    map.buf.putString(
-      'endbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n',
-    );
+    map.buf.putString('endbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n');
     font.params['/ToUnicode'] = map.ref();
   }
 }
 
 class PdfTextLayer {
-  PdfTextLayer(
-    this.document,
-    this.graphics,
-    this.page,
-    this.scale,
-    this.margin,
-  );
+  PdfTextLayer(this.document, this.graphics, this.page, this.scale, this.margin);
   final PdfDocument document;
   final PdfGraphics graphics;
   final Rect page;
@@ -132,8 +116,7 @@ class PdfTextLayer {
 
   void _flush() {
     if (_run.isEmpty) return;
-    final x = margin + (_origin.dx - page.left) * scale,
-        y = margin + (page.bottom - _origin.dy) * scale;
+    final x = margin + (_origin.dx - page.left) * scale, y = margin + (page.bottom - _origin.dy) * scale;
     if (_angle != 0) {
       graphics.saveContext();
       graphics.setTransform(
@@ -160,14 +143,7 @@ class PdfTextLayer {
     _run.clear();
   }
 
-  void _glyph(
-    String value,
-    Rect bounds,
-    double baseline,
-    double size,
-    Offset center,
-    double angle,
-  ) {
+  void _glyph(String value, Rect bounds, double baseline, double size, Offset center, double angle) {
     if (value.isEmpty || bounds.isEmpty || !bounds.isFinite || size <= 0) {
       return;
     }
@@ -180,20 +156,13 @@ class PdfTextLayer {
     // Page clips share a boundary. Assign a grapheme to exactly one page.
     if (!page.contains(rotate(bounds.center))) return;
     var subset = _subset;
-    if (subset == null ||
-        subset.codes.length == 95 && !subset.codes.containsKey(value)) {
+    if (subset == null || subset.codes.length == 95 && !subset.codes.containsKey(value)) {
       finish();
       _subset = subset = _Subset(PdfFont.courier(document));
     }
-    final code = subset.codes.putIfAbsent(
-      value,
-      () => 32 + subset!.codes.length,
-    );
+    final code = subset.codes.putIfAbsent(value, () => 32 + subset!.codes.length);
     final p = rotate(Offset(bounds.left, baseline));
-    if ((p - _next).distance > .001 ||
-        _angle != angle ||
-        _size != size ||
-        (_width - bounds.width).abs() > .001) {
+    if ((p - _next).distance > .001 || _angle != angle || _size != size || (_width - bounds.width).abs() > .001) {
       _flush();
     }
     if (_run.isEmpty) {
@@ -212,9 +181,7 @@ class PdfTextLayer {
       int start = 0, line = 0;
       for (final cluster in run.text.characters) {
         final end = start + cluster.length;
-        final boxes = painter.getBoxesForSelection(
-          TextSelection(baseOffset: start, extentOffset: end),
-        );
+        final boxes = painter.getBoxesForSelection(TextSelection(baseOffset: start, extentOffset: end));
         start = end;
         if (boxes.isEmpty || cluster.contains('\n') || cluster.contains('\r')) {
           continue;
@@ -224,18 +191,10 @@ class PdfTextLayer {
         if (box.isEmpty || box.center.dy >= run.rect.height || lines.isEmpty) {
           continue;
         }
-        while (line + 1 < lines.length &&
-            lines[line].baseline + lines[line].descent <= box.center.dy) {
+        while (line + 1 < lines.length && lines[line].baseline + lines[line].descent <= box.center.dy) {
           line++;
         }
-        _glyph(
-          cluster,
-          box.shift(run.rect.topLeft),
-          run.rect.top + lines[line].baseline,
-          run.size,
-          center,
-          angle,
-        );
+        _glyph(cluster, box.shift(run.rect.topLeft), run.rect.top + lines[line].baseline, run.size, center, angle);
       }
     });
   }
@@ -243,7 +202,7 @@ class PdfTextLayer {
   Future<void> addPage(ExportCard card) async {
     final source = card.pageText;
     if (source.isEmpty || card.boxes.isEmpty || card.image == null) return;
-    final frame = card.imageBounds??card.contentBounds ?? card.bounds;
+    final frame = card.imageBounds ?? card.contentBounds ?? card.bounds;
     final buffer = await ui.ImmutableBuffer.fromUint8List(card.image!);
     late Size image;
     try {
@@ -257,11 +216,7 @@ class PdfTextLayer {
     final rect = Alignment.center.inscribe(fit.destination, frame);
     for (final b in card.boxes) {
       final start = b['start'], end = b['end'];
-      if (start is! int ||
-          end is! int ||
-          start < 0 ||
-          end <= start ||
-          end > source.length) {
+      if (start is! int || end is! int || start < 0 || end <= start || end > source.length) {
         continue;
       }
       double n(String k) => (b[k] as num?)?.toDouble() ?? 0;
@@ -272,10 +227,7 @@ class PdfTextLayer {
         n('h') * rect.height,
       ).intersect(rect);
       if (area.isEmpty || !area.isFinite) continue;
-      final chars = source
-          .substring(start, end)
-          .replaceAll(RegExp(r'[\r\n]'), '')
-          .characters;
+      final chars = source.substring(start, end).replaceAll(RegExp(r'[\r\n]'), '').characters;
       if (chars.isEmpty) continue;
       final step = area.width / chars.length;
       var x = area.left;

@@ -33,9 +33,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final value = widget.value;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      current && visible
-          ? _screen?.report(this, value)
-          : _screen?.retract(this);
+      current && visible ? _screen?.report(this, value) : _screen?.retract(this);
     });
     return widget.child;
   }

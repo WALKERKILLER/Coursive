@@ -14,10 +14,7 @@ final _evidenceMarker = RegExp(r'\[\[e:([A-Za-z0-9_-]{1,12})\]\]');
 /// Replaces host-issued markers with numbered links in the order of
 /// [evidence]; a marker without kept evidence is dropped.
 String studyEvidenceMarkdown(String answer, List evidence) {
-  final order = {
-    for (var i = 0; i < evidence.length; i++)
-      '${(evidence[i] as Map)['id']}': i + 1,
-  };
+  final order = {for (var i = 0; i < evidence.length; i++) '${(evidence[i] as Map)['id']}': i + 1};
   return answer.replaceAllMapped(_evidenceMarker, (m) {
     final n = order[m[1]];
     return n == null ? '' : '[$n](coursive-evidence:${m[1]})';
@@ -25,8 +22,8 @@ String studyEvidenceMarkdown(String answer, List evidence) {
 }
 
 /// Keep interactive teaching material on the canvas, without composer actions.
-String studyCanvasAnswer(String answer) => replaceFabricBlocks(answer,
-    (block) => block.kind == 'actions' ? '' : block.source).replaceAll(fabricMarkers, '');
+String studyCanvasAnswer(String answer) =>
+    replaceFabricBlocks(answer, (block) => block.kind == 'actions' ? '' : block.source).replaceAll(fabricMarkers, '');
 
 /// The answer as a reader keeps it: no markers.
 String studyPlainAnswer(String answer) => portableAnswerMarkdown(answer);
@@ -38,15 +35,12 @@ final _legacyCitation = RegExp(r'\[[^\]\n]+\]\(coursive://citation/(e\d+)\)');
 /// schema 2 evidence, so one renderer and one way back serve every answer.
 void studyUpgradeCitations(Map turn) {
   final result = turn['result'];
-  if (result is! Map ||
-      result['schema_version'] == 2 ||
-      result['citations'] is! List) {
+  if (result is! Map || result['schema_version'] == 2 || result['citations'] is! List) {
     return;
   }
   final evidence = [
     for (final c in (result['citations'] as List).whereType<Map>())
-      if (c['source'] is Map && '${c['id']}'.startsWith('e'))
-        _legacyEvidence(c),
+      if (c['source'] is Map && '${c['id']}'.startsWith('e')) _legacyEvidence(c),
   ].take(24).toList();
   final ids = {for (final e in evidence) e['id']};
   turn['answer'] = '${turn['answer'] ?? ''}'.replaceAllMapped(
@@ -114,46 +108,27 @@ List<Map>? studyTurnEvidence(Map turn) {
 }
 
 /// Ordered provenance for both ways of keeping an answer.
-List<StudyAnchor> studyAnswerSources(
-  Map turn,
-  Iterable<StudyCard> cards,
-  String workspaceId,
-) {
+List<StudyAnchor> studyAnswerSources(Map turn, Iterable<StudyCard> cards, String workspaceId) {
   final ids = cards.map((c) => c.id).toSet();
-  final selected = <StudyAnchor>[],
-      citations = <StudyAnchor>[],
-      sources = <StudyAnchor>[];
+  final selected = <StudyAnchor>[], citations = <StudyAnchor>[], sources = <StudyAnchor>[];
   for (final chip in (turn['chips'] as List? ?? []).whereType<Map>()) {
     final raw = chip['anchor'];
     final anchor = raw is Map
         ? StudyAnchor.fromJson(raw)
-        : StudyAnchor(
-            id: 'object-${chip['object_id']}',
-            objectId: '${chip['object_id']}',
-            kind: 'text',
-          );
-    final passage =
-        chip['kind'] == 'passage' &&
-        (anchor.quote.isNotEmpty || anchor.timeEndMs > anchor.timeStartMs);
+        : StudyAnchor(id: 'object-${chip['object_id']}', objectId: '${chip['object_id']}', kind: 'text');
+    final passage = chip['kind'] == 'passage' && (anchor.quote.isNotEmpty || anchor.timeEndMs > anchor.timeStartMs);
     (passage ? selected : sources).add(anchor);
   }
   for (final e in studyTurnEvidence(turn) ?? <Map>[]) {
     if (e['status'] != 'verified' || e['course_source'] != null) continue;
     if (e['anchor'] case final Map raw) {
       final anchor = StudyAnchor.fromJson(raw);
-      final precise = const {
-        'exact_text',
-        'timestamped_transcript',
-      }.contains(e['kind']);
+      final precise = const {'exact_text', 'timestamped_transcript'}.contains(e['kind']);
       (precise ? citations : sources).add(anchor);
     }
   }
-  for (final raw
-      in ((turn['result'] as Map?)?['sources'] as List? ?? [])
-          .whereType<Map>()) {
-    sources.add(
-      StudyAnchor.fromJson({'id': 'object-${raw['objectId']}', ...raw}),
-    );
+  for (final raw in ((turn['result'] as Map?)?['sources'] as List? ?? []).whereType<Map>()) {
+    sources.add(StudyAnchor.fromJson({'id': 'object-${raw['objectId']}', ...raw}));
   }
   final seen = <String>{};
   String location(StudyAnchor a) {
@@ -170,9 +145,7 @@ List<StudyAnchor> studyAnswerSources(
   return [
     for (final a in [...selected, ...citations, ...sources])
       if ((a.workspaceId.isEmpty || a.workspaceId == workspaceId) &&
-          (ids.contains(a.objectId) ||
-              a.kind == 'ink' ||
-              a.objectId == 'lecture') &&
+          (ids.contains(a.objectId) || a.kind == 'ink' || a.objectId == 'lecture') &&
           seen.add(location(a)))
         a,
   ].take(24).toList();

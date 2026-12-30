@@ -8,7 +8,10 @@ test("the local inventory names a reader for each use and marks what needs the l
 		calls.push(`${method} ${path}`);
 		if (path === "/api/lectures/l%2F1") return { lecture: { course_id: "c" } };
 		return {
-			items: [{ name: "讲义.pdf", uses: ["read_pages", "parse"] }, { name: "transcript.srt", uses: ["read_transcript"] }],
+			items: [
+				{ name: "讲义.pdf", uses: ["read_pages", "parse"] },
+				{ name: "transcript.srt", uses: ["read_transcript"] },
+			],
 			lectures: [{ id: "l/1", downloads: ["video"] }],
 		};
 	};
@@ -16,7 +19,9 @@ test("the local inventory names a reader for each use and marks what needs the l
 	const found = JSON.parse((await tool.execute("", { lecture_id: "l/1", kind: "document" })).content[0].text);
 	assert.match(calls[1], /^GET \/api\/courses\/c\/local-materials\?lecture_id=l%2F1&kind=document&/);
 	assert.deepEqual(found.how, {
-		read_pages: "in the app only", parse: "in the app only",
-		read_transcript: "read_transcript(lecture_id)", download: "download(lecture_ids, kinds)",
+		read_pages: "in the app only",
+		parse: "in the app only",
+		read_transcript: "read_transcript(lecture_id)",
+		download: "download(lecture_ids, kinds)",
 	});
 });

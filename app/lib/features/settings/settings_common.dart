@@ -43,9 +43,9 @@ class SettingsOutline extends ChangeNotifier {
 
   /// The groups' titles and contexts, in the order they were built.
   List<(String, BuildContext)> get groups => [
-        for (final g in _groups)
-          if (g.mounted) (g.widget.title, g.context),
-      ];
+    for (final g in _groups)
+      if (g.mounted) (g.widget.title, g.context),
+  ];
 
   void _add(_SettingsGroupState g) {
     _groups.add(g);
@@ -80,7 +80,8 @@ class SettingsOutlineScope extends InheritedWidget {
   const SettingsOutlineScope({super.key, required this.outline, required super.child});
   final SettingsOutline outline;
 
-  static SettingsOutline? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<SettingsOutlineScope>()?.outline;
+  static SettingsOutline? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SettingsOutlineScope>()?.outline;
 
   @override
   bool updateShouldNotify(SettingsOutlineScope oldWidget) => outline != oldWidget.outline;
@@ -127,26 +128,31 @@ class _SettingsGroupState extends State<SettingsGroup> {
     final mark = leading ?? (icon == null ? null : Icon(icon, size: 18, color: cs.primary));
     return Padding(
       padding: const EdgeInsets.only(top: Space.xl),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.only(left: Space.xs, bottom: Space.sm),
-          child: Row(children: [
-            if (mark != null) ...[mark, const SizedBox(width: Space.sm)],
-            Text(title, style: tt.titleSmall?.copyWith(color: cs.primary)),
-          ]),
-        ),
-        // Material, not a decorated box, so list tiles' ink shows on it. It
-        // does not clip: an anti-aliased clip around a group taller than the
-        // viewport left a bare background block while scrolling.
-        Material(
-          color: cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(Corners.xl),
-          child: Padding(
-            padding: padding ?? const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, Space.lg),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: Space.xs, bottom: Space.sm),
+            child: Row(
+              children: [
+                if (mark != null) ...[mark, const SizedBox(width: Space.sm)],
+                Text(title, style: tt.titleSmall?.copyWith(color: cs.primary)),
+              ],
+            ),
           ),
-        ),
-      ]),
+          // Material, not a decorated box, so list tiles' ink shows on it. It
+          // does not clip: an anti-aliased clip around a group taller than the
+          // viewport left a bare background block while scrolling.
+          Material(
+            color: cs.surfaceContainer,
+            borderRadius: BorderRadius.circular(Corners.xl),
+            child: Padding(
+              padding: padding ?? const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, Space.lg),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -169,8 +175,16 @@ class BrandMark extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(size * 0.3)),
       child: asset.endsWith('.svg')
-          ? SvgPicture.asset(asset, width: logo, height: logo, colorFilter: mono ? ColorFilter.mode(cs.onSurface, BlendMode.srcIn) : null)
-          : ClipRRect(borderRadius: BorderRadius.circular(Corners.xs), child: Image.asset(asset, width: logo, height: logo)),
+          ? SvgPicture.asset(
+              asset,
+              width: logo,
+              height: logo,
+              colorFilter: mono ? ColorFilter.mode(cs.onSurface, BlendMode.srcIn) : null,
+            )
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(Corners.xs),
+              child: Image.asset(asset, width: logo, height: logo),
+            ),
     );
   }
 }
@@ -189,23 +203,43 @@ class IntegrationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        mark,
-        const SizedBox(width: Space.lg),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(width: 8, height: 8, decoration: BoxDecoration(color: on ? cs.primary : cs.outline, shape: BoxShape.circle)),
-              const SizedBox(width: Space.sm),
-              Flexible(child: Text(status, style: tt.bodyMedium?.copyWith(color: on ? cs.primary : cs.onSurfaceVariant), overflow: TextOverflow.ellipsis)),
-            ]),
-          ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            mark,
+            const SizedBox(width: Space.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: on ? cs.primary : cs.outline, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text(
+                          status,
+                          style: tt.bodyMedium?.copyWith(color: on ? cs.primary : cs.onSurfaceVariant),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
-      const SizedBox(height: Space.lg),
-      Text(body, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
-    ]);
+        const SizedBox(height: Space.lg),
+        Text(body, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
+      ],
+    );
   }
 }
 
@@ -219,17 +253,32 @@ class SettingsSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, s) in steps.indexed)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CircleAvatar(radius: 11, backgroundColor: cs.secondaryContainer, child: Text('${start + i}', style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer))),
-            const SizedBox(width: Space.md),
-            Expanded(child: Padding(padding: const EdgeInsets.only(top: 1), child: Text(s, style: tt.bodyMedium))),
-          ]),
-        ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, s) in steps.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 11,
+                  backgroundColor: cs.secondaryContainer,
+                  child: Text('${start + i}', style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer)),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(s, style: tt.bodyMedium),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -244,9 +293,15 @@ class SettingsSubpage extends StatelessWidget {
     final pad = context.isCompact ? Space.lg : Space.xl;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(padding: EdgeInsets.fromLTRB(pad, Space.sm, pad, Space.huge), children: [
-        ContentWidth(max: 760, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
-      ]),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(pad, Space.sm, pad, Space.huge),
+        children: [
+          ContentWidth(
+            max: 760,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -31,10 +31,23 @@ async function main() {
 	if (!bin) throw new Error("usage: review-lab-e2e.mjs --daemon <coursive-daemon binary>");
 	const root = await mkdtemp(join(tmpdir(), "review-lab-e2e-"));
 	const token = randomBytes(16).toString("hex");
-	const daemon = spawn(resolve(bin), ["-data", join(root, "data"), "-library", join(root, "lib"), "-node", process.execPath, "-agent", join(agentDir, "src", "host.mjs")], {
-		env: { ...process.env, COURSIVE_TOKEN: token },
-		stdio: ["ignore", "pipe", "pipe"],
-	});
+	const daemon = spawn(
+		resolve(bin),
+		[
+			"-data",
+			join(root, "data"),
+			"-library",
+			join(root, "lib"),
+			"-node",
+			process.execPath,
+			"-agent",
+			join(agentDir, "src", "host.mjs"),
+		],
+		{
+			env: { ...process.env, COURSIVE_TOKEN: token },
+			stdio: ["ignore", "pipe", "pipe"],
+		},
+	);
 	let logs = "";
 	daemon.stderr.on("data", (d) => (logs = (logs + d).slice(-4000)));
 	try {
@@ -76,7 +89,8 @@ async function run(base, token) {
 		return r.body;
 	};
 	let n = 0;
-	const action = (actionId, extra = {}) => ok("POST", "/api/plugin-actions", { pluginId: "review-lab", actionId, requestId: `e2e-${++n}`, ...extra });
+	const action = (actionId, extra = {}) =>
+		ok("POST", "/api/plugin-actions", { pluginId: "review-lab", actionId, requestId: `e2e-${++n}`, ...extra });
 	const step = (name, cond, detail) => {
 		if (!cond) throw new Error(`${name}: ${JSON.stringify(detail)}`);
 		console.log(`✓ ${name}`);
@@ -88,27 +102,63 @@ async function run(base, token) {
 	}
 	await ok("PUT", "/agent/plugins/third-party", { allow: true });
 	const preview = await ok("POST", "/agent/plugins/install", { source: `path:${plugin}` });
-	step("install previews the permissions it asks for", preview.manifest.permissions.map((p) => p.id).join() === "library.read,library.write", preview.manifest.permissions);
+	step(
+		"install previews the permissions it asks for",
+		preview.manifest.permissions.map((p) => p.id).join() === "library.read,library.write",
+		preview.manifest.permissions,
+	);
 	const installed = await ok("POST", "/agent/plugins/install/confirm", { token: preview.token });
-	step("confirming grants them and enables the plugin", installed.state === "enabled" && installed.needs_permissions.length === 0, installed);
+	step(
+		"confirming grants them and enables the plugin",
+		installed.state === "enabled" && installed.needs_permissions.length === 0,
+		installed,
+	);
 
 	const resolved = await ok("GET", "/api/plugins/resolved");
-	const active = resolved.plugins.find(p => p.id === "review-lab");
-	step("daemon resolves the installed plugin and its own permissions", active?.state === "enabled" && active.granted.includes("library.read") && active.resolution.state === "ready", active?.resolution);
+	const active = resolved.plugins.find((p) => p.id === "review-lab");
+	step(
+		"daemon resolves the installed plugin and its own permissions",
+		active?.state === "enabled" && active.granted.includes("library.read") && active.resolution.state === "ready",
+		active?.resolution,
+	);
 	const listed = (await ok("GET", "/agent/plugins")).plugins.find((p) => p.id === "review-lab");
-	step("the page and the course slot are published", listed.contributes.pages[0]?.document?.schemaVersion === 1 && listed.contributes.slots[0]?.target === "course.detail.sections", listed.contributes);
-	step("the canvas tool is published", listed.contributes.slots[1]?.target === "canvas.toolbar.tools", listed.contributes);
-	step("the agent sees its tool", listed.tools.some((t) => t.name === "review-lab__make_cards"), listed.tools);
+	step(
+		"the page and the course slot are published",
+		listed.contributes.pages[0]?.document?.schemaVersion === 1 &&
+			listed.contributes.slots[0]?.target === "course.detail.sections",
+		listed.contributes,
+	);
+	step(
+		"the canvas tool is published",
+		listed.contributes.slots[1]?.target === "canvas.toolbar.tools",
+		listed.contributes,
+	);
+	step(
+		"the agent sees its tool",
+		listed.tools.some((t) => t.name === "review-lab__make_cards"),
+		listed.tools,
+	);
 
 	const opened = await action("open");
 	step("the slot button opens the page", opened.result?.navigation?.route === "deck", opened);
-	const pinned = await action("pin", { viewId: "canvas-pin", args: { revision: 0, lecture_id: "lecture-1", x: 0, y: 0 } });
+	const pinned = await action("pin", {
+		viewId: "canvas-pin",
+		args: { revision: 0, lecture_id: "lecture-1", x: 0, y: 0 },
+	});
 	const batch = pinned.result?.viewPatch?.patch?.canvas;
-	step("the canvas tool answers one canvas batch", batch?.revision === 0 && batch.objects?.length === 1 && batch.objects[0].createdBy?.pluginId === "review-lab", pinned);
+	step(
+		"the canvas tool answers one canvas batch",
+		batch?.revision === 0 && batch.objects?.length === 1 && batch.objects[0].createdBy?.pluginId === "review-lab",
+		pinned,
+	);
 	const unread = await action("pin", { viewId: "canvas-pin", args: {} });
 	step("a canvas tool needs the revision it read", unread.error?.code === "invalid_args", unread);
 	const started = await action("start", { viewId: "deck" });
-	step("start fills the page state", started.result?.statePatch?.revision === 1 && started.result.statePatch.state.progress === "1 / 3", started);
+	step(
+		"start fills the page state",
+		started.result?.statePatch?.revision === 1 && started.result.statePatch.state.progress === "1 / 3",
+		started,
+	);
 	const revealed = await action("reveal", { viewId: "deck", contextRevision: 1 });
 	step("reveal patches the same view", revealed.result?.statePatch?.state?.revealed === true, revealed);
 	const stale = await action("next", { viewId: "deck", contextRevision: 1 });
@@ -127,7 +177,11 @@ async function run(base, token) {
 	const notes = await ok("GET", "/api/notes");
 	step("one note holds the deck", notes.length === 1 && notes[0].title === "复习卡", notes);
 	const again = await ok("POST", `/api/plugin-actions/proposals/${proposal.id}/apply`);
-	step("an applied proposal never runs twice", again.error?.code === "proposal_settled" && (await ok("GET", "/api/notes")).length === 1, again);
+	step(
+		"an applied proposal never runs twice",
+		again.error?.code === "proposal_settled" && (await ok("GET", "/api/notes")).length === 1,
+		again,
+	);
 
 	await ok("PUT", "/agent/plugins/review-lab", { enabled: false });
 	const off = await action("next", { viewId: "deck", contextRevision: 2 });
@@ -135,7 +189,11 @@ async function run(base, token) {
 	await ok("PUT", "/agent/plugins/review-lab", { enabled: true });
 	const back = await ok("GET", "/api/plugin-actions/state?pluginId=review-lab&viewId=deck");
 	const resumed = await action("next", { viewId: "deck", contextRevision: back.revision });
-	step("re-enabling restores the page where it was", back.revision === 2 && resumed.result?.statePatch?.state?.index === 1, { back, resumed });
+	step(
+		"re-enabling restores the page where it was",
+		back.revision === 2 && resumed.result?.statePatch?.state?.index === 1,
+		{ back, resumed },
+	);
 }
 
 await main();

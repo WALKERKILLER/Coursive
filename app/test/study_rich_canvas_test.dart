@@ -19,26 +19,23 @@ StudyCard _reader(int i, String text) => StudyCard(
 );
 
 void main() {
-  test(
-    'dense scene counts visible expanded rich text at the weight boundary',
-    () {
-      final doc = StudyDocument();
-      final first = _reader(0, 'a' * 8000);
-      final second = _reader(1, 'b' * 7999);
-      doc.cards.addAll([first, second]);
-      expect(studyDenseScene(doc), isFalse);
-      second.text += 'x';
-      expect(studyDenseScene(doc), isTrue);
-      second.collapsed = true;
-      expect(studyDenseScene(doc), isFalse);
-      second.collapsed = false;
-      second.format = 'text';
-      expect(studyDenseScene(doc), isFalse);
-      second.format = 'markdown';
-      doc.layers.first.visible = false;
-      expect(studyDenseScene(doc), isFalse);
-    },
-  );
+  test('dense scene counts visible expanded rich text at the weight boundary', () {
+    final doc = StudyDocument();
+    final first = _reader(0, 'a' * 8000);
+    final second = _reader(1, 'b' * 7999);
+    doc.cards.addAll([first, second]);
+    expect(studyDenseScene(doc), isFalse);
+    second.text += 'x';
+    expect(studyDenseScene(doc), isTrue);
+    second.collapsed = true;
+    expect(studyDenseScene(doc), isFalse);
+    second.collapsed = false;
+    second.format = 'text';
+    expect(studyDenseScene(doc), isFalse);
+    second.format = 'markdown';
+    doc.layers.first.visible = false;
+    expect(studyDenseScene(doc), isFalse);
+  });
 
   test('structured math and tables contribute weight below the card count threshold', () {
     final doc = StudyDocument();
@@ -67,83 +64,68 @@ void main() {
     doc.cards.add(_reader(31, 'short'));
     expect(studyDenseScene(doc), isTrue);
     doc.cards.clear();
-    StudyStroke stroke(int i) =>
-        StudyStroke(id: 's$i', layer: 'main', points: [], color: 0, width: 1);
+    StudyStroke stroke(int i) => StudyStroke(id: 's$i', layer: 'main', points: [], color: 0, width: 1);
     doc.strokes.addAll(List.generate(511, stroke));
     expect(studyDenseScene(doc), isFalse);
     doc.strokes.add(stroke(511));
     expect(studyDenseScene(doc), isTrue);
   });
 
-  testWidgets(
-    'Android pans and pinches twelve long Markdown readers at native resolution',
-    (t) async {
-      final paragraph = 'Attention 权重与上下文。' * 140;
-      final text =
-          '## Attention\n\n'
-          r'$$Q K^T / \sqrt{d}$$'
-          '\n\n| Q | K |\n|---|---|\n| 1 | 2 |\n\n$paragraph';
-      final doc = StudyDocument()
-        ..camera = Offset.zero
-        ..zoom = 1
-        ..cards.addAll(List.generate(12, (i) => _reader(i, text)));
-      final api = fixture.FixtureApi(doc.json());
-      api.responses['${api.canvasPath('lec:fixture')}/reading/card/card-0'] =
-          {'bookmark': null};
-      final key = await fixture.open(t, api);
-      final live = key.currentState!.document!;
-      await t.tap(find.byKey(const ValueKey('study-tool-pan')));
-      await t.pumpAndSettle();
-      final card = find.byKey(const ValueKey('study-card/card-0'));
-      final body = find
-          .descendant(of: card, matching: find.byType(CoursiveMarkdown))
-          .first;
-      final initialBody = t.widget(body);
-      final snapshots = find.ancestor(of: card, matching: find.byType(SnapshotWidget));
-      expect(snapshots, findsNothing);
-      expect(find.byKey(const ValueKey('study-card/card-11')), findsOneWidget);
-      const origin = Offset(1150, 740);
-      final pan = await t.startGesture(origin);
-      await pan.moveBy(const Offset(-225, 0));
-      await t.pump();
-      await t.pump();
-      expect(live.camera.dx, lessThan(-192));
-      expect(snapshots, findsNothing);
-      expect(t.widget(body), same(initialBody));
-      await pan.up();
-      await t.pumpAndSettle();
-      await t.pump(const Duration(milliseconds: 350));
-      expect(snapshots, findsNothing);
-      expect(t.widget(body), same(initialBody));
+  testWidgets('Android pans and pinches twelve long Markdown readers at native resolution', (t) async {
+    final paragraph = 'Attention 权重与上下文。' * 140;
+    final text =
+        '## Attention\n\n'
+        r'$$Q K^T / \sqrt{d}$$'
+        '\n\n| Q | K |\n|---|---|\n| 1 | 2 |\n\n$paragraph';
+    final doc = StudyDocument()
+      ..camera = Offset.zero
+      ..zoom = 1
+      ..cards.addAll(List.generate(12, (i) => _reader(i, text)));
+    final api = fixture.FixtureApi(doc.json());
+    api.responses['${api.canvasPath('lec:fixture')}/reading/card/card-0'] = {'bookmark': null};
+    final key = await fixture.open(t, api);
+    final live = key.currentState!.document!;
+    await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    await t.pumpAndSettle();
+    final card = find.byKey(const ValueKey('study-card/card-0'));
+    final body = find.descendant(of: card, matching: find.byType(CoursiveMarkdown)).first;
+    final initialBody = t.widget(body);
+    final snapshots = find.ancestor(of: card, matching: find.byType(SnapshotWidget));
+    expect(snapshots, findsNothing);
+    expect(find.byKey(const ValueKey('study-card/card-11')), findsOneWidget);
+    const origin = Offset(1150, 740);
+    final pan = await t.startGesture(origin);
+    await pan.moveBy(const Offset(-225, 0));
+    await t.pump();
+    await t.pump();
+    expect(live.camera.dx, lessThan(-192));
+    expect(snapshots, findsNothing);
+    expect(t.widget(body), same(initialBody));
+    await pan.up();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 350));
+    expect(snapshots, findsNothing);
+    expect(t.widget(body), same(initialBody));
 
-      final left = await t.startGesture(const Offset(900, 720), pointer: 2);
-      final right = await t.startGesture(const Offset(1100, 720), pointer: 3);
-      await right.moveBy(const Offset(70, 0));
-      await t.pump();
-      await t.pump();
-      expect(live.zoom, greaterThan(1));
-      expect(snapshots, findsNothing);
-      await right.up();
-      await left.up();
-      await t.pumpAndSettle();
-      await t.pump(const Duration(milliseconds: 350));
-      expect(snapshots, findsNothing);
-      expect(t.widget(body), same(initialBody));
-      await t.tap(find.byKey(const ValueKey('study-tool-select')));
-      await t.pumpAndSettle();
-      await t.tap(
-        find.descendant(
-          of: card,
-          matching: find.byTooltip(l10n.studyOpenMaterial),
-        ),
-      );
-      await t.pumpAndSettle();
-      final reader = t.widget<MarkdownFocusReader>(
-        find.byType(MarkdownFocusReader),
-      );
-      expect(reader.document.body, text);
-      await fixture.close(t);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+    final left = await t.startGesture(const Offset(900, 720), pointer: 2);
+    final right = await t.startGesture(const Offset(1100, 720), pointer: 3);
+    await right.moveBy(const Offset(70, 0));
+    await t.pump();
+    await t.pump();
+    expect(live.zoom, greaterThan(1));
+    expect(snapshots, findsNothing);
+    await right.up();
+    await left.up();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 350));
+    expect(snapshots, findsNothing);
+    expect(t.widget(body), same(initialBody));
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: card, matching: find.byTooltip(l10n.studyOpenMaterial)));
+    await t.pumpAndSettle();
+    final reader = t.widget<MarkdownFocusReader>(find.byType(MarkdownFocusReader));
+    expect(reader.document.body, text);
+    await fixture.close(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

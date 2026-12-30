@@ -30,29 +30,20 @@ void main() {
   });
 
   test('study references preserve excerpt units and encoded canvas IDs', () {
-    final excerpt = CoursiveRef.parse(
-      'coursive://lecture/L?t=2&start_ms=2345&end_ms=2550&v=1&q=50%25%2B+CPU',
-    ) as TimeRef;
+    final excerpt =
+        CoursiveRef.parse('coursive://lecture/L?t=2&start_ms=2345&end_ms=2550&v=1&q=50%25%2B+CPU') as TimeRef;
     expect((excerpt.seconds, excerpt.startMs, excerpt.endMs), (2, 2345, 2550));
     expect(excerpt.quote, '50%+ CPU');
-    final unverified =
-        CoursiveRef.parse('coursive://seek?t=2&q=legacy') as TimeRef;
+    final unverified = CoursiveRef.parse('coursive://seek?t=2&q=legacy') as TimeRef;
     expect(unverified.quote, isNull);
 
-    final ink = CoursiveRef.parse(
-      'coursive-app://notebook/%E7%AC%94%E8%AE%B0/card%201?ink=1',
-    ) as CanvasRef;
-    expect(
-      (ink.canvasId, ink.targetId, ink.notebook),
-      ('笔记', 'ink/card 1', true),
-    );
+    final ink = CoursiveRef.parse('coursive-app://notebook/%E7%AC%94%E8%AE%B0/card%201?ink=1') as CanvasRef;
+    expect((ink.canvasId, ink.targetId, ink.notebook), ('笔记', 'ink/card 1', true));
     expect(CoursiveRef.fromUri(ink.external), isA<CanvasRef>());
     expect((CoursiveRef.parse('coursive-app://canvas/L/a%2Fb') as CanvasRef).cardId, 'a/b');
   });
 
-  testWidgets('system links queue and dispatch with their playback policy', (
-    t,
-  ) async {
+  testWidgets('system links queue and dispatch with their playback policy', (t) async {
     const links = MethodChannel('coursive/links');
     const window = MethodChannel('window_manager');
     final messenger = t.binding.defaultBinaryMessenger;
@@ -73,10 +64,7 @@ void main() {
         'https://canvas/desk/card',
       ],
     );
-    messenger.setMockMethodCallHandler(
-      window,
-      (call) async => call.method == 'isMinimized' ? false : null,
-    );
+    messenger.setMockMethodCallHandler(window, (call) async => call.method == 'isMinimized' ? false : null);
     addTearDown(() {
       links.setMethodCallHandler(null);
       messenger.setMockMethodCallHandler(links, null);
@@ -98,8 +86,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         navigatorKey: rootNavigatorKey,
-        builder: (_, child) =>
-            Provider<OpenReference>.value(value: open, child: child!),
+        builder: (_, child) => Provider<OpenReference>.value(value: open, child: child!),
         home: const SizedBox(),
       ),
     );
@@ -113,8 +100,7 @@ void main() {
     expect((opened[2] as CanvasRef).targetId, 'ink/card');
     expect((opened[3] as NoteRef).noteId, 'reading');
     final copied = opened[4] as CanvasRef;
-    expect((copied.canvasId, copied.targetId, copied.page, copied.seconds),
-        ('desk', 'card 1', 6, 90));
+    expect((copied.canvasId, copied.targetId, copied.page, copied.seconds), ('desk', 'card 1', 6, 90));
     expect((opened[5] as CanvasRef).targetId, 'ink/line');
   });
 }

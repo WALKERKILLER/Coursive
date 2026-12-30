@@ -39,11 +39,7 @@ class CoursiveApp extends StatelessWidget {
       builder: (light, dark) {
         final accent = light?.primary;
         final lightTheme = themeFor(prefs, Brightness.light, accent);
-        final darkTheme = themeFor(
-          prefs,
-          Brightness.dark,
-          dark?.primary ?? accent,
-        );
+        final darkTheme = themeFor(prefs, Brightness.dark, dark?.primary ?? accent);
         return MaterialApp(
           onGenerateTitle: (context) => l10n.appTitle,
           debugShowCheckedModeBanner: false,
@@ -73,10 +69,19 @@ class CoursiveApp extends StatelessWidget {
                 child: ToastHost(
                   child: TaskRunListener(
                     navigator: rootNavigatorKey,
-                    child: Consumer<AppState>(builder:(context,app,route)=>Stack(fit:StackFit.expand,children:[
-                      ExcludeFocus(excluding:app.frozen,child:IgnorePointer(ignoring:app.frozen,child:route!)),
-                      if(app.frozen)const LibraryProgress(overlay:true),
-                    ]),child:child!),
+                    child: Consumer<AppState>(
+                      builder: (context, app, route) => Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ExcludeFocus(
+                            excluding: app.frozen,
+                            child: IgnorePointer(ignoring: app.frozen, child: route!),
+                          ),
+                          if (app.frozen) const LibraryProgress(overlay: true),
+                        ],
+                      ),
+                      child: child!,
+                    ),
                   ),
                 ),
               ),
@@ -108,40 +113,45 @@ class RootGate extends StatelessWidget {
           icon: Icons.power_off_rounded,
           title: l10n.appDaemonFailed,
           body: l10n.commonConnectionFailed,
-          action: FilledButton.tonal(
-            onPressed: daemon.restart,
-            child: Text(l10n.appRestart),
-          ),
+          action: FilledButton.tonal(onPressed: daemon.restart, child: Text(l10n.appRestart)),
         ),
       );
-    } else if(app.migrating){
-      child=const LibraryProgress();
+    } else if (app.migrating) {
+      child = const LibraryProgress();
     } else {
-      final libraryId=app.session.libraryId,epoch=app.session.epoch;
+      final libraryId = app.session.libraryId, epoch = app.session.epoch;
       final offline = !app.connected || daemon.state == DaemonState.failed;
-      child = Stack(key: ValueKey(app.shellGeneration), fit: StackFit.expand, children: [
-        if (app.connected || app.home?.valid == true)
-          ExcludeFocus(
-            excluding: offline,
-            child: IgnorePointer(ignoring: offline, child: const AppShell()),
-          )
-        else
-          const Scaffold(),
-        if (offline)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConnectionBanner(
-                failed: daemon.state == DaemonState.failed,
-                retry: app.retryConnection,
+      child = Stack(
+        key: ValueKey(app.shellGeneration),
+        fit: StackFit.expand,
+        children: [
+          if (app.connected || app.home?.valid == true)
+            ExcludeFocus(
+              excluding: offline,
+              child: IgnorePointer(ignoring: offline, child: const AppShell()),
+            )
+          else
+            const Scaffold(),
+          if (offline)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConnectionBanner(failed: daemon.state == DaemonState.failed, retry: app.retryConnection),
               ),
             ),
-          ),
-      ]);
+        ],
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if(context.mounted&&!offline&&!app.frozen&&!app.migrating&&app.session.key=='$libraryId:$epoch'){
+        if (context.mounted && !offline && !app.frozen && !app.migrating && app.session.key == '$libraryId:$epoch') {
           DeepLinks.ready();
-          if(app.takeRepairNotice())showToast(context,l10n.upgradeRepairedToast((app.upgrade['repairs'] as List).length),kind:ToastKind.success,icon:Icons.auto_fix_high_rounded);
+          if (app.takeRepairNotice()) {
+            showToast(
+              context,
+              l10n.upgradeRepairedToast((app.upgrade['repairs'] as List).length),
+              kind: ToastKind.success,
+              icon: Icons.auto_fix_high_rounded,
+            );
+          }
         }
       });
     }
@@ -155,21 +165,19 @@ class RootGate extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           for (final old in outgoing)
-            ExcludeFocus(child: ExcludeSemantics(child: IgnorePointer(child: old))),
+            ExcludeFocus(
+              child: ExcludeSemantics(child: IgnorePointer(child: old)),
+            ),
           ?current,
         ],
       ),
       switchInCurve: Motion.emphasizedDecelerate,
       switchOutCurve: Motion.emphasizedAccelerate,
-      transitionBuilder: (c, a) => FadeTransition(
-        opacity: a,
-        child: c,
-      ),
+      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
       child: child,
     );
   }
 }
-
 
 class ConnectionBanner extends StatelessWidget {
   const ConnectionBanner({super.key, required this.failed, required this.retry});
@@ -189,17 +197,24 @@ class ConnectionBanner extends StatelessWidget {
           padding: const EdgeInsets.only(left: Space.lg, right: Space.xs),
           child: Material(
             type: MaterialType.transparency,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (failed)
-                Icon(Icons.sync_problem_rounded, size: Space.lg, color: theme.colorScheme.error)
-              else
-                const SizedBox.square(dimension: Space.lg,child:CircularProgressIndicator(strokeWidth:Space.xxs)),
-              const SizedBox(width: Space.sm),
-              Flexible(child: Text(failed ? l10n.appDaemonFailed : l10n.commonConnecting,
-                style: theme.textTheme.labelLarge)),
-              const SizedBox(width: Space.sm),
-              TextButton(onPressed:retry, child:Text(l10n.commonRetry)),
-            ]),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (failed)
+                  Icon(Icons.sync_problem_rounded, size: Space.lg, color: theme.colorScheme.error)
+                else
+                  const SizedBox.square(
+                    dimension: Space.lg,
+                    child: CircularProgressIndicator(strokeWidth: Space.xxs),
+                  ),
+                const SizedBox(width: Space.sm),
+                Flexible(
+                  child: Text(failed ? l10n.appDaemonFailed : l10n.commonConnecting, style: theme.textTheme.labelLarge),
+                ),
+                const SizedBox(width: Space.sm),
+                TextButton(onPressed: retry, child: Text(l10n.commonRetry)),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -108,12 +109,7 @@ enum UpgradeViewMode { page, overlay, compact }
 
 /// Renders one upgrade [status] as reported by the daemon.
 class LibraryUpgradeView extends StatefulWidget {
-  const LibraryUpgradeView({
-    super.key,
-    required this.status,
-    this.mode = UpgradeViewMode.page,
-    this.onRetry,
-  });
+  const LibraryUpgradeView({super.key, required this.status, this.mode = UpgradeViewMode.page, this.onRetry});
   final Map<String, dynamic> status;
   final UpgradeViewMode mode;
   final Future<Object?> Function()? onRetry;
@@ -195,10 +191,7 @@ class _LibraryUpgradeViewState extends State<LibraryUpgradeView> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          _Entrance(
-            scale: false,
-            child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withValues(alpha: .32)),
-          ),
+          _Entrance(scale: false, child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withValues(alpha: .32))),
           SafeArea(child: content),
         ],
       );
@@ -328,7 +321,10 @@ class _StepRow extends StatelessWidget {
       _Step.verify when status['stage'] == 'verified' && total > 0 => (1.0, l10n.upgradeItemCount(total)),
       _Step.verify when total > 1 && done > 0 => ((done / total).clamp(0.0, 1.0), '$done / $total'),
       _Step.verify when total > 1 => (null, l10n.upgradeItemCount(total)),
-      _Step.verify when total == 1 && status['stage'] != 'verifying' => (done > 0 ? 1.0 : null, l10n.upgradeItemCount(total)),
+      _Step.verify when total == 1 && status['stage'] != 'verifying' => (
+        done > 0 ? 1.0 : null,
+        l10n.upgradeItemCount(total),
+      ),
       _ => (null, null),
     };
     final indicator = AnimatedSwitcher(
@@ -352,10 +348,7 @@ class _StepRow extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: cs.outlineVariant, width: 1.5),
           ),
-          child: Text(
-            '${step.index + 1}',
-            style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          child: Text('${step.index + 1}', style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
         ),
       },
     );
@@ -385,7 +378,9 @@ class _StepRow extends StatelessWidget {
                   const SizedBox(height: Space.xs),
                 Row(
                   children: [
-                    Expanded(child: WavyProgress(value: value, semanticsLabel: step.label)),
+                    Expanded(
+                      child: WavyProgress(value: value, semanticsLabel: step.label),
+                    ),
                     if (count != null) ...[
                       const SizedBox(width: Space.md),
                       Text(
@@ -431,11 +426,11 @@ class _StepRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: _dot, child: Align(alignment: AlignmentDirectional.centerStart, child: label)),
-                    _Resize(
-                      alignment: AlignmentDirectional.topStart,
-                      child: detail,
+                    SizedBox(
+                      height: _dot,
+                      child: Align(alignment: AlignmentDirectional.centerStart, child: label),
                     ),
+                    _Resize(alignment: AlignmentDirectional.topStart, child: detail),
                   ],
                 ),
               ),
@@ -478,10 +473,7 @@ class _SafetyNote extends StatelessWidget {
           Icon(Icons.verified_user_rounded, size: 18, color: cs.onTertiaryContainer),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: Text(
-              l10n.upgradeSafe,
-              style: theme.textTheme.bodySmall?.copyWith(color: cs.onTertiaryContainer),
-            ),
+            child: Text(l10n.upgradeSafe, style: theme.textTheme.bodySmall?.copyWith(color: cs.onTertiaryContainer)),
           ),
         ],
       ),
@@ -647,9 +639,15 @@ class _AmbientFieldState extends State<_AmbientField> with SingleTickerProviderS
     final failed = widget.progress == null;
     final a = dark ? .42 : .7;
     final colors = [
-      for (final c in failed
-          ? [Color.lerp(cs.secondaryContainer, cs.errorContainer, .45)!, cs.secondaryContainer, cs.surfaceContainerHighest, cs.surfaceContainerHighest]
-          : [cs.primaryContainer, cs.tertiaryContainer, cs.secondaryContainer, cs.tertiaryContainer])
+      for (final c
+          in failed
+              ? [
+                  Color.lerp(cs.secondaryContainer, cs.errorContainer, .45)!,
+                  cs.secondaryContainer,
+                  cs.surfaceContainerHighest,
+                  cs.surfaceContainerHighest,
+                ]
+              : [cs.primaryContainer, cs.tertiaryContainer, cs.secondaryContainer, cs.tertiaryContainer])
         c.withValues(alpha: a),
     ];
     return ColoredBox(
@@ -659,10 +657,7 @@ class _AmbientFieldState extends State<_AmbientField> with SingleTickerProviderS
           tween: Tween(end: widget.progress ?? 0),
           duration: Motion.durationOf(context, const Duration(milliseconds: 1200)),
           curve: Motion.emphasized,
-          builder: (_, p, _) => CustomPaint(
-            painter: _AmbientPainter(_c, colors, p),
-            size: Size.infinite,
-          ),
+          builder: (_, p, _) => CustomPaint(painter: _AmbientPainter(_c, colors, p), size: Size.infinite),
         ),
       ),
     );
@@ -696,7 +691,11 @@ class _AmbientPainter extends CustomPainter {
       final r = s * scale / 2 * (1 + .06 * math.sin(p));
       final breathe = (1 - math.cos(p)) / 2;
       canvas.drawPath(
-        shapePath(morphRadii(a, b, breathe), Rect.fromCircle(center: centre, radius: r), rotation: p / 3 * (i.isEven ? 1 : -1)),
+        shapePath(
+          morphRadii(a, b, breathe),
+          Rect.fromCircle(center: centre, radius: r),
+          rotation: p / 3 * (i.isEven ? 1 : -1),
+        ),
         Paint()..color = colors[i],
       );
     }
@@ -797,19 +796,16 @@ class _CompactProgress extends StatelessWidget {
 
 String _repairText(Map repair) => switch (repair['kind']) {
   'course_merged' => l10n.upgradeRepairCourse('${repair['path']}'),
-  'links_redirected' => l10n.upgradeRepairLinks(
-    repair['count'] as int? ?? 0,
-    switch (repair['missing']) {
-      'slide' => l10n.upgradeMissingSlide,
-      'lecture' => l10n.upgradeMissingLecture,
-      'courseware' => l10n.upgradeMissingCourseware,
-      'course' => l10n.upgradeMissingCourse,
-      'note' => l10n.upgradeMissingNote,
-      'canvas' => l10n.upgradeMissingCanvas,
-      'link' => l10n.upgradeMissingLink,
-      _ => l10n.upgradeMissingFile,
-    },
-  ),
+  'links_redirected' => l10n.upgradeRepairLinks(repair['count'] as int? ?? 0, switch (repair['missing']) {
+    'slide' => l10n.upgradeMissingSlide,
+    'lecture' => l10n.upgradeMissingLecture,
+    'courseware' => l10n.upgradeMissingCourseware,
+    'course' => l10n.upgradeMissingCourse,
+    'note' => l10n.upgradeMissingNote,
+    'canvas' => l10n.upgradeMissingCanvas,
+    'link' => l10n.upgradeMissingLink,
+    _ => l10n.upgradeMissingFile,
+  }),
   'canvas_preserved' => l10n.upgradeRepairCanvas('${repair['path']}'),
   'conversations_detached' => l10n.upgradeRepairDetached(repair['count'] as int? ?? 0),
   'records_preserved' => l10n.upgradeRepairPreserved(repair['count'] as int? ?? 0),
@@ -887,14 +883,8 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
           title: Text(title),
           content: Text(message),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(title),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(title)),
           ],
         ),
       ) ??
@@ -973,8 +963,7 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           action,
-          if (running || status['error'] != null)
-            const LibraryProgress(compact: true),
+          if (running || status['error'] != null) const LibraryProgress(compact: true),
           if (!running && repairs.isNotEmpty && !repairsDismissed && !widget.onboarding)
             UpgradeRepairs(
               repairs: repairs,

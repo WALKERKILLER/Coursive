@@ -32,9 +32,7 @@ class _PageFabState extends State<PageFab> {
     _on = on;
     on ? PageFab._showing.add(this) : PageFab._showing.remove(this);
     // Reported after the frame: the shell's button may not rebuild during this build.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PageFab.shown.value = PageFab._showing.isNotEmpty,
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => PageFab.shown.value = PageFab._showing.isNotEmpty);
   }
 
   @override
@@ -46,11 +44,7 @@ class _PageFabState extends State<PageFab> {
   @override
   Widget build(BuildContext context) {
     // Hidden tabs run with tickers off; covered routes are not current.
-    _report(
-      widget.visible &&
-          TickerMode.valuesOf(context).enabled &&
-          (ModalRoute.isCurrentOf(context) ?? true),
-    );
+    _report(widget.visible && TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true));
     return widget.child;
   }
 }
@@ -66,9 +60,7 @@ class PageFabClearance extends StatelessWidget {
     valueListenable: PageFab.shown,
     builder: (context, up, child) => AnimatedPadding(
       padding: EdgeInsets.only(bottom: up ? PageFab.height + Space.md : 0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : Motion.medium2,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.medium2,
       curve: Motion.emphasized,
       child: child,
     ),

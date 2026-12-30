@@ -33,7 +33,16 @@ import '../model/study_document.dart';
 import '../model/study_pdf_column.dart';
 import '../model/study_transform.dart';
 
-class EditingController extends EditingBase with StudyInteraction, StudyTransforms, StudySelectionTools, StudySelectionOverlay, StudyCardActions, StudyCardFork, StudyCardMemory, StudyConnectionTools {
+class EditingController extends EditingBase
+    with
+        StudyInteraction,
+        StudyTransforms,
+        StudySelectionTools,
+        StudySelectionOverlay,
+        StudyCardActions,
+        StudyCardFork,
+        StudyCardMemory,
+        StudyConnectionTools {
   EditingController(super.canvasScope);
   @override
   final selectionTransform = CanvasSelectionTransform();
@@ -86,17 +95,12 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   bool groupTransform = false, cropOnly = false;
   @override
   bool get groupSelected =>
-      selectionReady &&
-      !cropOnly &&
-      selectionBounds != null &&
-      (selection.length > 1 || detail.strokeIds.isNotEmpty);
+      selectionReady && !cropOnly && selectionBounds != null && (selection.length > 1 || detail.strokeIds.isNotEmpty);
   @override
   bool insideGroup(Offset point) =>
       groupSelected &&
       selectionBounds!.contains(point) &&
-      (groupTransform ||
-          selectionPolygon.isEmpty ||
-          (Path()..addPolygon(selectionPolygon, true)).contains(point));
+      (groupTransform || selectionPolygon.isEmpty || (Path()..addPolygon(selectionPolygon, true)).contains(point));
   @override
   bool lassoRectangle = false, captureLasso = false;
   @override
@@ -208,8 +212,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   }
 
   @override
-  Future<dynamic> loadPDFPage(StudyCard card, int page) =>
-      widget.api.studyPDFPage(widget.canvasId, card.source, page);
+  Future<dynamic> loadPDFPage(StudyCard card, int page) => widget.api.studyPDFPage(widget.canvasId, card.source, page);
 
   Future<Map> _expandedPage(StudyCard root, int page) async {
     try {
@@ -233,12 +236,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
         }
       }
       final size = pdf.sizes[page - 1];
-      return {
-        'file': rel,
-        'width': size.width,
-        'height': size.height,
-        'text': page == root.page ? root.text : '',
-      };
+      return {'file': rel, 'width': size.width, 'height': size.height, 'text': page == root.page ? root.text : ''};
     } finally {
       await lease.release();
     }
@@ -408,32 +406,34 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     final request = ++_textOpenRequest;
     final controller = Toast.of(context);
     void offer(String message) {
-      controller.show(ToastMessage(
-        message,
-        topClearance: canvasScope.bars.topBarsBottom,
-        action: l10n.studyCanvasRecoverDraft,
-        onAction: () {
-          if (!mounted) return;
-          if (document != d || _textOpenRequest != request) {
-            toast(l10n.studyCanvasDraftExpired, kind: ToastKind.warning);
-            return;
-          }
-          if (textCard != null || canvasScope.input.contacts.active || ModalRoute.isCurrentOf(context) == false) {
-            offer(l10n.studyCanvasDraftBusy);
-            return;
-          }
-          final target = fresh ? card : liveTextCard(d, card);
-          if (target == null || !d.editable(target.layer)) {
-            toast(target == null ? l10n.studyEvidenceMissing : l10n.studyLocked, kind: ToastKind.warning);
-            return;
-          }
-          _draftToast = null;
-          // Keep the original base so a later save still detects external changes.
-          textBase = base;
-          textInput.value = draft;
-          _startText(target, fresh: fresh);
-        },
-      ));
+      controller.show(
+        ToastMessage(
+          message,
+          topClearance: canvasScope.bars.topBarsBottom,
+          action: l10n.studyCanvasRecoverDraft,
+          onAction: () {
+            if (!mounted) return;
+            if (document != d || _textOpenRequest != request) {
+              toast(l10n.studyCanvasDraftExpired, kind: ToastKind.warning);
+              return;
+            }
+            if (textCard != null || canvasScope.input.contacts.active || ModalRoute.isCurrentOf(context) == false) {
+              offer(l10n.studyCanvasDraftBusy);
+              return;
+            }
+            final target = fresh ? card : liveTextCard(d, card);
+            if (target == null || !d.editable(target.layer)) {
+              toast(target == null ? l10n.studyEvidenceMissing : l10n.studyLocked, kind: ToastKind.warning);
+              return;
+            }
+            _draftToast = null;
+            // Keep the original base so a later save still detects external changes.
+            textBase = base;
+            textInput.value = draft;
+            _startText(target, fresh: fresh);
+          },
+        ),
+      );
       _draftToast = controller.serial;
     }
 
@@ -530,28 +530,39 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     child: Column(
       children: [
         Expanded(
-          child: MarkdownEditing(controller:textInput,readOnly:textSaving,
-            pick:()=>pickReference(context,widget.api,doc:document,canvas:widget.canvasId,playheadMs:widget.playheadMs,
-              player:widget.player,videoTimes:canvasScope.media.localVideoTimes),
-            builder:(menu,changed)=>TextField(
-            contextMenuBuilder:menu,onChanged:changed,
-            key: const ValueKey('study-inline-text'),
+          child: MarkdownEditing(
             controller: textInput,
-            focusNode: textFocus,
-            autofocus: true,
             readOnly: textSaving,
-            maxLines: null,
-            minLines: null,
-            expands: true,
-            textAlignVertical: TextAlignVertical.top,
-            maxLength: card.markdownReader ? 800000 : 200000,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              counterText: '',
-              contentPadding: const EdgeInsets.all(12),
-              hintText: l10n.studyTextHint,
+            pick: () => pickReference(
+              context,
+              widget.api,
+              doc: document,
+              canvas: widget.canvasId,
+              playheadMs: widget.playheadMs,
+              player: widget.player,
+              videoTimes: canvasScope.media.localVideoTimes,
             ),
-          )),
+            builder: (menu, changed) => TextField(
+              contextMenuBuilder: menu,
+              onChanged: changed,
+              key: const ValueKey('study-inline-text'),
+              controller: textInput,
+              focusNode: textFocus,
+              autofocus: true,
+              readOnly: textSaving,
+              maxLines: null,
+              minLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              maxLength: card.markdownReader ? 800000 : 200000,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                counterText: '',
+                contentPadding: const EdgeInsets.all(12),
+                hintText: l10n.studyTextHint,
+              ),
+            ),
+          ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -590,11 +601,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   void openPlayerPanel() => showDialog<void>(
     context: context,
     builder: (_) => Dialog(
-      child: SizedBox(
-        width: 480,
-        height: math.min(600, canvasScope.viewport.size.height - 48),
-        child: widget.panel,
-      ),
+      child: SizedBox(width: 480, height: math.min(600, canvasScope.viewport.size.height - 48), child: widget.panel),
     ),
   );
 

@@ -9,10 +9,11 @@ import { due, nextRun, prevRun, TaskScheduler, validateTask } from "./tasks.mjs"
 
 const D = (s) => new Date(s); // local time
 const daily = { type: "daily", time: "21:30" };
-const schedulerFixture = (dir, runner, options = {}) => new TaskScheduler(dir, runner, {
-	commit: (_revision, snapshot) => replaceFile(join(dir, "tasks.json"), snapshot),
-	...options,
-});
+const schedulerFixture = (dir, runner, options = {}) =>
+	new TaskScheduler(dir, runner, {
+		commit: (_revision, snapshot) => replaceFile(join(dir, "tasks.json"), snapshot),
+		...options,
+	});
 const until = async (cond) => {
 	for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5));
 	assert.ok(cond(), "condition not reached");
@@ -48,8 +49,14 @@ test("validation", () => {
 	const ok = { name: "每晚复盘", prompt: "复盘今天的课", schedule: daily };
 	assert.equal(validateTask(ok).budget_usd, 0.2);
 	assert.deepEqual(validateTask(ok).writes, []); // read-only unless the user allows writes
-	assert.throws(() => validateTask({ ...ok, writes: ["quiz"] }), e => e.status === 400);
-	assert.deepEqual(validateTask({ ...ok, schedule: { type: "weekly", days: [5, 1, 1, 9], time: "08:00" } }).schedule.days, [1, 5]);
+	assert.throws(
+		() => validateTask({ ...ok, writes: ["quiz"] }),
+		(e) => e.status === 400,
+	);
+	assert.deepEqual(
+		validateTask({ ...ok, schedule: { type: "weekly", days: [5, 1, 1, 9], time: "08:00" } }).schedule.days,
+		[1, 5],
+	);
 	for (const [bad, msg] of [
 		[{ ...ok, name: "" }, /名称/],
 		[{ ...ok, schedule: { type: "daily", time: "25:00" } }, /HH:MM/],
@@ -65,7 +72,10 @@ test("validation", () => {
 		[{ ...ok, writes: ["delete_everything"] }, /writes/],
 		[{ ...ok, writes: "notes" }, /writes/],
 	]) {
-		assert.throws(() => validateTask(bad), (e) => e.status === 400 && msg.test(e.message));
+		assert.throws(
+			() => validateTask(bad),
+			(e) => e.status === 400 && msg.test(e.message),
+		);
 	}
 });
 
@@ -77,7 +87,10 @@ test("a run refuses write tools its task does not allow", async () => {
 	await assert.rejects(tool(run, "create_quiz").execute("1", {}), /没有被允许/);
 	assert.equal(run.calls, 0); // refused before anything ran
 	// Chats set no writes and are not restricted (this call fails later, reaching daemon).
-	await assert.rejects(tool({ calls: 0 }, "save_note").execute("1", { title: "x", body: "y" }), (e) => !/没有被允许/.test(e.message));
+	await assert.rejects(
+		tool({ calls: 0 }, "save_note").execute("1", { title: "x", body: "y" }),
+		(e) => !/没有被允许/.test(e.message),
+	);
 });
 
 test("scheduler runs due tasks one at a time and records history", async () => {
@@ -98,7 +111,9 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 					signal.addEventListener("abort", res);
 				});
 				active--;
-				return task.name === "贵" ? { status: "budget", cost: 0.25, summary: "超出预算" } : { status: "ok", session_id: "s1", cost: 0.01, summary: "完成" };
+				return task.name === "贵"
+					? { status: "budget", cost: 0.25, summary: "超出预算" }
+					: { status: "ok", session_id: "s1", cost: 0.01, summary: "完成" };
 			},
 			{ now: () => now, notify: (e) => events.push(e) },
 		);
@@ -117,9 +132,18 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 		gates.shift()();
 		await until(() => s.running === null && s.runsOf(b.id).length === 1);
 		assert.equal(peak, 1);
-		assert.deepEqual(s.runsOf(a.id).map((r) => r.status), ["ok"]);
-		assert.deepEqual(s.runsOf(b.id).map((r) => r.status), ["budget"]);
-		assert.deepEqual(events.filter((e) => e.phase === "finished").map((e) => e.name), ["每晚复盘", "贵"]);
+		assert.deepEqual(
+			s.runsOf(a.id).map((r) => r.status),
+			["ok"],
+		);
+		assert.deepEqual(
+			s.runsOf(b.id).map((r) => r.status),
+			["budget"],
+		);
+		assert.deepEqual(
+			events.filter((e) => e.phase === "finished").map((e) => e.name),
+			["每晚复盘", "贵"],
+		);
 
 		// Disabling a running task aborts it.
 		await s.runNow(a.id);
@@ -144,8 +168,19 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 
 		// Runs of every task, newest first, filterable; deleted tasks keep theirs.
 		await again.remove(b.id);
-		assert.deepEqual(again.allRuns().map((r) => [r.name, r.status]), [["贵", "skipped"], ["每晚复盘", "aborted"], ["贵", "budget"], ["每晚复盘", "ok"]]);
-		assert.deepEqual(again.allRuns({ status: "ok" }).map((r) => r.deleted), [false]);
+		assert.deepEqual(
+			again.allRuns().map((r) => [r.name, r.status]),
+			[
+				["贵", "skipped"],
+				["每晚复盘", "aborted"],
+				["贵", "budget"],
+				["每晚复盘", "ok"],
+			],
+		);
+		assert.deepEqual(
+			again.allRuns({ status: "ok" }).map((r) => r.deleted),
+			[false],
+		);
 		assert.equal(again.allRuns({ status: "skipped" })[0].deleted, true);
 	} finally {
 		await rm(dir, { recursive: true, force: true });
@@ -156,7 +191,9 @@ test("existing files become private and a failed history write does not stall th
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	try {
 		await writeFile(join(dir, "tasks.json"), JSON.stringify({ tasks: [] }), { mode: 0o644 });
-		const s = schedulerFixture(dir, async () => ({ status: "ok", summary: "完成" }), { now: () => D("2026-10-14T21:00") });
+		const s = schedulerFixture(dir, async () => ({ status: "ok", summary: "完成" }), {
+			now: () => D("2026-10-14T21:00"),
+		});
 		await s.load();
 		assert.equal((await stat(join(dir, "tasks.json"))).mode & 0o777, 0o600);
 		const a = await s.create({ name: "甲", prompt: "p", schedule: daily });
@@ -166,7 +203,10 @@ test("existing files become private and a failed history write does not stall th
 		await s.runNow(a.id);
 		await s.runNow(b.id);
 		await until(() => s.running === null && s.queue.length === 0 && s.runs.length === 2);
-		assert.deepEqual(s.runs.map((r) => r.name), ["甲", "乙"]);
+		assert.deepEqual(
+			s.runs.map((r) => r.name),
+			["甲", "乙"],
+		);
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
@@ -201,13 +241,19 @@ test("overlapping creates survive a host restart in submission order", async (t)
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const scheduler = schedulerFixture(dir);
 	const names = Array.from({ length: 16 }, (_, i) => "task-" + i);
-	const results = await Promise.allSettled(names.map(name =>
-		scheduler.create({ name, prompt: "review", schedule: daily })
-	));
-	assert.deepEqual(results.filter(r => r.status === "rejected").map(r => r.reason.code), []);
+	const results = await Promise.allSettled(
+		names.map((name) => scheduler.create({ name, prompt: "review", schedule: daily })),
+	);
+	assert.deepEqual(
+		results.filter((r) => r.status === "rejected").map((r) => r.reason.code),
+		[],
+	);
 	const restarted = schedulerFixture(dir);
 	await restarted.load();
-	assert.deepEqual(restarted.list().map(task => task.name), names);
+	assert.deepEqual(
+		restarted.list().map((task) => task.name),
+		names,
+	);
 });
 
 async function obstructFile(path) {
@@ -230,7 +276,10 @@ test("a rejected task edit stays out of memory and later snapshots", async (t) =
 	try {
 		await assert.rejects(s.create({ name: "rejected", prompt: "review", schedule: daily }));
 		await assert.rejects(s.update(task.id, { name: "unsaved" }));
-		assert.deepEqual(s.list().map((row) => row.name), ["original"]);
+		assert.deepEqual(
+			s.list().map((row) => row.name),
+			["original"],
+		);
 	} finally {
 		await restore();
 	}
@@ -242,7 +291,13 @@ test("a rejected task edit stays out of memory and later snapshots", async (t) =
 	]);
 	const reopened = schedulerFixture(dir);
 	await reopened.load();
-	assert.deepEqual(reopened.list().map((row) => [row.name, row.budget_usd]), [["committed", 1], ["second", 0.2]]);
+	assert.deepEqual(
+		reopened.list().map((row) => [row.name, row.budget_usd]),
+		[
+			["committed", 1],
+			["second", 0.2],
+		],
+	);
 });
 
 test("task edits refuse damaged snapshots and read a restored index without restarting", async (t) => {
@@ -264,7 +319,10 @@ test("task edits refuse damaged snapshots and read a restored index without rest
 	await writeFile(scheduler.file, JSON.stringify(restored));
 	await scheduler.create({ ...input, name: "New task" });
 	const disk = JSON.parse(await readFile(scheduler.file, "utf8"));
-	assert.deepEqual(disk.tasks.map((task) => task.name), ["Restored task", "New task"]);
+	assert.deepEqual(
+		disk.tasks.map((task) => task.name),
+		["Restored task", "New task"],
+	);
 	assert.deepEqual(disk.extension, { preserved: true });
 });
 
@@ -272,7 +330,9 @@ test("a restored snapshot cancels a removed task before it leaves the queue", as
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	let finish;
-	const held = new Promise((resolve) => { finish = resolve; });
+	const held = new Promise((resolve) => {
+		finish = resolve;
+	});
 	t.after(finish);
 	const ran = [];
 	const scheduler = schedulerFixture(dir, async (task) => {
@@ -296,7 +356,9 @@ test("a failed disable or delete leaves running and queued tasks alone", async (
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	const signals = [];
 	let finish;
-	const held = new Promise((resolve) => { finish = resolve; });
+	const held = new Promise((resolve) => {
+		finish = resolve;
+	});
 	const s = schedulerFixture(dir, async (task, signal) => {
 		signals.push({ name: task.name, signal });
 		await Promise.race([held, new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))]);
@@ -316,14 +378,23 @@ test("a failed disable or delete leaves running and queued tasks alone", async (
 		await assert.rejects(s.update(active.id, { enabled: false }));
 		await assert.rejects(s.remove(queued.id));
 		assert.equal(signals[0].signal.aborted, false);
-		assert.deepEqual(s.list().map((row) => [row.enabled, row.state]), [[true, "running"], [true, "queued"]]);
+		assert.deepEqual(
+			s.list().map((row) => [row.enabled, row.state]),
+			[
+				[true, "running"],
+				[true, "queued"],
+			],
+		);
 	} finally {
 		await restore();
 	}
 	await s.update(active.id, { enabled: false });
 	assert.equal(signals[0].signal.aborted, true);
 	await until(() => s.view(s.get(queued.id)).state === "running");
-	assert.deepEqual(signals.map(({ name }) => name), ["active", "queued"]);
+	assert.deepEqual(
+		signals.map(({ name }) => name),
+		["active", "queued"],
+	);
 });
 
 test("scheduled runs wait for a published handled time and do not repeat after restart", async (t) => {
@@ -331,12 +402,19 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 	let now = D("2026-10-14T08:00");
 	const ran = [];
 	let finish;
-	const held = new Promise((resolve) => { finish = resolve; });
-	const make = () => schedulerFixture(dir, async (task) => {
-		ran.push(task.name);
-		await held;
-		return {};
-	}, { now: () => now });
+	const held = new Promise((resolve) => {
+		finish = resolve;
+	});
+	const make = () =>
+		schedulerFixture(
+			dir,
+			async (task) => {
+				ran.push(task.name);
+				await held;
+				return {};
+			},
+			{ now: () => now },
+		);
 	const s = make();
 	t.after(async () => {
 		finish();
@@ -345,7 +423,10 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 	});
 	const dueTask = await s.create({ name: "due", prompt: "review", schedule: daily });
 	const missed = await s.create({
-		name: "missed", prompt: "review", schedule: { type: "daily", time: "09:00" }, catch_up: false,
+		name: "missed",
+		prompt: "review",
+		schedule: { type: "daily", time: "09:00" },
+		catch_up: false,
 	});
 	now = D("2026-10-14T21:30");
 	const restore = await obstructFile(s.file);
@@ -365,7 +446,10 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 	assert.ok(due(restarted.get(missed.id), now));
 
 	const tick = s.tick();
-	const manual = assert.rejects(Promise.resolve().then(() => s.runNow(dueTask.id)), { status: 409 });
+	const manual = assert.rejects(
+		Promise.resolve().then(() => s.runNow(dueTask.id)),
+		{ status: 409 },
+	);
 	await Promise.all([tick, manual]);
 	assert.deepEqual(ran, ["due"]);
 	assert.equal(s.runsOf(missed.id)[0].status, "skipped");
@@ -388,9 +472,12 @@ test("concurrent history writes and retention leave one valid snapshot", async (
 		task_id: i % 2 === 0 ? "alpha" : "beta",
 		run_id: `next-${i}`,
 	}));
-	await Promise.all(next.map(run => scheduler.record(run)));
+	await Promise.all(next.map((run) => scheduler.record(run)));
 	const expected = [...seed.slice(24), ...next];
-	const saved = (await readFile(scheduler.runsFile, "utf8")).trimEnd().split("\n").map(line => JSON.parse(line));
+	const saved = (await readFile(scheduler.runsFile, "utf8"))
+		.trimEnd()
+		.split("\n")
+		.map((line) => JSON.parse(line));
 	assert.deepEqual(saved, expected);
 	const restarted = schedulerFixture(dir);
 	await restarted.load();
@@ -438,12 +525,14 @@ test("synced lines keep the most recent runs even when older ones are appended",
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const scheduler = schedulerFixture(dir);
 	const recent = Array.from({ length: 50 }, (_, i) => ({
-		task_id: "alpha", run_id: `recent-${i}`, finished: i + 100,
+		task_id: "alpha",
+		run_id: `recent-${i}`,
+		finished: i + 100,
 	}));
 	const older = { task_id: "alpha", run_id: "older", finished: 20 };
 	const badTime = { task_id: "alpha", run_id: "bad-time", finished: "unknown" };
 	const synced = [...recent, older, badTime];
-	await writeFile(scheduler.runsFile, synced.map(run => JSON.stringify(run)).join("\n"));
+	await writeFile(scheduler.runsFile, synced.map((run) => JSON.stringify(run)).join("\n"));
 	await scheduler.load();
 	assert.deepEqual(scheduler.runs, recent);
 	await scheduler.record({ task_id: "beta", run_id: "latest", finished: 200 });
@@ -452,22 +541,21 @@ test("synced lines keep the most recent runs even when older ones are appended",
 	assert.deepEqual(restarted.runsOf("alpha"), recent.toReversed());
 });
 
-
-test("legacy grants are cleared on load, edit and restart", async t => {
+test("legacy grants are cleared on load, edit and restart", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "task-grants-"));
-	t.after(() => rm(dir, {recursive: true, force: true}));
-	const legacy = {...validateTask({name: "fixture", prompt: "read", schedule: daily}), writes: ["quiz", "notes"]};
-	await writeFile(join(dir, "tasks.json"), JSON.stringify({tasks: [legacy]}));
-	const tasks = schedulerFixture(dir, async () => ({status: "ok"}));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const legacy = { ...validateTask({ name: "fixture", prompt: "read", schedule: daily }), writes: ["quiz", "notes"] };
+	await writeFile(join(dir, "tasks.json"), JSON.stringify({ tasks: [legacy] }));
+	const tasks = schedulerFixture(dir, async () => ({ status: "ok" }));
 	await tasks.load();
-	await assert.rejects(tasks.create({...legacy, id: legacy.id}), {status: 400});
+	await assert.rejects(tasks.create({ ...legacy, id: legacy.id }), { status: 400 });
 	assert.deepEqual(tasks.get(legacy.id).writes, []);
-	assert.deepEqual((await tasks.update(legacy.id, {name: "edited"})).writes, []);
-	await assert.rejects(tasks.update(legacy.id, {writes: ["notes", "schedule"]}), {status: 400});
-	await assert.rejects(tasks.update(legacy.id, {writes: ["notes"]}), {status: 400});
-	await tasks.update(legacy.id, {writes: []});
-	const reopened = schedulerFixture(dir, async () => ({status: "ok"}));
+	assert.deepEqual((await tasks.update(legacy.id, { name: "edited" })).writes, []);
+	await assert.rejects(tasks.update(legacy.id, { writes: ["notes", "schedule"] }), { status: 400 });
+	await assert.rejects(tasks.update(legacy.id, { writes: ["notes"] }), { status: 400 });
+	await tasks.update(legacy.id, { writes: [] });
+	const reopened = schedulerFixture(dir, async () => ({ status: "ok" }));
 	await reopened.load();
 	assert.deepEqual(reopened.get(legacy.id).writes, []);
-	await assert.rejects(reopened.update(legacy.id, {writes: ["notes"]}), {status: 400});
+	await assert.rejects(reopened.update(legacy.id, { writes: ["notes"] }), { status: 400 });
 });

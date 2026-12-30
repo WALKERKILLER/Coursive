@@ -14,12 +14,7 @@ import 'plugin_catalog_dialogs.dart';
 import 'plugin_controls.dart';
 
 class PluginSourcesMenu extends StatelessWidget {
-  const PluginSourcesMenu({
-    super.key,
-    required this.compact,
-    required this.onChanged,
-    required this.examples,
-  });
+  const PluginSourcesMenu({super.key, required this.compact, required this.onChanged, required this.examples});
   final VoidCallback examples;
   final bool compact;
   final Future<void> Function() onChanged;
@@ -38,12 +33,7 @@ class PluginSourcesMenu extends StatelessWidget {
         ),
         CheckboxMenuButton(
           value: third,
-          onChanged: store.ready
-              ? (v) => pluginSetThirdParty(
-                  context,
-                  v ?? false,
-                ).then((_) => onChanged())
-              : null,
+          onChanged: store.ready ? (v) => pluginSetThirdParty(context, v ?? false).then((_) => onChanged()) : null,
           child: Text(l10n.pluginsAllowThirdParty),
         ),
         const Divider(height: Space.sm),
@@ -60,10 +50,7 @@ class PluginSourcesMenu extends StatelessWidget {
         MenuItemButton(
           leadingIcon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
           onPressed: third
-              ? () => showDialog<void>(
-                  context: context,
-                  builder: (_) => const PluginSourceDialog(),
-                )
+              ? () => showDialog<void>(context: context, builder: (_) => const PluginSourceDialog())
               : null,
           child: Text(l10n.pluginsInstallFrom),
         ),
@@ -101,11 +88,7 @@ class PluginSourcesMenu extends StatelessWidget {
 
 /// "已启用" / "需要授权" / "出错" / "已停用" / "可更新" as a small pill.
 class PluginPluginPill extends StatelessWidget {
-  const PluginPluginPill({
-    super.key,
-    required this.plugin,
-    this.update = false,
-  });
+  const PluginPluginPill({super.key, required this.plugin, this.update = false});
   final Map<String, dynamic> plugin;
   final bool update;
 
@@ -114,29 +97,15 @@ class PluginPluginPill extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final (label, bg, fg) = switch ('${plugin['state']}') {
-      'needs_consent' => (
-        l10n.pluginsNeedsGrant,
-        cs.tertiaryContainer,
-        cs.onTertiaryContainer,
-      ),
+      'needs_consent' => (l10n.pluginsNeedsGrant, cs.tertiaryContainer, cs.onTertiaryContainer),
       'error' => (l10n.pluginsErrored, cs.errorContainer, cs.onErrorContainer),
-      'disabled' => (
-        l10n.commonDisabled,
-        cs.surfaceContainerHighest,
-        cs.onSurfaceVariant,
-      ),
+      'disabled' => (l10n.commonDisabled, cs.surfaceContainerHighest, cs.onSurfaceVariant),
       _ when update => (l10n.pluginsUpdatable, cs.primary, cs.onPrimary),
       _ => (l10n.commonEnabled, cs.primaryContainer, cs.onPrimaryContainer),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.sm,
-        vertical: Space.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: Corners.all(Corners.full),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
+      decoration: BoxDecoration(color: bg, borderRadius: Corners.all(Corners.full)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -195,27 +164,14 @@ class PluginInstalledRow extends StatelessWidget {
           onTap: onTap,
           onLongPress: onLongPress,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              Space.md,
-              Space.md,
-              card ? Space.sm : Space.md,
-              Space.md,
-            ),
+            padding: EdgeInsets.fromLTRB(Space.md, Space.md, card ? Space.sm : Space.md, Space.md),
             child: Row(
               children: [
                 AnimatedSwitcher(
                   duration: Motion.durationOf(context, Motion.short4),
                   child: picked != null
-                      ? SelectionMark(
-                          key: const ValueKey('pick'),
-                          selected: picked!,
-                        )
-                      : PluginGlyph(
-                          icon: plugin['icon'],
-                          id: plugin['id'],
-                          size: 44,
-                          muted: state == 'disabled',
-                        ),
+                      ? SelectionMark(key: const ValueKey('pick'), selected: picked!)
+                      : PluginGlyph(icon: plugin['icon'], id: plugin['id'], size: 44, muted: state == 'disabled'),
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
@@ -229,20 +185,12 @@ class PluginInstalledRow extends StatelessWidget {
                               '${plugin['title']}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: tt.titleMedium?.copyWith(
-                                color: state == 'disabled'
-                                    ? cs.onSurfaceVariant
-                                    : null,
-                              ),
+                              style: tt.titleMedium?.copyWith(color: state == 'disabled' ? cs.onSurfaceVariant : null),
                             ),
                           ),
                           if (plugin['official'] == true) ...[
                             const SizedBox(width: Space.xs),
-                            Icon(
-                              Icons.verified_rounded,
-                              size: 16,
-                              color: cs.primary,
-                            ),
+                            Icon(Icons.verified_rounded, size: 16, color: cs.primary),
                           ],
                         ],
                       ),
@@ -251,9 +199,7 @@ class PluginInstalledRow extends StatelessWidget {
                         error ? '${plugin['error']}' : '${plugin['summary']}',
                         maxLines: card ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
-                        style: tt.bodyMedium?.copyWith(
-                          color: error ? cs.error : cs.onSurfaceVariant,
-                        ),
+                        style: tt.bodyMedium?.copyWith(color: error ? cs.error : cs.onSurfaceVariant),
                       ),
                       if (pluginNeedsAttention(plugin) || update) ...[
                         const SizedBox(height: Space.xs),
@@ -262,8 +208,7 @@ class PluginInstalledRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onToggle != null)
-                  Switch(value: plugin['enabled'] == true, onChanged: onToggle),
+                if (onToggle != null) Switch(value: plugin['enabled'] == true, onChanged: onToggle),
               ],
             ),
           ),
@@ -274,11 +219,7 @@ class PluginInstalledRow extends StatelessWidget {
 }
 
 class PluginFeatured extends StatelessWidget {
-  const PluginFeatured({
-    super.key,
-    required this.plugins,
-    required this.onOpen,
-  });
+  const PluginFeatured({super.key, required this.plugins, required this.onOpen});
   final List<Map<String, dynamic>> plugins;
   final ValueChanged<Map<String, dynamic>> onOpen;
 
@@ -302,10 +243,7 @@ class PluginFeatured extends StatelessWidget {
           backgroundColor: cs.surfaceContainer,
           shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.xl)),
           onTap: (i) => onOpen(plugins[i]),
-          children: [
-            for (final p in plugins)
-              _HeroCard(plugin: p, onOpen: onOpen, inCarousel: true),
-          ],
+          children: [for (final p in plugins) _HeroCard(plugin: p, onOpen: onOpen, inCarousel: true)],
         ),
       ),
     );
@@ -313,11 +251,7 @@ class PluginFeatured extends StatelessWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({
-    required this.plugin,
-    required this.onOpen,
-    this.inCarousel = false,
-  });
+  const _HeroCard({required this.plugin, required this.onOpen, this.inCarousel = false});
   final Map<String, dynamic> plugin;
   final ValueChanged<Map<String, dynamic>> onOpen;
   final bool inCarousel;
@@ -349,16 +283,12 @@ class _HeroCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.pluginsFeatured,
-                      style: tt.labelLarge?.copyWith(
-                        color: cs.onPrimaryContainer.withValues(alpha: 0.8),
-                      ),
+                      style: tt.labelLarge?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.8)),
                     ),
                     const SizedBox(height: Space.xs),
                     Text(
                       '${plugin['title']}',
-                      style: tt.headlineSmall?.copyWith(
-                        color: cs.onPrimaryContainer,
-                      ),
+                      style: tt.headlineSmall?.copyWith(color: cs.onPrimaryContainer),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -366,26 +296,15 @@ class _HeroCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         '${plugin['summary']}',
-                        style: tt.bodyMedium?.copyWith(
-                          color: cs.onPrimaryContainer,
-                        ),
-                        maxLines:
-                            c.maxHeight >
-                                MediaQuery.textScalerOf(context).scale(120)
-                            ? 2
-                            : 1,
+                        style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
+                        maxLines: c.maxHeight > MediaQuery.textScalerOf(context).scale(120) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (examples.isNotEmpty &&
-                        c.maxHeight >
-                            MediaQuery.textScalerOf(context).scale(150)) ...[
+                    if (examples.isNotEmpty && c.maxHeight > MediaQuery.textScalerOf(context).scale(150)) ...[
                       const SizedBox(height: Space.md),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.md,
-                          vertical: 6,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
                         decoration: BoxDecoration(
                           color: cs.surface.withValues(alpha: 0.6),
                           borderRadius: Corners.all(Corners.full),
@@ -444,19 +363,14 @@ class PluginMarketCard extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final update = plugin['update'] == true;
     final official = plugin['official'] == true;
-    final cats = jsonList(plugin['categories'])
-        .map((c) => pluginCategories['$c'])
-        .whereType<String>()
-        .take(2);
+    final cats = jsonList(plugin['categories']).map((c) => pluginCategories['$c']).whereType<String>().take(2);
     return Semantics(
       selected: selected,
       child: Material(
         color: selected ? cs.surfaceContainer : cs.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: Corners.all(Corners.xl),
-          side: selected
-              ? BorderSide(color: cs.primary, width: 2)
-              : BorderSide.none,
+          side: selected ? BorderSide(color: cs.primary, width: 2) : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -470,11 +384,7 @@ class PluginMarketCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      PluginGlyph(
-                        icon: plugin['icon'],
-                        id: plugin['id'],
-                        size: 48,
-                      ),
+                      PluginGlyph(icon: plugin['icon'], id: plugin['id'], size: 48),
                       const SizedBox(width: Space.md),
                       Expanded(
                         child: Column(
@@ -490,21 +400,13 @@ class PluginMarketCard extends StatelessWidget {
                             Row(
                               children: [
                                 if (official) ...[
-                                  Icon(
-                                    Icons.verified_rounded,
-                                    size: 14,
-                                    color: cs.primary,
-                                  ),
+                                  Icon(Icons.verified_rounded, size: 14, color: cs.primary),
                                   const SizedBox(width: Space.xxs),
                                 ],
                                 Flexible(
                                   child: Text(
-                                    official
-                                        ? l10n.pluginsOfficial
-                                        : '${plugin['author'] ?? plugin['catalog'] ?? ''}',
-                                    style: tt.labelMedium?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                    official ? l10n.pluginsOfficial : '${plugin['author'] ?? plugin['catalog'] ?? ''}',
+                                    style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -520,9 +422,7 @@ class PluginMarketCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       '${plugin['summary']}',
-                      style: tt.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -533,51 +433,32 @@ class PluginMarketCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(right: Space.xs),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Space.sm,
-                              vertical: Space.xxs,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
                             decoration: BoxDecoration(
                               color: cs.surfaceContainerHighest,
                               borderRadius: Corners.all(Corners.full),
                             ),
-                            child: Text(
-                              c,
-                              style: tt.labelSmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
+                            child: Text(c, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
                           ),
                         ),
                       const Spacer(),
                       if (installed && !update)
                         Row(
                           children: [
-                            Icon(
-                              Icons.check_circle_rounded,
-                              size: 16,
-                              color: cs.primary,
-                            ),
+                            Icon(Icons.check_circle_rounded, size: 16, color: cs.primary),
                             const SizedBox(width: Space.xs),
-                            Text(
-                              l10n.commonInstalled,
-                              style: tt.labelLarge?.copyWith(color: cs.primary),
-                            ),
+                            Text(l10n.commonInstalled, style: tt.labelLarge?.copyWith(color: cs.primary)),
                           ],
                         )
                       else if (update)
                         FilledButton(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          ),
+                          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                           onPressed: onInstall,
                           child: Text(l10n.memoryUpdated),
                         )
                       else
                         FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          ),
+                          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                           onPressed: onInstall,
                           child: Text(l10n.commonInstall),
                         ),

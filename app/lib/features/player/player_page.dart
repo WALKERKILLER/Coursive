@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/desktop_window.dart';
 import '../../core/mobile_platform.dart';
 
@@ -36,9 +37,7 @@ void revealPlayer(PlayerHandle p) {
   if (r != null && r.isActive && !r.isCurrent) {
     // popUntil bypasses PopScope. A reference can seek behind an editor,
     // but must never dismiss a route protecting unsaved work.
-    r.navigator?.popUntil(
-      (x) => x == r || x.popDisposition == RoutePopDisposition.doNotPop,
-    );
+    r.navigator?.popUntil((x) => x == r || x.popDisposition == RoutePopDisposition.doNotPop);
   }
 }
 
@@ -66,11 +65,7 @@ void seekOrOpenMs(BuildContext context, String lectureId, int milliseconds) {
   }
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
-      builder: (_) => PlayerPage(
-        lectureId: lectureId,
-        startMs: startMs,
-        openCitedSource: true,
-      ),
+      builder: (_) => PlayerPage(lectureId: lectureId, startMs: startMs, openCitedSource: true),
     ),
   );
 }
@@ -87,6 +82,7 @@ class PlayerPage extends StatefulWidget {
     this.playbackTicket,
     this.onClosed,
   });
+
   /// Called after the final playback position has finished saving.
   final VoidCallback? onClosed;
   final String lectureId;
@@ -150,14 +146,8 @@ class _PlayerPageState extends State<PlayerPage> {
           title: Text(l10n.recordingOpenSource),
           content: Text(url.host),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: Text(l10n.commonOpen),
-            ),
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonOpen)),
           ],
         ),
       );
@@ -176,7 +166,8 @@ class _PlayerPageState extends State<PlayerPage> {
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       _hub.value = ctl;
       // A canvas playback ticket with a time comes from an explicit reading reference.
-      if (widget.startMs != null && ctl.media?.transcriptOnly == true &&
+      if (widget.startMs != null &&
+          ctl.media?.transcriptOnly == true &&
           (widget.openCitedSource || ticket != null && PlaybackFocus.instance.current(ticket))) {
         unawaited(ctl.openCitedTime(ctl.positionMs));
       }
@@ -215,10 +206,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _onCtl() {
-    if (_resumeShown ||
-        ctl.loading ||
-        ctl.resumedFrom <= 0 ||
-        widget.startMs != null) {
+    if (_resumeShown || ctl.loading || ctl.resumedFrom <= 0 || widget.startMs != null) {
       return;
     }
     _resumeShown = true;
@@ -258,16 +246,9 @@ class _PlayerPageState extends State<PlayerPage> {
     if (_desktop) {
       await DesktopWindow.fullscreen(v);
     } else {
-      await SystemChrome.setEnabledSystemUIMode(
-        v ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      );
+      await SystemChrome.setEnabledSystemUIMode(v ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
       await SystemChrome.setPreferredOrientations(
-        v
-            ? [
-                DeviceOrientation.landscapeLeft,
-                DeviceOrientation.landscapeRight,
-              ]
-            : [],
+        v ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : [],
       );
     }
     if (mounted) setState(() => _fullscreen = v);
@@ -275,9 +256,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   bool _typing() {
     final ctx = FocusManager.instance.primaryFocus?.context;
-    return ctx != null &&
-        (ctx.widget is EditableText ||
-            ctx.findAncestorStateOfType<EditableTextState>() != null);
+    return ctx != null && (ctx.widget is EditableText || ctx.findAncestorStateOfType<EditableTextState>() != null);
   }
 
   void _checkArrowFocus() {
@@ -330,8 +309,7 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.keyK) {
       if (e is KeyDownEvent) ctl.togglePlayback();
-    } else if (k == LogicalKeyboardKey.arrowLeft ||
-        k == LogicalKeyboardKey.keyJ) {
+    } else if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyJ) {
       v?.seekBy(-prefs.seekStepSec);
     } else if (k == LogicalKeyboardKey.keyL) {
       v?.seekBy(prefs.seekStepSec);
@@ -358,14 +336,14 @@ class _PlayerPageState extends State<PlayerPage> {
     } else if (k == LogicalKeyboardKey.keyB && e is KeyDownEvent) {
       ctl.addBookmark().then((b) {
         if (b != null) {
-          v?.toast(
-            l10n.playerBookmarkAdded(fmtClock(b.tMs)),
-            Icons.bookmark_added_rounded,
-          );
+          v?.toast(l10n.playerBookmarkAdded(fmtClock(b.tMs)), Icons.bookmark_added_rounded);
         }
       });
-    } else if (k == LogicalKeyboardKey.keyP && e is KeyDownEvent &&
-        !_canvasMode && !_fullscreen && MediaQuery.sizeOf(context).width >= 900) {
+    } else if (k == LogicalKeyboardKey.keyP &&
+        e is KeyDownEvent &&
+        !_canvasMode &&
+        !_fullscreen &&
+        MediaQuery.sizeOf(context).width >= 900) {
       unawaited(_togglePanel());
     } else {
       return KeyEventResult.ignored;
@@ -396,10 +374,7 @@ class _PlayerPageState extends State<PlayerPage> {
         title: Text(l10n.studyUnsaved),
         content: Text(l10n.studyUnsavedBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(l10n.studyKeepEditing),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.studyKeepEditing)),
           FilledButton(
             onPressed: () {
               Navigator.pop(c);
@@ -418,8 +393,7 @@ class _PlayerPageState extends State<PlayerPage> {
     setState(() => _canvasMode = false);
   }
 
-  Future<bool> _canHidePanel() async =>
-      await _noteEditor.currentState?.confirmLeave() ?? true;
+  Future<bool> _canHidePanel() async => await _noteEditor.currentState?.confirmLeave() ?? true;
 
   Future<void> _togglePanel() async {
     if (!await _canHidePanel() || !mounted) return;
@@ -442,53 +416,46 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _classicLayout(double width, ColorScheme cs, Widget view, Widget panel) {
     if (width >= 900) {
       return Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      Space.md,
-                      Space.md,
-                      _panel ? 0 : Space.md,
-                      Space.md,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(Corners.xl),
-                      child: view,
-                    ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: Motion.durationOf(context, Motion.short4),
-                  curve: Motion.emphasized,
-                  child: SizedBox(
-                    width: _panel ? (width >= 1400 ? 440 : 380) : 0,
-                    child: _panel
-                        ? Padding(
-                            padding: const EdgeInsets.all(Space.md),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Corners.xl),
-                              child: ColoredBox(
-                                color: cs.surfaceContainerLow,
-                                child: panel,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-              ],
-            );
+        children: [
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(Space.md, Space.md, _panel ? 0 : Space.md, Space.md),
+              child: ClipRRect(borderRadius: BorderRadius.circular(Corners.xl), child: view),
+            ),
+          ),
+          AnimatedSize(
+            duration: Motion.durationOf(context, Motion.short4),
+            curve: Motion.emphasized,
+            child: SizedBox(
+              width: _panel ? (width >= 1400 ? 440 : 380) : 0,
+              child: _panel
+                  ? Padding(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(Corners.xl),
+                        child: ColoredBox(color: cs.surfaceContainerLow, child: panel),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ],
+      );
     }
     return SafeArea(
-      child: LayoutBuilder(builder: (context, size) => Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: size.maxHeight * .60),
-            child: AspectRatio(aspectRatio: 16 / 9, child: view),
-          ),
-          Expanded(child: ColoredBox(color: cs.surface, child: panel)),
-        ],
-      )),
+      child: LayoutBuilder(
+        builder: (context, size) => Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: size.maxHeight * .60),
+              child: AspectRatio(aspectRatio: 16 / 9, child: view),
+            ),
+            Expanded(
+              child: ColoredBox(color: cs.surface, child: panel),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -519,10 +486,12 @@ class _PlayerPageState extends State<PlayerPage> {
             ctl: ctl,
             fullscreen: _fullscreen,
             onFullscreen: () => _setFullscreen(!_fullscreen),
-            onBack: closeReader ?? () {
-              if (!_fullscreen && (_canvas.currentState?.returnFromSource() ?? false)) return;
-              unawaited(_leave());
-            },
+            onBack:
+                closeReader ??
+                () {
+                  if (!_fullscreen && (_canvas.currentState?.returnFromSource() ?? false)) return;
+                  unawaited(_leave());
+                },
             panelOpen: wide ? _panel : null,
             onTogglePanel: wide && !_fullscreen ? _togglePanel : null,
             onCanvas: _canvasMode || _fullscreen ? null : _toCanvas,
@@ -548,9 +517,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 api: ctl.api,
                 ctl: ctl,
                 video: view,
-                buildLectureReader: (close) => _classicLayout(
-                  width, cs, playerView(closeReader: close), panel,
-                ),
+                buildLectureReader: (close) => _classicLayout(width, cs, playerView(closeReader: close), panel),
                 panel: panel,
                 fullscreen: _fullscreen,
                 onClassic: _classic,
@@ -596,12 +563,7 @@ class _PlayerPageState extends State<PlayerPage> {
               focusNode: _focus,
               autofocus: true,
               onKeyEvent: _onKey,
-              child: Scaffold(
-                backgroundColor: _fullscreen
-                    ? Colors.black
-                    : cs.surfaceContainer,
-                body: body,
-              ),
+              child: Scaffold(backgroundColor: _fullscreen ? Colors.black : cs.surfaceContainer, body: body),
             ),
           ),
         );

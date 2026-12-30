@@ -48,9 +48,7 @@ class _PaperApi extends fixture.FixtureApi {
 }
 
 void main() {
-  testWidgets('canvas and paper reader survive rotation, resume and disposal', (
-    t,
-  ) async {
+  testWidgets('canvas and paper reader survive rotation, resume and disposal', (t) async {
     for (var i = 0; i < 6; i++) {
       final book = StudyCard(
         id: 'book',
@@ -65,11 +63,7 @@ void main() {
         rect: const Rect.fromLTWH(280, 190, 570, 470),
       );
       final api = _PaperApi((sheet()..cards.add(book)).json(), stale: false);
-      final key = await fixture.open(
-        t,
-        api,
-        brightness: i.isEven ? Brightness.dark : Brightness.light,
-      );
+      final key = await fixture.open(t, api, brightness: i.isEven ? Brightness.dark : Brightness.light);
       await t.tap(find.byTooltip(l10n.studyOpenMaterial));
       await t.pumpAndSettle();
       compactView(t);
@@ -138,10 +132,7 @@ void main() {
         await t.pumpAndSettle();
         if (stale) {
           expect(doc.cards.length, 1);
-          expect(
-            find.textContaining(l10n.studySelectionChanged),
-            findsOneWidget,
-          );
+          expect(find.textContaining(l10n.studySelectionChanged), findsOneWidget);
         } else {
           final excerpt = doc.cards.last;
           expect(excerpt.text, 'Needle');

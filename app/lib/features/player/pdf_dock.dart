@@ -76,9 +76,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   bool _disposing = false;
   String? _error;
   bool _mousePen = true, _localErase = false;
-  late final PageController _pages = PageController(
-    initialPage: (widget.firstPage - 1).clamp(0, pdf.sizes.length - 1),
-  );
+  late final PageController _pages = PageController(initialPage: (widget.firstPage - 1).clamp(0, pdf.sizes.length - 1));
   late int _page = _pages.initialPage;
   final _vertical = ScrollController();
   final _sheets = <PDFSheetState>{};
@@ -331,9 +329,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
       return true;
     } catch (e) {
       if (mounted && !_disposing && identical(model, pdf)) {
-        _error = e is StateError && e.message == l10n.pdfDockChanged
-            ? l10n.pdfDockChanged
-            : l10n.canvasPdfSaveFailed;
+        _error = e is StateError && e.message == l10n.pdfDockChanged ? l10n.pdfDockChanged : l10n.canvasPdfSaveFailed;
       }
       return false;
     } finally {

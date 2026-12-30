@@ -15,10 +15,7 @@ class FabricGate extends StatefulWidget {
 
 class _FabricGateState extends State<FabricGate> {
   final _down = <int>{};
-  static const pens = {
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-  };
+  static const pens = {PointerDeviceKind.stylus, PointerDeviceKind.invertedStylus};
   void _release(PointerEvent e) {
     // A pen cut can replace this block before the original hit path receives up.
     if (mounted && _down.remove(e.pointer) && _down.isEmpty) setState(() {});
@@ -32,17 +29,14 @@ class _FabricGateState extends State<FabricGate> {
       excluding: blocked,
       child: IgnorePointer(ignoring: blocked, child: widget.child),
     );
-    if (host.surface != UiFabricSurface.canvas &&
-        host.surface != UiFabricSurface.aside) {
+    if (host.surface != UiFabricSurface.canvas && host.surface != UiFabricSurface.aside) {
       return gated;
     }
     return Listener(
       // Keep receiving pen contacts while the first stroke covers the child.
       behavior: HitTestBehavior.translucent,
       onPointerDown: (e) {
-        if (pens.contains(e.kind) &&
-            _down.add(e.pointer) &&
-            _down.length == 1) {
+        if (pens.contains(e.kind) && _down.add(e.pointer) && _down.length == 1) {
           setState(() {});
         }
       },
@@ -50,11 +44,10 @@ class _FabricGateState extends State<FabricGate> {
       onPointerCancel: _release,
       child: RawGestureDetector(
         gestures: {
-          EagerGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-                () => EagerGestureRecognizer(supportedDevices: pens),
-                (_) {},
-              ),
+          EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+            () => EagerGestureRecognizer(supportedDevices: pens),
+            (_) {},
+          ),
         },
         child: gated,
       ),

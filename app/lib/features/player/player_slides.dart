@@ -18,8 +18,7 @@ class PlayerSlidesTab extends StatefulWidget {
   State<PlayerSlidesTab> createState() => _SlidesTabState();
 }
 
-class _SlidesTabState extends State<PlayerSlidesTab>
-    with AutomaticKeepAliveClientMixin {
+class _SlidesTabState extends State<PlayerSlidesTab> with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController();
   bool _keyOnly = true;
   int _current = -1;
@@ -78,13 +77,11 @@ class _SlidesTabState extends State<PlayerSlidesTab>
         i >= 0 &&
         _scroll.hasClients &&
         DateTime.now().difference(_userScrolled) > const Duration(seconds: 4)) {
-      final target = (i * _extent - _scroll.position.viewportDimension * 0.3)
-          .clamp(0.0, _scroll.position.maxScrollExtent);
-      _scroll.animateTo(
-        target,
-        duration: Motion.long2,
-        curve: Motion.emphasized,
+      final target = (i * _extent - _scroll.position.viewportDimension * 0.3).clamp(
+        0.0,
+        _scroll.position.maxScrollExtent,
       );
+      _scroll.animateTo(target, duration: Motion.long2, curve: Motion.emphasized);
     }
   }
 
@@ -97,11 +94,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
     final prefs = context.watch<UiPrefs>();
     final list = _list;
     if (ctl.slides.isEmpty) {
-      return EmptyState(
-        icon: Icons.slideshow_outlined,
-        title: l10n.slidesEmpty,
-        body: l10n.slidesEmptyBody,
-      );
+      return EmptyState(icon: Icons.slideshow_outlined, title: l10n.slidesEmpty, body: l10n.slidesEmptyBody);
     }
     return Column(
       children: [
@@ -127,9 +120,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
               if (!ctl.slides.any((s) => s.path.isNotEmpty))
                 IconButton(
                   tooltip: l10n.slidesDownload,
-                  onPressed: () => showDownloadSheet(context, [
-                    ctl.lectureId,
-                  ], title: ctl.lecture?.shortTitle),
+                  onPressed: () => showDownloadSheet(context, [ctl.lectureId], title: ctl.lecture?.shortTitle),
                   icon: const Icon(Icons.download_outlined),
                 ),
             ],
@@ -163,10 +154,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AnimatedContainer(
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.medium2,
-                              ),
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               padding: EdgeInsets.all(on ? 3 : 0),
                               decoration: BoxDecoration(
@@ -174,37 +162,22 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                                 borderRadius: BorderRadius.circular(Corners.lg),
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  on ? Corners.md : Corners.lg,
-                                ),
+                                borderRadius: BorderRadius.circular(on ? Corners.md : Corners.lg),
                                 child: AspectRatio(
                                   aspectRatio: 16 / 9,
                                   child: Image.network(
                                     ctl.slideUrl(s),
                                     headers: ctl.media?.headers,
                                     fit: BoxFit.cover,
-                                    cacheWidth:
-                                        (w *
-                                                MediaQuery.devicePixelRatioOf(
-                                                  context,
-                                                ))
-                                            .round(),
-                                    frameBuilder: (_, child, frame, sync) =>
-                                        AnimatedOpacity(
-                                          opacity: frame == null && !sync
-                                              ? 0
-                                              : 1,
-                                          duration: Motion.durationOf(
-                                            context,
-                                            Motion.medium1,
-                                          ),
-                                          child: child,
-                                        ),
+                                    cacheWidth: (w * MediaQuery.devicePixelRatioOf(context)).round(),
+                                    frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
+                                      opacity: frame == null && !sync ? 0 : 1,
+                                      duration: Motion.durationOf(context, Motion.medium1),
+                                      child: child,
+                                    ),
                                     errorBuilder: (_, _, _) => ColoredBox(
                                       color: cs.surfaceContainerHighest,
-                                      child: const Icon(
-                                        Icons.broken_image_outlined,
-                                      ),
+                                      child: const Icon(Icons.broken_image_outlined),
                                     ),
                                   ),
                                 ),
@@ -215,20 +188,14 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                               children: [
                                 Text(
                                   l10n.slidesIndex(s.idx),
-                                  style: tt.labelMedium?.copyWith(
-                                    color: on
-                                        ? cs.primary
-                                        : cs.onSurfaceVariant,
-                                  ),
+                                  style: tt.labelMedium?.copyWith(color: on ? cs.primary : cs.onSurfaceVariant),
                                 ),
                                 const Spacer(),
                                 Text(
                                   fmtClock(s.tSec * 1000),
                                   style: tt.labelMedium?.copyWith(
                                     color: cs.onSurfaceVariant,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                    fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
                               ],
@@ -258,13 +225,10 @@ class _SlidesTabState extends State<PlayerSlidesTab>
       builder: (context) => StatefulBuilder(
         builder: (context, set) => CallbackShortcuts(
           bindings: {
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () => page
-                .nextPage(duration: Motion.medium2, curve: Motion.emphasized),
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                page.nextPage(duration: Motion.medium2, curve: Motion.emphasized),
             const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                page.previousPage(
-                  duration: Motion.medium2,
-                  curve: Motion.emphasized,
-                ),
+                page.previousPage(duration: Motion.medium2, curve: Motion.emphasized),
           },
           child: Focus(
             autofocus: true,
@@ -279,11 +243,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                     itemBuilder: (_, i) => InteractiveViewer(
                       maxScale: 5,
                       child: Center(
-                        child: Image.network(
-                          ctl.slideUrl(list[i]),
-                          headers: ctl.media?.headers,
-                          fit: BoxFit.contain,
-                        ),
+                        child: Image.network(ctl.slideUrl(list[i]), headers: ctl.media?.headers, fit: BoxFit.contain),
                       ),
                     ),
                   ),
@@ -304,10 +264,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton.filledTonal(
-                            onPressed: () => page.previousPage(
-                              duration: Motion.medium2,
-                              curve: Motion.emphasized,
-                            ),
+                            onPressed: () => page.previousPage(duration: Motion.medium2, curve: Motion.emphasized),
                             icon: const Icon(Icons.chevron_left_rounded),
                           ),
                           const SizedBox(width: Space.md),
@@ -317,20 +274,11 @@ class _SlidesTabState extends State<PlayerSlidesTab>
                               Navigator.pop(context);
                             },
                             icon: const Icon(Icons.play_arrow_rounded),
-                            label: Text(
-                              l10n.slidesPosition(
-                                cur + 1,
-                                list.length,
-                                fmtClock(list[cur].tSec * 1000),
-                              ),
-                            ),
+                            label: Text(l10n.slidesPosition(cur + 1, list.length, fmtClock(list[cur].tSec * 1000))),
                           ),
                           const SizedBox(width: Space.md),
                           IconButton.filledTonal(
-                            onPressed: () => page.nextPage(
-                              duration: Motion.medium2,
-                              curve: Motion.emphasized,
-                            ),
+                            onPressed: () => page.nextPage(duration: Motion.medium2, curve: Motion.emphasized),
                             icon: const Icon(Icons.chevron_right_rounded),
                           ),
                         ],

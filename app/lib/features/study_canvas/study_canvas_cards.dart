@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../widgets/ui_fabric/fabric_chrome.dart';
 import 'readers/reference_picker.dart';
 import 'selection/anchor_hotspot.dart';
@@ -192,9 +193,7 @@ mixin CanvasCards on SceneBase {
 
   String _asideLabel(StudyCard card) {
     final question = canvasScope.drawer.threadSummary[card.id]?['first'] as String?;
-    return question == null || question.isEmpty
-        ? l10n.studyHandoutAside
-        : '${l10n.studyHandoutAside} · $question';
+    return question == null || question.isEmpty ? l10n.studyHandoutAside : '${l10n.studyHandoutAside} · $question';
   }
 
   @override
@@ -222,12 +221,7 @@ mixin CanvasCards on SceneBase {
     final bounds = card.visualBounds;
     final anchor = card.sources.firstOrNull;
     final source = anchor == null ? null : document!.cardById(anchor.objectId);
-    final next = canvasScope.drawer.placeNear(
-      source?.visualBounds,
-      bounds.size,
-      except: card,
-      preferred: bounds,
-    );
+    final next = canvasScope.drawer.placeNear(source?.visualBounds, bounds.size, except: card, preferred: bounds);
     if (next != bounds) {
       card.rect = card.rect.shift(next.topLeft - bounds.topLeft);
     }
@@ -284,10 +278,7 @@ mixin CanvasCards on SceneBase {
     }
     final transform = StudyCardTransform(card);
     final rect = transform.withLayoutHeight(
-      (cardHeaderHeight + bodyHeight).clamp(
-        card.canvasAside ? asideMinHeight : cardHeaderHeight + 24,
-        asideMaxHeight,
-      ),
+      (cardHeaderHeight + bodyHeight).clamp(card.canvasAside ? asideMinHeight : cardHeaderHeight + 24, asideMaxHeight),
     );
     final fittedHeight = card.quarterTurns.isEven ? rect.height : rect.width;
     if ((card.contentRect.height - fittedHeight).abs() <= .5 * card.contentScale) {
@@ -351,9 +342,7 @@ mixin CanvasCards on SceneBase {
       return DecoratedBox(
         decoration: ShapeDecoration(
           color: tint,
-          shape: (decoration.shape as OutlinedBorder).copyWith(
-            side: BorderSide(color: tone.withValues(alpha: .45)),
-          ),
+          shape: (decoration.shape as OutlinedBorder).copyWith(side: BorderSide(color: tone.withValues(alpha: .45))),
         ),
         child: Align(
           alignment: Alignment.topLeft,
@@ -381,9 +370,7 @@ mixin CanvasCards on SceneBase {
                       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
                       child: Text(
                         l10n.canvasSectionCount(d.cards.where((card) => card.sectionId == c.id).length),
-                        style: fabricFigures(
-                          Theme.of(context).textTheme.labelSmall!.copyWith(color: foreground),
-                        ),
+                        style: fabricFigures(Theme.of(context).textTheme.labelSmall!.copyWith(color: foreground)),
                       ),
                     ),
                   Row(
@@ -431,9 +418,7 @@ mixin CanvasCards on SceneBase {
         message: label,
         ignorePointer: true,
         waitDuration: const Duration(milliseconds: 600),
-        child: folded
-            ? SingleChildScrollView(scrollDirection: Axis.horizontal, primary: false, child: text)
-            : text,
+        child: folded ? SingleChildScrollView(scrollDirection: Axis.horizontal, primary: false, child: text) : text,
       );
     }
 
@@ -453,8 +438,10 @@ mixin CanvasCards on SceneBase {
           // The paper transform spans the card's full width. A decoration
           // border adds implicit padding to Container, so even a one-pixel
           // stroke shifts ink further away as the reader scrolls.
-          final flat = defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS || denseScene;
+          final flat =
+              defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS ||
+              denseScene;
           final radius = BorderRadius.circular(Corners.lg);
           final OutlinedBorder outline = flat
               ? RoundedRectangleBorder(borderRadius: radius)
@@ -463,9 +450,7 @@ mixin CanvasCards on SceneBase {
             foregroundDecoration: ShapeDecoration(
               shape: outline.copyWith(
                 side: BorderSide(
-                  color: selected
-                      ? chrome.accent
-                      : cs.onSurface.withValues(alpha: canvasScope.bars.dark ? .12 : .08),
+                  color: selected ? chrome.accent : cs.onSurface.withValues(alpha: canvasScope.bars.dark ? .12 : .08),
                   width: selected ? 2 : 1,
                 ),
               ),
@@ -544,8 +529,7 @@ mixin CanvasCards on SceneBase {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (!c.derivedAsideCard &&
-                                  (canvasScope.edits.selection.contains(c.id) ||
-                                      canvasScope.edits.textCard != null))
+                                  (canvasScope.edits.selection.contains(c.id) || canvasScope.edits.textCard != null))
                                 ReferenceHandle(
                                   cardLink(
                                     widget.canvasId,
@@ -578,9 +562,7 @@ mixin CanvasCards on SceneBase {
                                     ),
                                     _AsideAction.fold => action(
                                       c.collapsed ? l10n.studyCardExpand : l10n.commonCollapse,
-                                      c.collapsed
-                                          ? Icons.keyboard_arrow_down_rounded
-                                          : Icons.keyboard_arrow_up_rounded,
+                                      c.collapsed ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
                                       () {
                                         d.checkpoint();
                                         setCardCollapsed(c, !c.collapsed);
@@ -676,10 +658,7 @@ mixin CanvasCards on SceneBase {
                                       child: GlassSurface(
                                         depth: GlassDepth.float,
                                         radius: Corners.full,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: Space.md,
-                                          vertical: Space.sm,
-                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -687,11 +666,7 @@ mixin CanvasCards on SceneBase {
                                             const SizedBox(width: Space.sm),
                                             ConstrainedBox(
                                               constraints: const BoxConstraints(maxWidth: 220),
-                                              child: Text(
-                                                cardHeader(c),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                                              child: Text(cardHeader(c), maxLines: 1, overflow: TextOverflow.ellipsis),
                                             ),
                                           ],
                                         ),
@@ -700,10 +675,7 @@ mixin CanvasCards on SceneBase {
                                     child: action(
                                       c.passageNote ? l10n.studyThreadNew : l10n.studyCardAsk,
                                       Icons.add_comment_outlined,
-                                      () => canvasScope.drawer.chooseConversation(
-                                        c,
-                                        newConversation: c.passageNote,
-                                      ),
+                                      () => canvasScope.drawer.chooseConversation(c, newConversation: c.passageNote),
                                     ),
                                   ),
                                 moreButton(),

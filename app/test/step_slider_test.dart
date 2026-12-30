@@ -8,24 +8,26 @@ void main() {
   Future<List<String>> pump(WidgetTester tester, {String start = 'medium', double width = 320}) async {
     final changes = <String>[];
     var value = start;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: width,
-            child: StatefulBuilder(
-              builder: (context, set) => ThinkingControl(
-                value: value,
-                onChanged: (v) {
-                  changes.add(v);
-                  set(() => value = v);
-                },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: StatefulBuilder(
+                builder: (context, set) => ThinkingControl(
+                  value: value,
+                  onChanged: (v) {
+                    changes.add(v);
+                    set(() => value = v);
+                  },
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     return changes;
   }
@@ -63,8 +65,22 @@ void main() {
     final changes = await pump(tester, start: 'low');
     final handle = tester.ensureSemantics();
     final slider = find.byWidgetPredicate((w) => w is StepSlider<String>);
-    expect(tester.getSemantics(slider), matchesSemantics(isSlider: true, value: '低', increasedValue: '中', decreasedValue: '最少', label: '思考强度',
-        hasIncreaseAction: true, hasDecreaseAction: true, isFocusable: true, hasFocusAction: true, hasEnabledState: true, isEnabled: true));
+    expect(
+      tester.getSemantics(slider),
+      matchesSemantics(
+        isSlider: true,
+        value: '低',
+        increasedValue: '中',
+        decreasedValue: '最少',
+        label: '思考强度',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
     Focus.of(tester.element(find.text('低'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);

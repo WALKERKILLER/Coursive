@@ -28,10 +28,7 @@ class HomeUpNextTile extends StatelessWidget {
     final items = store.upcoming();
     String detail(ScheduleItem it) => [
       fmtCountdown(it),
-      if (it.courseTitle.isNotEmpty)
-        it.courseTitle
-      else
-        app.course(it.courseId)?.title ?? '',
+      if (it.courseTitle.isNotEmpty) it.courseTitle else app.course(it.courseId)?.title ?? '',
     ].where((s) => s.isNotEmpty).join(' · ');
     if (form == TileForm.small) {
       if (items.isEmpty) {
@@ -45,10 +42,7 @@ class HomeUpNextTile extends StatelessWidget {
       final it = items.first;
       final style = KindStyle.of(context, it.kind);
       return Material(
-        color: Color.alphaBlend(
-          style.container.withValues(alpha: 0.4),
-          cs.surfaceContainerLow,
-        ),
+        color: Color.alphaBlend(style.container.withValues(alpha: 0.4), cs.surfaceContainerLow),
         borderRadius: BorderRadius.circular(Corners.xl),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -64,27 +58,16 @@ class HomeUpNextTile extends StatelessWidget {
                     DateLeaf(date: it.day, style: style, size: 44),
                     const Spacer(),
                     if (items.length > 1)
-                      HomePill(
-                        text: '+${items.length - 1}',
-                        color: style.container,
-                        onColor: style.onContainer,
-                      ),
+                      HomePill(text: '+${items.length - 1}', color: style.container, onColor: style.onContainer),
                   ],
                 ),
                 const Spacer(),
-                Text(
-                  it.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.titleSmall,
-                ),
+                Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
                 Text(
                   fmtCountdown(it),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: tt.labelMedium?.copyWith(
-                    color: it.overdue ? cs.error : style.accent,
-                  ),
+                  style: tt.labelMedium?.copyWith(color: it.overdue ? cs.error : style.accent),
                 ),
               ],
             ),
@@ -95,24 +78,14 @@ class HomeUpNextTile extends StatelessWidget {
     return HomeTileFrame(
       module: HomeModule.upNext,
       dense: form.strip,
-      action: HomeLink(
-        label: l10n.commonSchedule,
-        onTap: () => homeGo(Tabs.schedule),
-      ),
+      action: HomeLink(label: l10n.commonSchedule, onTap: () => homeGo(Tabs.schedule)),
       child: items.isEmpty
-          ? HomeEmpty(
-              icon: Icons.event_available_outlined,
-              text: l10n.homeUpNextEmpty,
-              dense: form.strip,
-            )
+          ? HomeEmpty(icon: Icons.event_available_outlined, text: l10n.homeUpNextEmpty, dense: form.strip)
           : form.strip
           ? LayoutBuilder(
               builder: (context, c) {
                 const gap = Space.sm;
-                final n = math.max(
-                  1,
-                  ((c.maxWidth + gap) / (176 + gap)).floor(),
-                );
+                final n = math.max(1, ((c.maxWidth + gap) / (176 + gap)).floor());
                 return Row(
                   children: [
                     for (final (i, it) in items.take(n).indexed) ...[
@@ -125,23 +98,15 @@ class HomeUpNextTile extends StatelessWidget {
                           child: InkWell(
                             onTap: () => _openDay(context, it.day),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.sm,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                               child: Row(
                                 children: [
-                                  DateLeaf(
-                                    date: it.day,
-                                    style: KindStyle.of(context, it.kind),
-                                    size: 40,
-                                  ),
+                                  DateLeaf(date: it.day, style: KindStyle.of(context, it.kind), size: 40),
                                   const SizedBox(width: Space.sm),
                                   Expanded(
                                     child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           it.title,
@@ -154,9 +119,7 @@ class HomeUpNextTile extends StatelessWidget {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: tt.bodySmall?.copyWith(
-                                            color: it.overdue
-                                                ? cs.error
-                                                : cs.onSurfaceVariant,
+                                            color: it.overdue ? cs.error : cs.onSurfaceVariant,
                                           ),
                                         ),
                                       ],
@@ -170,10 +133,7 @@ class HomeUpNextTile extends StatelessWidget {
                       ),
                     ],
                     // Fewer items than places: keep each at its width.
-                    for (var i = items.length; i < n; i++) ...[
-                      const SizedBox(width: gap),
-                      const Spacer(),
-                    ],
+                    for (var i = items.length; i < n; i++) ...[const SizedBox(width: gap), const Spacer()],
                   ],
                 );
               },
@@ -192,23 +152,14 @@ class HomeUpNextTile extends StatelessWidget {
                           onTap: () => _openDay(context, it.day),
                           child: Row(
                             children: [
-                              DateLeaf(
-                                date: it.day,
-                                style: KindStyle.of(context, it.kind),
-                                size: 40,
-                              ),
+                              DateLeaf(date: it.day, style: KindStyle.of(context, it.kind), size: 40),
                               const SizedBox(width: Space.md),
                               Expanded(
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      it.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: tt.titleSmall,
-                                    ),
+                                    Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
                                     Text(
                                       [
                                         fmtCountdown(it),
@@ -219,11 +170,7 @@ class HomeUpNextTile extends StatelessWidget {
                                       ].where((s) => s.isNotEmpty).join(' · '),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: tt.bodySmall?.copyWith(
-                                        color: it.overdue
-                                            ? cs.error
-                                            : cs.onSurfaceVariant,
-                                      ),
+                                      style: tt.bodySmall?.copyWith(color: it.overdue ? cs.error : cs.onSurfaceVariant),
                                     ),
                                   ],
                                 ),
@@ -267,9 +214,7 @@ class HomeDownloadsTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final active = app.sortedJobs.where((j) => j.active).toList();
     final busy = active.isNotEmpty;
-    final progress = busy
-        ? active.fold(0.0, (s, j) => s + j.progress) / active.length
-        : 0.0;
+    final progress = busy ? active.fold(0.0, (s, j) => s + j.progress) / active.length : 0.0;
     final bg = busy ? cs.secondaryContainer : cs.surfaceContainerLow;
     final fg = busy ? cs.onSecondaryContainer : cs.onSurfaceVariant;
     if (form == TileForm.small) {
@@ -297,17 +242,10 @@ class HomeDownloadsTile extends StatelessWidget {
                           strokeWidth: 5,
                           strokeCap: StrokeCap.round,
                           color: cs.primary,
-                          backgroundColor: busy
-                              ? cs.surface.withValues(alpha: 0.5)
-                              : cs.surfaceContainerHighest,
+                          backgroundColor: busy ? cs.surface.withValues(alpha: 0.5) : cs.surfaceContainerHighest,
                         ),
                       ),
-                      Icon(
-                        busy
-                            ? Icons.downloading_rounded
-                            : Icons.download_done_rounded,
-                        color: fg,
-                      ),
+                      Icon(busy ? Icons.downloading_rounded : Icons.download_done_rounded, color: fg),
                     ],
                   ),
                 ),
@@ -325,9 +263,7 @@ class HomeDownloadsTile extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        busy
-                            ? l10n.homeDownloadsActive
-                            : l10n.homeDownloadsIdle,
+                        busy ? l10n.homeDownloadsActive : l10n.homeDownloadsIdle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tt.labelMedium?.copyWith(color: fg),
@@ -345,16 +281,9 @@ class HomeDownloadsTile extends StatelessWidget {
       module: HomeModule.downloads,
       dense: form.strip,
       color: bg,
-      action: HomeLink(
-        label: l10n.commonAll,
-        onTap: () => homeGo(Tabs.downloads),
-      ),
+      action: HomeLink(label: l10n.commonAll, onTap: () => homeGo(Tabs.downloads)),
       child: !busy
-          ? HomeEmpty(
-              icon: Icons.download_done_rounded,
-              text: l10n.homeDownloadsIdle,
-              dense: form.strip,
-            )
+          ? HomeEmpty(icon: Icons.download_done_rounded, text: l10n.homeDownloadsIdle, dense: form.strip)
           : LayoutBuilder(
               builder: (context, c) {
                 const row = 52.0;

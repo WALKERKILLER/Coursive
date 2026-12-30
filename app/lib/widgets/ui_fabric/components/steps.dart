@@ -13,14 +13,11 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
   final initial = view.host.surface == UiFabricSurface.canvas ? '1' : '0';
-  final open = (view.read('steps') ?? '')
-      .padRight(steps.length, initial)
-      .split('');
+  final open = (view.read('steps') ?? '').padRight(steps.length, initial).split('');
   final count = open.take(steps.length).where((v) => v == '1').length;
   final all = count == steps.length;
   final ask = view.host.onAskFollowup;
-  final canAsk =
-      view.block.closed && (ask != null || view.host.onAskStep != null);
+  final canAsk = view.block.closed && (ask != null || view.host.onAskStep != null);
   const badge = 24.0;
   Widget step(int i) {
     final parts = fabricCells(steps[i], table: false);
@@ -40,9 +37,7 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
               duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               decoration: BoxDecoration(
-                color: active
-                    ? cs.primary.withValues(alpha: .45)
-                    : cs.outlineVariant,
+                color: active ? cs.primary.withValues(alpha: .45) : cs.outlineVariant,
                 borderRadius: Corners.all(Corners.full),
               ),
             ),
@@ -53,9 +48,7 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                customBorder: RoundedSuperellipseBorder(
-                  borderRadius: Corners.all(Corners.sm),
-                ),
+                customBorder: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.sm)),
                 onTap: () {
                   open[i] = active ? '0' : '1';
                   view.set('steps', open.join());
@@ -74,19 +67,14 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: active ? cs.primary : Colors.transparent,
-                          border: Border.all(
-                            color: active ? cs.primary : cs.outline,
-                            width: 1.5,
-                          ),
+                          border: Border.all(color: active ? cs.primary : cs.outline, width: 1.5),
                         ),
                         child: Text(
                           '${i + 1}',
                           style: fabricFigures(
                             theme.textTheme.labelMedium!.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: active
-                                  ? cs.onPrimary
-                                  : cs.onSurfaceVariant,
+                              color: active ? cs.onPrimary : cs.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -95,17 +83,10 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(top: Space.xxs),
-                          child: view.markdown(
-                            title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
-                            ),
-                          ),
+                          child: view.markdown(title, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
                         ),
                       ),
-                      if (body.isNotEmpty || canAsk)
-                        FabricChevron(open: active, color: cs.onSurfaceVariant),
+                      if (body.isNotEmpty || canAsk) FabricChevron(open: active, color: cs.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -113,10 +94,7 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
               FabricReveal(
                 open: active && (body.isNotEmpty || canAsk),
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: badge + Space.md,
-                    bottom: Space.sm,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(start: badge + Space.md, bottom: Space.sm),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -125,14 +103,9 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
                         TextButton.icon(
                           style: TextButton.styleFrom(
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Space.sm,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                           ),
-                          icon: const Icon(
-                            Icons.help_outline_rounded,
-                            size: 18,
-                          ),
+                          icon: const Icon(Icons.help_outline_rounded, size: 18),
                           onPressed: () {
                             if (ask != null) {
                               ask(steps[i]);
@@ -160,9 +133,7 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
         children: [
           Text(
             '$count / ${steps.length}',
-            style: fabricFigures(
-              theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant),
-            ),
+            style: fabricFigures(theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
           ),
           const Spacer(),
           TextButton(
@@ -170,8 +141,7 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: Space.sm),
             ),
-            onPressed: () =>
-                view.set('steps', (all ? '0' : '1') * steps.length),
+            onPressed: () => view.set('steps', (all ? '0' : '1') * steps.length),
             child: Text(all ? l10n.fabricCollapse : l10n.fabricExpand),
           ),
         ],

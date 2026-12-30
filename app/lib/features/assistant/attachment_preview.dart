@@ -52,9 +52,7 @@ class _PreviewState extends State<AttachmentPreview> {
     load(1);
   }
 
-  Future<Map> render(int n) async =>
-      await api.post('/api/attachments/preview', {'ref': file, 'page': n})
-          as Map;
+  Future<Map> render(int n) async => await api.post('/api/attachments/preview', {'ref': file, 'page': n}) as Map;
   Future<void> load(int n) async {
     if (n < 1 || n > count) return;
     setState(() {
@@ -70,15 +68,7 @@ class _PreviewState extends State<AttachmentPreview> {
         page = n;
       } else if (['jpg', 'jpeg', 'gif', 'png', 'webp'].contains(ext)) {
         image = await api.attachmentBytes(file);
-      } else if ([
-        'txt',
-        'md',
-        'markdown',
-        'srt',
-        'vtt',
-        'csv',
-        'json',
-      ].contains(ext)) {
+      } else if (['txt', 'md', 'markdown', 'srt', 'vtt', 'csv', 'json'].contains(ext)) {
         text = utf8.decode(await api.attachmentBytes(file));
       }
     } catch (_) {
@@ -88,8 +78,7 @@ class _PreviewState extends State<AttachmentPreview> {
     }
   }
 
-  Future<String> read(int n) async =>
-      n == page ? text ?? '' : (await render(n))['page']['text'] as String;
+  Future<String> read(int n) async => n == page ? text ?? '' : (await render(n))['page']['text'] as String;
   Future<Map> search(String query, int first) async {
     final items = <Map>[];
     if (query.isEmpty) return {'items': items};
@@ -99,10 +88,7 @@ class _PreviewState extends State<AttachmentPreview> {
       if (hit >= 0) {
         items.add({
           'page': i,
-          'title': value.substring(
-            (hit - 24).clamp(0, value.length),
-            (hit + 56).clamp(0, value.length),
-          ),
+          'title': value.substring((hit - 24).clamp(0, value.length), (hit + 56).clamp(0, value.length)),
         });
       }
       if (items.length >= 20) return {'items': items, 'next': i + 1};
@@ -114,16 +100,11 @@ class _PreviewState extends State<AttachmentPreview> {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (missing) {
       return Center(
-        child: TextButton(
-          onPressed: () => load(page),
-          child: Text('${l10n.attMissing} ${l10n.commonRetry}'),
-        ),
+        child: TextButton(onPressed: () => load(page), child: Text('${l10n.attMissing} ${l10n.commonRetry}')),
       );
     }
     if (image == null) {
-      return text == null
-          ? Center(child: Text(l10n.attUnsupported))
-          : CoursewarePreview(text!);
+      return text == null ? Center(child: Text(l10n.attUnsupported)) : CoursewarePreview(text!);
     }
     final body = studyImageViewport(
       key: ValueKey(page),
@@ -133,14 +114,7 @@ class _PreviewState extends State<AttachmentPreview> {
     return Column(
       children: [
         Expanded(
-          child: StudyPaperReader(
-            body: body,
-            page: page,
-            count: count,
-            navigation: search,
-            read: read,
-            jump: load,
-          ),
+          child: StudyPaperReader(body: body, page: page, count: count, navigation: search, read: read, jump: load),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -183,17 +157,9 @@ class _PreviewState extends State<AttachmentPreview> {
         var space = widget.space ?? await api.spaceIdFor();
         if (widget.canvas != null) {
           final spaces = await api.spaces();
-          space =
-              spaces
-                  .where((s) => s.canvases.contains(widget.canvas))
-                  .firstOrNull
-                  ?.id ??
-              space;
+          space = spaces.where((s) => s.canvases.contains(widget.canvas)).firstOrNull?.id ?? space;
         }
-        material = await api.post('/api/attachments/save', {
-          'ref': file,
-          'target': space,
-        }) as Map;
+        material = await api.post('/api/attachments/save', {'ref': file, 'target': space}) as Map;
       } else {
         if (onCanvas && widget.place != null) {
           widget.place!([
@@ -217,10 +183,7 @@ class _PreviewState extends State<AttachmentPreview> {
                   onTap: () => Navigator.pop(c, ''),
                 ),
                 for (final row in all)
-                  ListTile(
-                    title: Text(row['title'] as String),
-                    onTap: () => Navigator.pop(c, row['id']),
-                  ),
+                  ListTile(title: Text(row['title'] as String), onTap: () => Navigator.pop(c, row['id'])),
               ],
             ),
           );
@@ -281,10 +244,7 @@ class _PreviewState extends State<AttachmentPreview> {
         ? Dialog.fullscreen(child: body)
         : Dialog(
             clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 840),
-              child: body,
-            ),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 840), child: body),
           );
   }
 }
@@ -322,9 +282,7 @@ class AttachmentChips extends StatelessWidget {
     if (id is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) return;
     final owner = f['source'] == 'canvas' ? canvas : null;
     if (f['source'] == 'canvas' && owner == null) return;
-    final query = owner == null
-        ? ''
-        : '?canvas=${Uri.encodeQueryComponent(owner)}';
+    final query = owner == null ? '' : '?canvas=${Uri.encodeQueryComponent(owner)}';
     try {
       await api.delete('/api/attachments/$id$query');
     } catch (error) {
@@ -335,23 +293,20 @@ class AttachmentChips extends StatelessWidget {
     }
   }
 
-  Future<void> open(BuildContext context, Map f, [bool? action]) =>
-      showDialog<void>(
-        context: context,
-        builder: (_) => AttachmentPreview(
-          api: api,
-          file: f,
-          space: space,
-          canvas: canvas,
-          place: place,
-          contains: contains,
-          preferredAction: action,
-        ),
-      );
+  Future<void> open(BuildContext context, Map f, [bool? action]) => showDialog<void>(
+    context: context,
+    builder: (_) => AttachmentPreview(
+      api: api,
+      file: f,
+      space: space,
+      canvas: canvas,
+      place: place,
+      contains: contains,
+      preferredAction: action,
+    ),
+  );
   Future<void> menu(BuildContext context, Map f) async {
-    final located =
-        contains?.call("attachment-${f['sha256'] ?? f['materialId']}-0") ==
-        true;
+    final located = contains?.call("attachment-${f['sha256'] ?? f['materialId']}-0") == true;
     final choice = await showModalBottomSheet<bool>(
       context: context,
       builder: (c) => SafeArea(
@@ -360,9 +315,7 @@ class AttachmentChips extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.folder_outlined),
-              title: Text(
-                f['source'] == 'library' ? l10n.attView : l10n.attSave,
-              ),
+              title: Text(f['source'] == 'library' ? l10n.attView : l10n.attSave),
               onTap: () => Navigator.pop(c, true),
             ),
             ListTile(

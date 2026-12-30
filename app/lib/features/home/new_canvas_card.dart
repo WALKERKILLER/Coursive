@@ -38,10 +38,7 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
     final origin = at ?? box.localToGlobal(box.size.center(Offset.zero));
     final action = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        origin & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
+      position: RelativeRect.fromRect(origin & const Size(1, 1), Offset.zero & overlay.size),
       items: [
         PopupMenuItem(
           value: 'import',
@@ -83,10 +80,7 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
             child: widget.working
                 ? Padding(
                     padding: EdgeInsets.all(markSize * 0.29),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: drop ? cs.primary : cs.onPrimary,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: drop ? cs.primary : cs.onPrimary),
                   )
                 : Icon(
                     drop ? Icons.file_download_rounded : Icons.add_rounded,
@@ -103,10 +97,7 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
       children: [
         Text(
           drop ? l10n.canvasDropToStart : l10n.canvasStartNew,
-          style: (dense ? tt.titleSmall : tt.titleMedium)?.copyWith(
-            color: fg,
-            fontWeight: FontWeight.w600,
-          ),
+          style: (dense ? tt.titleSmall : tt.titleMedium)?.copyWith(color: fg, fontWeight: FontWeight.w600),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -133,16 +124,12 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
           curve: Motion.emphasized,
           builder: (context, t, _) => Material(
             color: Color.lerp(cs.primaryContainer, bg, drop ? 1 : 0),
-            borderRadius: BorderRadius.circular(
-              (dense ? Corners.lg : Corners.lgIncreased) + t * 8,
-            ),
+            borderRadius: BorderRadius.circular((dense ? Corners.lg : Corners.lgIncreased) + t * 8),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.working ? null : widget.onTap,
               onLongPress: widget.working ? null : () => _more(context),
-              onSecondaryTapUp: widget.working
-                  ? null
-                  : (d) => _more(context, d.globalPosition),
+              onSecondaryTapUp: widget.working ? null : (d) => _more(context, d.globalPosition),
               onTapDown: (_) => setState(() => _down = true),
               onTapCancel: () => setState(() => _down = false),
               onTapUp: (_) => setState(() => _down = false),
@@ -157,14 +144,8 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
                       child: CustomPaint(
                         size: const Size.square(140),
                         painter: _BlobPainter(
-                          morphRadii(
-                            OrganicShape.cookie9,
-                            OrganicShape.softBurst,
-                            t,
-                          ),
-                          (drop ? cs.onPrimary : cs.primary).withValues(
-                            alpha: 0.12 + t * 0.06,
-                          ),
+                          morphRadii(OrganicShape.cookie9, OrganicShape.softBurst, t),
+                          (drop ? cs.onPrimary : cs.primary).withValues(alpha: 0.12 + t * 0.06),
                         ),
                       ),
                     ),
@@ -172,9 +153,7 @@ class _NewCanvasCardState extends State<CanvasNewCanvasCard> {
                   if (dense)
                     Positioned.fill(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.md,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.md),
                         child: Row(
                           children: [
                             mark(t),
@@ -207,11 +186,7 @@ class _BlobPainter extends CustomPainter {
   final Float64List radii;
   final Color color;
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shapePath(radii, Offset.zero & size),
-    Paint()..color = color,
-  );
+  void paint(Canvas canvas, Size size) => canvas.drawPath(shapePath(radii, Offset.zero & size), Paint()..color = color);
   @override
-  bool shouldRepaint(_BlobPainter o) =>
-      o.color != color || !listEquals(o.radii, radii);
+  bool shouldRepaint(_BlobPainter o) => o.color != color || !listEquals(o.radii, radii);
 }

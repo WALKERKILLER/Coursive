@@ -98,10 +98,7 @@ int compareVersions(String a, String b) {
   (List<String>, List<String>) split(String v) {
     v = v.split('+').first;
     final i = v.indexOf('-');
-    return (
-      (i < 0 ? v : v.substring(0, i)).split('.'),
-      i < 0 ? const <String>[] : v.substring(i + 1).split('.'),
-    );
+    return ((i < 0 ? v : v.substring(0, i)).split('.'), i < 0 ? const <String>[] : v.substring(i + 1).split('.'));
   }
 
   int part(String x, String y) {
@@ -115,7 +112,9 @@ int compareVersions(String a, String b) {
   final (ca, pa) = split(a);
   final (cb, pb) = split(b);
   for (var i = 0; i < 3; i++) {
-    final c = (int.tryParse(i < ca.length ? ca[i] : '0') ?? 0).compareTo(int.tryParse(i < cb.length ? cb[i] : '0') ?? 0);
+    final c = (int.tryParse(i < ca.length ? ca[i] : '0') ?? 0).compareTo(
+      int.tryParse(i < cb.length ? cb[i] : '0') ?? 0,
+    );
     if (c != 0) return c;
   }
   if (pa.isEmpty != pb.isEmpty) return pa.isEmpty ? 1 : -1;
@@ -129,7 +128,9 @@ int compareVersions(String a, String b) {
 /// The channel someone gets before choosing: the one their version is on.
 UpdateChannel channelOf(String version) => version.contains('-') ? UpdateChannel.beta : UpdateChannel.stable;
 
-final _releaseTag = RegExp(r'^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$');
+final _releaseTag = RegExp(
+  r'^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$',
+);
 final _digest = RegExp(r'^sha256:([0-9a-fA-F]{64})$');
 
 /// An asset of release [tag] as GitHub lists it, or null unless it is a
@@ -174,10 +175,7 @@ Release? newerRelease(List releases, String current, {UpdateChannel? channel}) {
       v,
       'https://github.com/$repoSlug/releases/tag/$tag',
       published.toLocal(),
-      [
-        for (final a in (r['assets'] as List? ?? const []).whereType<Map>())
-          ?_asset(a, tag),
-      ],
+      [for (final a in (r['assets'] as List? ?? const []).whereType<Map>()) ?_asset(a, tag)],
       notes: '${r['body'] ?? ''}'.trim(),
       prerelease: pre,
     );
@@ -188,8 +186,12 @@ Release? newerRelease(List releases, String current, {UpdateChannel? channel}) {
 /// GitHub's release list. Metadata comes from GitHub only, never a mirror:
 /// the digests in it are what every download is checked against.
 Future<List> fetchGitHubReleases() async {
-  final r = await http.get(Uri.parse('https://api.github.com/repos/$repoSlug/releases?per_page=30'),
-      headers: {'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 20));
+  final r = await http
+      .get(
+        Uri.parse('https://api.github.com/repos/$repoSlug/releases?per_page=30'),
+        headers: {'Accept': 'application/vnd.github+json'},
+      )
+      .timeout(const Duration(seconds: 20));
   if (r.statusCode != 200) throw HttpException('HTTP ${r.statusCode}');
   return jsonDecode(utf8.decode(r.bodyBytes)) as List;
 }
@@ -212,7 +214,9 @@ List<UpdateRoute> routesFor(Map? state, Uri asset) {
     if (!(m['kinds'] as List? ?? const []).contains('release') || template.contains('{owner}')) continue;
     final via = template.isEmpty
         ? asset
-        : Uri.tryParse(template.replaceAll('{url}', '${asset.scheme}://${asset.host}/$path').replaceAll('{path}', path));
+        : Uri.tryParse(
+            template.replaceAll('{url}', '${asset.scheme}://${asset.host}/$path').replaceAll('{path}', path),
+          );
     if (via == null || via.scheme != 'https') continue;
     routes.add(UpdateRoute('${m['id']}', '${m['name']}', via));
   }
@@ -241,13 +245,17 @@ const _sample = 64 * 1024;
 /// A client whose connections give up after [connect]: an abort cannot
 /// stop a connection that is still being made, and a poisoned address
 /// would otherwise hold it for minutes.
-http.Client updateClient({Duration connect = const Duration(seconds: 8)}) => IOClient(HttpClient()..connectionTimeout = connect);
+http.Client updateClient({Duration connect = const Duration(seconds: 8)}) =>
+    IOClient(HttpClient()..connectionTimeout = connect);
 
 /// Reads the first 64 KiB of [asset] through [route] within 8 s. A mirror
 /// passes when the bytes it sends are the right part of a file of the
 /// right size.
-Future<RouteProbe> probeRoute(http.Client client, UpdateRoute route, ReleaseAsset asset) =>
-    _probeRoute(client, route, asset).timeout(const Duration(seconds: 10), onTimeout: () => const RouteProbe(error: 'timeout'));
+Future<RouteProbe> probeRoute(http.Client client, UpdateRoute route, ReleaseAsset asset) => _probeRoute(
+  client,
+  route,
+  asset,
+).timeout(const Duration(seconds: 10), onTimeout: () => const RouteProbe(error: 'timeout'));
 
 Future<RouteProbe> _probeRoute(http.Client client, UpdateRoute route, ReleaseAsset asset) async {
   final abort = Completer<void>();
@@ -278,7 +286,13 @@ Future<RouteProbe> _probeRoute(http.Client client, UpdateRoute route, ReleaseAss
     return const RouteProbe(error: 'timeout');
   } catch (e) {
     final message = '$e';
-    return RouteProbe(error: message.contains('timed out') ? 'timeout' : e is SocketException || e is http.ClientException ? 'unreachable' : message);
+    return RouteProbe(
+      error: message.contains('timed out')
+          ? 'timeout'
+          : e is SocketException || e is http.ClientException
+          ? 'unreachable'
+          : message,
+    );
   } finally {
     deadline.cancel();
     if (!abort.isCompleted) abort.complete();
@@ -437,16 +451,18 @@ class AppUpdater extends ChangeNotifier {
       if (generation != _generation) return null;
       await _sp?.setInt('update.lastCheck', DateTime.now().millisecondsSinceEpoch);
       if (generation != _generation) return null;
-      if (r?.version != known || previous?.sha256 != r?.installer?.sha256 ||
-          previous?.url != r?.installer?.url || previous?.size != r?.installer?.size) {
+      if (r?.version != known ||
+          previous?.sha256 != r?.installer?.sha256 ||
+          previous?.url != r?.installer?.url ||
+          previous?.size != r?.installer?.size) {
         _reset();
         release = r;
       }
       phase = r == null
           ? UpdatePhase.latest
           : file != null
-              ? UpdatePhase.ready
-              : UpdatePhase.available;
+          ? UpdatePhase.ready
+          : UpdatePhase.available;
       notifyListeners();
       if (r?.installer != null && probes.isEmpty) unawaited(probe());
       return r;
@@ -525,12 +541,18 @@ class AppUpdater extends ChangeNotifier {
   /// The routes a download tries: the picked one, then those that passed
   /// the speed test, fastest first, then the rest.
   List<UpdateRoute> get order {
-    int rank(UpdateRoute r) => r.id == pinned ? 0 : (probes[r.id]?.ok ?? false) ? 1 : probes[r.id] == null ? 2 : 3;
+    int rank(UpdateRoute r) => r.id == pinned
+        ? 0
+        : (probes[r.id]?.ok ?? false)
+        ? 1
+        : probes[r.id] == null
+        ? 2
+        : 3;
     Duration took(UpdateRoute r) => probes[r.id]?.took ?? Duration.zero;
     return [...routes]..sort((a, b) {
-        final c = rank(a).compareTo(rank(b));
-        return c != 0 ? c : took(a).compareTo(took(b));
-      });
+      final c = rank(a).compareTo(rank(b));
+      return c != 0 ? c : took(a).compareTo(took(b));
+    });
   }
 
   /// The route a download would take first.
@@ -604,10 +626,15 @@ class AppUpdater extends ChangeNotifier {
   Future<void> _fetch(http.Client client, UpdateRoute route, ReleaseAsset asset, File part, Future<void> abort) async {
     final expired = Completer<void>();
     final req = http.AbortableRequest('GET', route.url, abortTrigger: Future.any([abort, expired.future]));
-    final res = await client.send(req).timeout(const Duration(seconds: 30), onTimeout: () {
-      expired.complete();
-      throw TimeoutException('response headers');
-    });
+    final res = await client
+        .send(req)
+        .timeout(
+          const Duration(seconds: 30),
+          onTimeout: () {
+            expired.complete();
+            throw TimeoutException('response headers');
+          },
+        );
     if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
     if (res.contentLength != null && res.contentLength != asset.size) throw const FormatException('size');
     final sink = part.openWrite();

@@ -12,16 +12,8 @@ StudyStroke fitConnector(StudyStroke s, [String? expected]) {
   if (path.length == 2) path.insert(1, (path.first + path.last) / 2);
   final shape = recognizeStudyShape(path);
   if (shape == null ||
-      (expected != null &&
-          shape.kind != expected &&
-          !(expected == 'ellipse' && shape.kind == 'circle')) ||
-      !const {
-        'arrow',
-        'rectangle',
-        'ellipse',
-        'circle',
-        'line',
-      }.contains(shape.kind)) {
+      (expected != null && shape.kind != expected && !(expected == 'ellipse' && shape.kind == 'circle')) ||
+      !const {'arrow', 'rectangle', 'ellipse', 'circle', 'line'}.contains(shape.kind)) {
     return smoothInk(s);
   }
   final points = shape.points.toList();
@@ -37,40 +29,28 @@ StudyStroke fitConnector(StudyStroke s, [String? expected]) {
   }
   return s.withPoints([
     for (final (i, p) in points.indexed)
-      InkPoint(
-        p,
-        s
-            .points[(i * (s.points.length - 1) / (points.length - 1)).round()]
-            .pressure,
-      ),
+      InkPoint(p, s.points[(i * (s.points.length - 1) / (points.length - 1)).round()].pressure),
   ]);
 }
 
 Rect pathBounds(Iterable<Offset> points) {
   final first = points.first;
-  return points.fold(
-    Rect.fromPoints(first, first),
-    (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
-  );
+  return points.fold(Rect.fromPoints(first, first), (r, p) => r.expandToInclude(Rect.fromPoints(p, p)));
 }
 
-Rect sampleBounds(List<StudyStroke> strokes) =>
-    pathBounds(strokes.expand((s) => s.points.map((v) => v.p)));
+Rect sampleBounds(List<StudyStroke> strokes) => pathBounds(strokes.expand((s) => s.points.map((v) => v.p)));
 
 /// Compare a normalized occupancy grid in both directions, including the
 /// segments between recorded samples. Reject a missing radical or a candidate
 /// whose contours disagree even if the reader reports high confidence.
 bool resembles(List<StudyStroke> source, List<List<Offset>> paths, bool han) {
-  if (paths.isEmpty ||
-      paths.any((p) => p.isEmpty) ||
-      paths.length != source.length) {
+  if (paths.isEmpty || paths.any((p) => p.isEmpty) || paths.length != source.length) {
     return false;
   }
   final raw = [
     for (final s in source) [for (final v in s.points) v.p],
   ];
-  final a = pathBounds(raw.expand((p) => p)),
-      b = pathBounds(paths.expand((p) => p));
+  final a = pathBounds(raw.expand((p) => p)), b = pathBounds(paths.expand((p) => p));
   if (a.longestSide < source.first.width * 1.5 || b.longestSide == 0) {
     return false;
   }
@@ -98,17 +78,7 @@ bool resembles(List<StudyStroke> source, List<List<Offset>> paths, bool han) {
   bool matches(Set<int> left, Set<int> right) {
     var matches = 0;
     for (final p in left) {
-      if (const [
-        -33,
-        -32,
-        -31,
-        -1,
-        0,
-        1,
-        31,
-        32,
-        33,
-      ].any((v) => right.contains(p + v))) {
+      if (const [-33, -32, -31, -1, 0, 1, 31, 32, 33].any((v) => right.contains(p + v))) {
         matches++;
       }
     }
@@ -137,9 +107,7 @@ bool resembles(List<StudyStroke> source, List<List<Offset>> paths, bool han) {
     final chord = (end - start).distance, template = (v - u).distance;
     if ((chord - template).abs() > math.max(.085, template * .22)) return false;
     final dx = v - u, dy = end - start;
-    if (chord > .1 &&
-        template > .1 &&
-        dx.dx * dy.dx + dx.dy * dy.dy < .6 * chord * template) {
+    if (chord > .1 && template > .1 && dx.dx * dy.dx + dx.dy * dy.dy < .6 * chord * template) {
       return false;
     }
   }
@@ -147,19 +115,11 @@ bool resembles(List<StudyStroke> source, List<List<Offset>> paths, bool han) {
 }
 
 /// One native pen contact per verified centerline.
-List<StudyStroke> sampleGlyph(
-  List<List<Offset>> paths,
-  Rect target,
-  List<StudyStroke> ink,
-) {
+List<StudyStroke> sampleGlyph(List<List<Offset>> paths, Rect target, List<StudyStroke> ink) {
   final bounds = pathBounds(paths.expand((p) => p));
   Offset map(Offset p) => Offset(
-    bounds.width == 0
-        ? target.center.dx
-        : target.left + (p.dx - bounds.left) * target.width / bounds.width,
-    bounds.height == 0
-        ? target.center.dy
-        : target.top + (p.dy - bounds.top) * target.height / bounds.height,
+    bounds.width == 0 ? target.center.dx : target.left + (p.dx - bounds.left) * target.width / bounds.width,
+    bounds.height == 0 ? target.center.dy : target.top + (p.dy - bounds.top) * target.height / bounds.height,
   );
   final result = <StudyStroke>[];
   for (final (i, path) in paths.indexed) {
@@ -167,21 +127,16 @@ List<StudyStroke> sampleGlyph(
     final samples = <Offset>[map(path.first)];
     for (final p in path.skip(1)) {
       final from = samples.last, to = map(p);
-      final count = ((to - from).distance / math.max(1, pen.width * 1.3))
-          .ceil()
-          .clamp(2, 24);
+      final count = ((to - from).distance / math.max(1, pen.width * 1.3)).ceil().clamp(2, 24);
       for (var n = 1; n <= count; n++) {
         samples.add(Offset.lerp(from, to, n / count)!);
       }
     }
-    final mean =
-        pen.points.fold<double>(0, (sum, p) => sum + p.pressure) /
-        pen.points.length;
+    final mean = pen.points.fold<double>(0, (sum, p) => sum + p.pressure) / pen.points.length;
     final points = <InkPoint>[];
     for (final (j, p) in samples.indexed) {
       final t = j / math.max(1, samples.length - 1);
-      final envelope =
-          .48 + .65 * math.pow(math.sin(t * math.pi).abs(), .55) - .15 * t;
+      final envelope = .48 + .65 * math.pow(math.sin(t * math.pi).abs(), .55) - .15 * t;
       points.add(InkPoint(p, (mean * envelope).clamp(.08, 1.0)));
     }
     result.add(pen.withPoints(points));
@@ -199,9 +154,7 @@ class InkContact {
     final result = <InkContact>[];
     for (final s in ink) {
       final prev = result.lastOrNull?.chunks.last;
-      if (prev != null &&
-          prev.gesture == s.gesture &&
-          prev.points.last.p == s.points.first.p) {
+      if (prev != null && prev.gesture == s.gesture && prev.points.last.p == s.points.first.p) {
         result.last.chunks.add(s);
       } else {
         result.add(InkContact(s));
@@ -212,10 +165,7 @@ class InkContact {
 
   late final stroke = chunks.length == 1
       ? chunks.first
-      : chunks.first.withPoints([
-          ...chunks.first.points,
-          for (final s in chunks.skip(1)) ...s.points.skip(1),
-        ]);
+      : chunks.first.withPoints([...chunks.first.points, for (final s in chunks.skip(1)) ...s.points.skip(1)]);
 
   Iterable<StudyStroke> split(StudyStroke line) sync* {
     final pts = line.points;
@@ -239,8 +189,7 @@ class InkContact {
       samples.add(prev.last);
     }
     for (final (i, chunk) in chunks.indexed) {
-      final from = i * (samples.length - 1) ~/ n,
-          to = (i + 1) * (samples.length - 1) ~/ n;
+      final from = i * (samples.length - 1) ~/ n, to = (i + 1) * (samples.length - 1) ~/ n;
       yield chunk.withPoints(samples.sublist(from, to + 1));
     }
   }

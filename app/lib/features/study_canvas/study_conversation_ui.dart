@@ -40,8 +40,7 @@ mixin StudyModules on DrawerBase {
       },
       'object_pages': {
         for (final card in document!.cards)
-          if (selected.contains(card.id) && document!.visible(card.layer) && card.type == 'pdfdoc')
-            card.id: card.page,
+          if (selected.contains(card.id) && document!.visible(card.layer) && card.type == 'pdfdoc') card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
       'video_ms': widget.playheadMs,
@@ -181,10 +180,7 @@ mixin StudyModules on DrawerBase {
             ? data['paper_color'] as int
             : 0xffffffff;
         canvasScope.bars.dockSmall = data['pens_small'] == true;
-        canvasScope.tools.penPlacement = StudyDockPlacement.parse(
-          data['pens'],
-          canvasScope.tools.penPlacement,
-        );
+        canvasScope.tools.penPlacement = StudyDockPlacement.parse(data['pens'], canvasScope.tools.penPlacement);
         canvasScope.tools.aiPlacement = StudyDockPlacement.parse(data['ai'], canvasScope.tools.aiPlacement);
       });
     } catch (_) {
@@ -219,9 +215,7 @@ mixin StudyModules on DrawerBase {
           if (!widget.standalone)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, 'lecture'),
-              child: Text(
-                document!.cards.any((c) => c.type == 'lecture') ? '定位当前课程视频' : l10n.studyAddLectureCard,
-              ),
+              child: Text(document!.cards.any((c) => c.type == 'lecture') ? '定位当前课程视频' : l10n.studyAddLectureCard),
             ),
           SimpleDialogOption(onPressed: () => Navigator.pop(c, 'import'), child: const Text('导入本地视频')),
           SimpleDialogOption(onPressed: () => Navigator.pop(c, 'course'), child: const Text('从课程资料选择视频')),

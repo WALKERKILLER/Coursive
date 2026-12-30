@@ -1,6 +1,17 @@
 import { extname, isAbsolute, normalize, sep } from "node:path";
 import { problems, requirement, hostSupportsApi, SLOT_TARGETS, trimDotSlash } from "../plugin-manifest.mjs";
-import { HOST_API_VERSION, PERMISSIONS, CATEGORIES, SURFACES, bad, ID, RESERVED, NAME, SEMVER, MAX_VIEW_BYTES } from "./policy.mjs";
+import {
+	HOST_API_VERSION,
+	PERMISSIONS,
+	CATEGORIES,
+	SURFACES,
+	bad,
+	ID,
+	RESERVED,
+	NAME,
+	SEMVER,
+	MAX_VIEW_BYTES,
+} from "./policy.mjs";
 
 // ---- versions ----
 
@@ -11,12 +22,14 @@ const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 export function compareVersions(a, b) {
 	const core = cmp(parts(a) ?? [0, 0, 0], parts(b) ?? [0, 0, 0]);
 	if (core) return core;
-	const tags = v => v.slice(v.indexOf("-") + 1).split(".");
+	const tags = (v) => v.slice(v.indexOf("-") + 1).split(".");
 	if (!a.includes("-") || !b.includes("-")) return Number(b.includes("-")) - Number(a.includes("-"));
-	const x = tags(a), y = tags(b);
+	const x = tags(a),
+		y = tags(b);
 	for (let i = 0; i < Math.min(x.length, y.length); i++) {
 		if (x[i] === y[i]) continue;
-		const left = /^\d+$/.test(x[i]), right = /^\d+$/.test(y[i]);
+		const left = /^\d+$/.test(x[i]),
+			right = /^\d+$/.test(y[i]);
 		if (left !== right) return left ? -1 : 1;
 		if (left) return BigInt(x[i]) < BigInt(y[i]) ? -1 : 1;
 		return x[i] < y[i] ? -1 : 1;
@@ -35,20 +48,32 @@ export const list = (v, what) => {
 	return v;
 };
 const relPath = (p, what) => {
-	if (typeof p !== "string" || !p || isAbsolute(p) || /^[A-Za-z]:/.test(p) || p.includes("\\") || p.split(/[\\/]/).includes("..")) throw bad(`${what} 应为插件目录内的相对路径`);
+	if (
+		typeof p !== "string" ||
+		!p ||
+		isAbsolute(p) ||
+		/^[A-Za-z]:/.test(p) ||
+		p.includes("\\") ||
+		p.split(/[\\/]/).includes("..")
+	)
+		throw bad(`${what} 应为插件目录内的相对路径`);
 	return normalize(p);
 };
 
 /** Validates a settings schema (the JSON Schema subset in the spec). */
 export function validateSettingsSchema(schema) {
 	if (schema === undefined) return { type: "object", properties: {} };
-	if (schema?.type !== "object" || typeof schema.properties !== "object") throw bad("settings 应为 {type: object, properties}");
+	if (schema?.type !== "object" || typeof schema.properties !== "object")
+		throw bad("settings 应为 {type: object, properties}");
 	for (const [key, p] of Object.entries(schema.properties)) {
 		if (!NAME.test(key)) throw bad(`设置项名 ${key} 无效`);
 		if (p.secret) throw bad("暂不支持 secret 设置项");
-		if (!["string", "number", "integer", "boolean", "array"].includes(p.type)) throw bad(`设置项 ${key} 的 type 不受支持`);
-		if (p.type === "array" && !["string", "number", "integer"].includes(p.items?.type)) throw bad(`设置项 ${key} 的 items.type 不受支持`);
-		if (p.format && !["port", "path"].includes(p.format) && !["port", "path"].includes(p.items?.format)) throw bad(`设置项 ${key} 的 format 不受支持`);
+		if (!["string", "number", "integer", "boolean", "array"].includes(p.type))
+			throw bad(`设置项 ${key} 的 type 不受支持`);
+		if (p.type === "array" && !["string", "number", "integer"].includes(p.items?.type))
+			throw bad(`设置项 ${key} 的 items.type 不受支持`);
+		if (p.format && !["port", "path"].includes(p.format) && !["port", "path"].includes(p.items?.format))
+			throw bad(`设置项 ${key} 的 format 不受支持`);
 		if (p.enum && !Array.isArray(p.enum)) throw bad(`设置项 ${key} 的 enum 应为数组`);
 		str(p.title ?? key, 24, `设置项 ${key} 的 title`);
 	}
@@ -68,8 +93,10 @@ function checkValue(p, v, key) {
 		case "number":
 		case "integer":
 			if (typeof v !== "number" || !Number.isFinite(v) || (p.type === "integer" && !Number.isInteger(v))) throw fail();
-			if ((p.minimum !== undefined && v < p.minimum) || (p.maximum !== undefined && v > p.maximum)) throw bad(`「${p.title ?? key}」应在 ${p.minimum ?? "-∞"}–${p.maximum ?? "∞"} 之间`);
-			if (p.format === "port" && !(Number.isInteger(v) && v >= 1 && v <= 65535)) throw bad(`「${p.title ?? key}」应为 1–65535 的端口`);
+			if ((p.minimum !== undefined && v < p.minimum) || (p.maximum !== undefined && v > p.maximum))
+				throw bad(`「${p.title ?? key}」应在 ${p.minimum ?? "-∞"}–${p.maximum ?? "∞"} 之间`);
+			if (p.format === "port" && !(Number.isInteger(v) && v >= 1 && v <= 65535))
+				throw bad(`「${p.title ?? key}」应为 1–65535 的端口`);
 			break;
 		case "array":
 			if (!Array.isArray(v) || v.length > 32) throw fail();
@@ -94,13 +121,15 @@ export function applySettings(schema, input = {}, old = {}) {
 export function validateManifest(pkg) {
 	const m = pkg?.coursive;
 	if (!m || typeof m !== "object") throw bad("package.json 缺少 coursive 字段");
-	if(!("api" in m))throw Object.assign(bad("不支持旧版插件，请安装声明 coursive.api 的 v3 版本"), {incompatible:true});
+	if (!("api" in m))
+		throw Object.assign(bad("不支持旧版插件，请安装声明 coursive.api 的 v3 版本"), { incompatible: true });
 	return manifestV3(pkg);
 }
 
 /** Common package metadata checked by the host. */
 function basics(pkg, m) {
-	if (!ID.test(m.id ?? "") || RESERVED.has(m.id)) throw bad("id 应为 2–32 位小写字母、数字或 -，以字母开头，且不能是保留名");
+	if (!ID.test(m.id ?? "") || RESERVED.has(m.id))
+		throw bad("id 应为 2–32 位小写字母、数字或 -，以字母开头，且不能是保留名");
 	if (!SEMVER.test(pkg.version ?? "")) throw bad("version 应为 semver，例如 1.0.0");
 	const permissions = list(m.permissions, "permissions");
 	for (const p of permissions) {
@@ -164,10 +193,12 @@ function manifestV3(pkg) {
 	const first = problems(pkg)[0];
 	if (first) throw bad(`${first.path}：${first.message}${first.hint ? `。${first.hint}` : ""}`);
 	const m = pkg.coursive;
-	if (!hostSupportsApi(m.api, HOST_API_VERSION)) throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
+	if (!hostSupportsApi(m.api, HOST_API_VERSION))
+		throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
 	const base = basics(pkg, m);
 	const runtime = list(m.runtime, "runtime");
-	for (const r of runtime) if (r.kind !== "pi" && !r.optional) throw bad(`此版本不能运行 ${r.kind} 运行时；去掉它，或标为 optional`);
+	for (const r of runtime)
+		if (r.kind !== "pi" && !r.optional) throw bad(`此版本不能运行 ${r.kind} 运行时；去掉它，或标为 optional`);
 	const pis = runtime.filter((r) => r.kind === "pi");
 	if (pis.length > 1) throw bad("只能声明一个 pi 运行时");
 	const pi = pis[0];
@@ -191,9 +222,12 @@ function manifestV3(pkg) {
 	const actions = group("actions").map((e) => {
 		const action = e.action ?? e.id;
 		if (!NAME.test(action)) throw bad(`actions「${e.id}」的 action 应为小写字母、数字或 _`);
-		if (e.surface !== undefined && !SURFACES.includes(e.surface)) throw bad(`actions「${e.id}」的 surface 应为 ${SURFACES.join("、")} 之一`);
-		if (e.permission !== undefined && !base.permissions.includes(e.permission)) throw bad(`actions「${e.id}」需要的权限 ${e.permission} 没有在 permissions 中声明`);
-		if (e.write !== undefined && typeof e.write !== "boolean") throw bad(`actions「${e.id}」的 write 应为 true 或 false`);
+		if (e.surface !== undefined && !SURFACES.includes(e.surface))
+			throw bad(`actions「${e.id}」的 surface 应为 ${SURFACES.join("、")} 之一`);
+		if (e.permission !== undefined && !base.permissions.includes(e.permission))
+			throw bad(`actions「${e.id}」需要的权限 ${e.permission} 没有在 permissions 中声明`);
+		if (e.write !== undefined && typeof e.write !== "boolean")
+			throw bad(`actions「${e.id}」的 write 应为 true 或 false`);
 		if (e.write && e.permission !== "library.write") throw bad(`写入动作「${e.id}」需要声明 permission: library.write`);
 		return {
 			id: e.id,
@@ -208,7 +242,14 @@ function manifestV3(pkg) {
 	});
 	const actionIds = new Set(actions.map((a) => a.id));
 	const document = (d, what) => {
-		if (!d || typeof d !== "object" || Array.isArray(d) || d.schemaVersion !== 1 || !d.body || typeof d.body !== "object") {
+		if (
+			!d ||
+			typeof d !== "object" ||
+			Array.isArray(d) ||
+			d.schemaVersion !== 1 ||
+			!d.body ||
+			typeof d.body !== "object"
+		) {
 			throw bad(`${what} 需要 document：{schemaVersion: 1, body: {…}}`);
 		}
 		if (Buffer.byteLength(JSON.stringify(d)) > MAX_VIEW_BYTES) throw bad(`${what} 的 document 过大`);
@@ -220,14 +261,24 @@ function manifestV3(pkg) {
 	// cannot render.
 	const webFile = (p, ext, what) => {
 		const path = relPath(typeof p === "string" ? trimDotSlash(p) : p, `${what}（${web}/ 目录内）`);
-		if (!path.startsWith(`${web}${sep}`) || extname(path) !== ext) throw bad(`${what} 应为 ${web}/ 目录内的 ${ext} 文件`);
+		if (!path.startsWith(`${web}${sep}`) || extname(path) !== ext)
+			throw bad(`${what} 应为 ${web}/ 目录内的 ${ext} 文件`);
 		return path.split(sep).join("/");
 	};
 	const pages = group("pages").map((e) => {
 		const renderer = e.renderer ?? "declarative";
-		const head = { id: e.id, title: str(e.title, 16, `pages「${e.id}」的 title`), icon: iconName(e.icon), renderer, order: e.order ?? 100 };
+		const head = {
+			id: e.id,
+			title: str(e.title, 16, `pages「${e.id}」的 title`),
+			icon: iconName(e.icon),
+			renderer,
+			order: e.order ?? 100,
+		};
 		if (renderer === "web-ui") {
-			if (!web) throw bad(`pages「${e.id}」使用 web-ui，需要声明 web-ui 运行时：{kind: "web-ui", entry: "<资源目录>", optional: true}`);
+			if (!web)
+				throw bad(
+					`pages「${e.id}」使用 web-ui，需要声明 web-ui 运行时：{kind: "web-ui", entry: "<资源目录>", optional: true}`,
+				);
 			return {
 				...head,
 				entry: webFile(e.entry, ".js", `pages「${e.id}」的 entry`),
@@ -236,20 +287,36 @@ function manifestV3(pkg) {
 			};
 		}
 		if (renderer !== "declarative") throw bad(`pages「${e.id}」的 renderer ${renderer} 在此版本中不可用`);
-		if (e.entry !== undefined || e.styles !== undefined) throw bad(`pages「${e.id}」的 entry 和 styles 只属于 web-ui 页面`);
+		if (e.entry !== undefined || e.styles !== undefined)
+			throw bad(`pages「${e.id}」的 entry 和 styles 只属于 web-ui 页面`);
 		return { ...head, document: document(e.document, `pages「${e.id}」`) };
 	});
 	const slots = group("slots").map((e) => {
 		const mode = SLOT_TARGETS[e.target];
 		if (!mode) throw bad(`slots「${e.id}」的 target 应为 ${Object.keys(SLOT_TARGETS).join("、")} 之一`);
-		if (e.mode !== undefined && e.mode !== mode) throw bad(`插槽 ${e.target} 的模式是 ${mode}，slots「${e.id}」写的是 ${e.mode}`);
+		if (e.mode !== undefined && e.mode !== mode)
+			throw bad(`插槽 ${e.target} 的模式是 ${mode}，slots「${e.id}」写的是 ${e.mode}`);
 		if (e.priority !== undefined && !Number.isInteger(e.priority)) throw bad(`slots「${e.id}」的 priority 应为整数`);
-		return { id: e.id, target: e.target, mode, ...(mode === "keyed" ? { key: `${m.id}/${e.id}` } : {}), order: e.order ?? 100, priority: e.priority ?? 0, document: document(e.document, `slots「${e.id}」`) };
+		return {
+			id: e.id,
+			target: e.target,
+			mode,
+			...(mode === "keyed" ? { key: `${m.id}/${e.id}` } : {}),
+			order: e.order ?? 100,
+			priority: e.priority ?? 0,
+			document: document(e.document, `slots「${e.id}」`),
+		};
 	});
 	const pageIds = new Set(pages.map((p) => p.id));
 	const navigation = group("navigation").map((e) => {
 		if (!pageIds.has(e.page)) throw bad(`navigation「${e.id}」指向不存在的页面 ${e.page}`);
-		return { id: e.id, title: str(e.title, 16, `navigation「${e.id}」的 title`), icon: iconName(e.icon), page: e.page, order: e.order ?? 100 };
+		return {
+			id: e.id,
+			title: str(e.title, 16, `navigation「${e.id}」的 title`),
+			icon: iconName(e.icon),
+			page: e.page,
+			order: e.order ?? 100,
+		};
 	});
 	return {
 		...base,
@@ -259,7 +326,9 @@ function manifestV3(pkg) {
 		skills: list(pi?.skills, "runtime.skills").map((p) => relPath(trimDotSlash(p), "runtime.skills")),
 		web: web && web.split(sep).join("/"),
 		views,
-		requires: list(m.requires, "requires").map(requirement).map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
+		requires: list(m.requires, "requires")
+			.map(requirement)
+			.map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
 		provides: list(m.provides, "provides").map((x) => ({ service: x.service, version: x.version })),
 		contributes: { noteViews: [], actions, exporters: [], pages, blocks: [], slots, navigation },
 	};
@@ -267,13 +336,16 @@ function manifestV3(pkg) {
 
 /** An action's parameter shape: the one the daemon's action bridge checks. */
 function actionParams(p, id) {
-	if (!p || typeof p !== "object" || Array.isArray(p)) throw bad(`actions「${id}」的 params 应为 {required, properties, additional}`);
+	if (!p || typeof p !== "object" || Array.isArray(p))
+		throw bad(`actions「${id}」的 params 应为 {required, properties, additional}`);
 	const properties = p.properties ?? {};
 	for (const [k, t] of Object.entries(properties)) {
-		if (!NAME.test(k) || !PARAM_TYPES.includes(t)) throw bad(`actions「${id}」的参数 ${k} 的类型应为 ${PARAM_TYPES.join("、")} 之一`);
+		if (!NAME.test(k) || !PARAM_TYPES.includes(t))
+			throw bad(`actions「${id}」的参数 ${k} 的类型应为 ${PARAM_TYPES.join("、")} 之一`);
 	}
 	const required = list(p.required, `actions「${id}」的 params.required`);
-	for (const k of required) if (!(k in properties)) throw bad(`actions「${id}」的必填参数 ${k} 没有在 properties 中声明`);
+	for (const k of required)
+		if (!(k in properties)) throw bad(`actions「${id}」的必填参数 ${k} 没有在 properties 中声明`);
 	return { required, properties, additional: p.additional === true };
 }
 
@@ -301,7 +373,11 @@ export const publicManifest = (m) => ({
 	homepage: m.homepage,
 	categories: m.categories,
 	views: m.views,
-	permissions: m.permissions.map((p) => ({ id: p, label: PERMISSIONS[p], ...(p === "exec" ? { detail: m.exec.join("、") } : p === "network" ? { detail: m.hosts.join("、") } : {}) })),
+	permissions: m.permissions.map((p) => ({
+		id: p,
+		label: PERMISSIONS[p],
+		...(p === "exec" ? { detail: m.exec.join("、") } : p === "network" ? { detail: m.hosts.join("、") } : {}),
+	})),
 	settings: m.settings,
 	examples: m.examples,
 	requires: m.requires,

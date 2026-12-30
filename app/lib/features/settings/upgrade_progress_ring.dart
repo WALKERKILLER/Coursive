@@ -18,10 +18,7 @@ class UpgradeProgressRing extends StatefulWidget {
 }
 
 class _HeroState extends State<UpgradeProgressRing> with TickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 28),
-  );
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 28));
   late final AnimationController _morph = AnimationController(vsync: this, duration: Motion.long4, value: 1);
   late OrganicShape _from = widget.shape, _to = widget.shape;
 
@@ -152,10 +149,5 @@ class _HeroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HeroPainter o) =>
-      o.progress != progress ||
-      o.from != from ||
-      o.to != to ||
-      o.fill != fill ||
-      o.ring != ring ||
-      o.track != track;
+      o.progress != progress || o.from != from || o.to != to || o.fill != fill || o.ring != ring || o.track != track;
 }

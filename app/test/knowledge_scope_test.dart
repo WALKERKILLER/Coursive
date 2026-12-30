@@ -37,9 +37,7 @@ class _App extends AppState {
 }
 
 void main() {
-  testWidgets('the sync scope picks courses and leaves out transcripts', (
-    t,
-  ) async {
+  testWidgets('the sync scope picks courses and leaves out transcripts', (t) async {
     await t.binding.setSurfaceSize(const Size(900, 1400));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final api = _Api();
@@ -57,19 +55,14 @@ void main() {
         ],
         child: MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: KnowledgeSettings(settings: settings),
-            ),
+            body: SingleChildScrollView(child: KnowledgeSettings(settings: settings)),
           ),
         ),
       ),
     );
     await t.pumpAndSettle();
     // Connections come first, then what they carry.
-    expect(
-      t.getTopLeft(find.text('Obsidian')).dy,
-      lessThan(t.getTopLeft(find.text(l10n.knowledgeScopeTitle)).dy),
-    );
+    expect(t.getTopLeft(find.text('Obsidian')).dy, lessThan(t.getTopLeft(find.text(l10n.knowledgeScopeTitle)).dy));
     expect(find.text(l10n.knowledgeScopeAll), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('knowledge-scope-courses')));

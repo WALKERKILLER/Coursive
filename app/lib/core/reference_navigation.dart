@@ -19,10 +19,4 @@ void openRef(
   String lectureId = '',
   ValueChanged<TimeRef>? onSeek,
   void Function(String, int)? onPlay,
-}) => context.read<OpenReference>()(
-  context,
-  ref,
-  lectureId: lectureId,
-  onSeek: onSeek,
-  onPlay: onPlay,
-);
+}) => context.read<OpenReference>()(context, ref, lectureId: lectureId, onSeek: onSeek, onPlay: onPlay);

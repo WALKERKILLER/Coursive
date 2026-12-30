@@ -44,10 +44,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
   @override
   void didUpdateWidget(UnifiedResults old) {
     super.didUpdateWidget(old);
-    if (old.api != widget.api ||
-        old.query != widget.query ||
-        old.canvas != widget.canvas ||
-        old.pack != widget.pack) {
+    if (old.api != widget.api || old.query != widget.query || old.canvas != widget.canvas || old.pack != widget.pack) {
       schedule();
     }
   }
@@ -94,13 +91,11 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       case 'card':
         final canvas = h['canvas_id'] as String;
         final summary = await widget.api.canvasSummary(canvas);
-        if (mounted) await openCanvasSummary(context, summary, initialCardId:h['card_id'] as String?);
+        if (mounted) await openCanvasSummary(context, summary, initialCardId: h['card_id'] as String?);
       case 'note':
         Navigator.push(
           context,
-          MaterialPageRoute<void>(
-            builder: (_) => MarkdownMaterialPage.note(h['note_id'] as String?),
-          ),
+          MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note(h['note_id'] as String?)),
         );
       case 'transcript':
         seekOrOpenMs(context, h['lecture_id'] as String, h['start_ms'] as int? ?? 0);
@@ -111,10 +106,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
 
   Widget row(Map h) {
     final (icon, kind) = switch (h['kind']) {
-      'card' => (
-        Icons.gesture,
-        l10n.searchKindCard(h['canvas_title'] as String? ?? ''),
-      ),
+      'card' => (Icons.gesture, l10n.searchKindCard(h['canvas_title'] as String? ?? '')),
       'transcript' => (Icons.subtitles_outlined, l10n.searchKindTranscript),
       'note' => (Icons.edit_note, l10n.searchKindNote),
       _ => (Icons.description_outlined, l10n.searchKindCourseware),
@@ -124,26 +116,19 @@ class _UnifiedResultsState extends State<UnifiedResults> {
     final snippet = (h['snippet'] as String? ?? '').trim();
     return ListTile(
       leading: Icon(icon),
-      title: Text(
-        h['title'] as String? ?? '',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text(h['title'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Wrap(
         spacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Chip(
             label: Text(
-              h['kind'] == 'courseware' && filename.isNotEmpty
-                  ? filename
-                  : kind,
+              h['kind'] == 'courseware' && filename.isNotEmpty ? filename : kind,
               overflow: TextOverflow.ellipsis,
             ),
             visualDensity: VisualDensity.compact,
           ),
-          if (snippet.isNotEmpty)
-            Text(snippet, maxLines: 2, overflow: TextOverflow.ellipsis),
+          if (snippet.isNotEmpty) Text(snippet, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
       onTap: () => open(h),
@@ -154,10 +139,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (error != null) {
-      return ErrorState(
-        error: UserFacingError(l10n.shelfSearchFailed),
-        onRetry: () => setState(schedule),
-      );
+      return ErrorState(error: UserFacingError(l10n.shelfSearchFailed), onRetry: () => setState(schedule));
     }
     if (hits.isEmpty && widget.hasCourseMatches) return const SizedBox.shrink();
     if (hits.isEmpty) return Center(child: Text(l10n.readerNoMatches));

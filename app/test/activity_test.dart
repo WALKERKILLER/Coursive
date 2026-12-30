@@ -34,7 +34,13 @@ void main() {
     });
 
     test('tooltip lists minutes, kinds and counts', () {
-      final d = ActivityDay({'date': '2026-10-14', 'minutes': 42, 'by_kind': {'watch': 1800, 'read': 720}, 'asks': 2, 'notes_created': 1});
+      final d = ActivityDay({
+        'date': '2026-10-14',
+        'minutes': 42,
+        'by_kind': {'watch': 1800, 'read': 720},
+        'asks': 2,
+        'notes_created': 1,
+      });
       final (title, lines) = d.tooltip(DateTime(2026, 10, 14));
       expect(title, startsWith('10月14日'));
       expect(lines, ['学习 42 分钟', '看课 30 · 阅读 12', '提问 2 次 · 笔记 1 篇']);
@@ -98,7 +104,13 @@ void main() {
       ActivityTracker.instance = t;
       addTearDown(() => ActivityTracker.instance = null);
       final note = Note({'id': 'n1', 'title': '第一讲', 'body': '# 栈\n\n后进先出。', 'lecture_id': 'L1', 'path': 'c/n1.md'});
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: NoteInlineReader(note: note, onBack: () {}, onEdit: () {}))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NoteInlineReader(note: note, onBack: () {}, onEdit: () {}),
+          ),
+        ),
+      );
       advance(30);
       expect(t.pendingSeconds, isEmpty); // nothing before the first interaction
       await tester.tap(find.text('后进先出。'));
@@ -112,13 +124,17 @@ void main() {
     var now = DateTime(2026, 10, 14, 9);
     final sent = <Map<String, Object>>[];
     var lose = true; // the first response is lost after daemon applied it
-    final t = ActivityTracker(AppState(DaemonService()), now: () => now, post: (r) async {
-      sent.add(r);
-      if (lose) {
-        lose = false;
-        throw Exception('connection reset');
-      }
-    });
+    final t = ActivityTracker(
+      AppState(DaemonService()),
+      now: () => now,
+      post: (r) async {
+        sent.add(r);
+        if (lose) {
+          lose = false;
+          throw Exception('connection reset');
+        }
+      },
+    );
     addTearDown(t.dispose);
     final c = t.clock('watch', lectureId: 'L1')..start();
     for (var i = 0; i < 6; i++) {
@@ -145,34 +161,51 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final semantics = tester.ensureSemantics();
     final today = DateTime(2026, 10, 14);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ActivityCard(
-          today: today,
-          fetch: (path, q) async => path.endsWith('/day')
-              ? {
-                  'date': q['date'],
-                  'minutes': 25,
-                  'by_kind': {'read': 1500},
-                  'asks': 1,
-                  'lectures': [
-                    {'lecture_id': 'L1', 'title': '第 3 讲 傅里叶变换', 'course_title': '信号与系统', 'kind': 'read', 'seconds': 1500},
-                  ],
-                  'notes': <dynamic>[],
-                  'transcribed': <dynamic>[],
-                }
-              : {
-            'days': [
-              {'date': '2026-10-13', 'minutes': 50, 'by_kind': {'watch': 3000}},
-              {'date': '2026-10-14', 'minutes': 25, 'by_kind': {'read': 1500}, 'asks': 1},
-            ],
-            'streak': {'current': 2, 'longest': 9},
-            'totals': {'minutes': 75, 'active_days': 2},
-            'courses': <dynamic>[],
-          },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityCard(
+            today: today,
+            fetch: (path, q) async => path.endsWith('/day')
+                ? {
+                    'date': q['date'],
+                    'minutes': 25,
+                    'by_kind': {'read': 1500},
+                    'asks': 1,
+                    'lectures': [
+                      {
+                        'lecture_id': 'L1',
+                        'title': '第 3 讲 傅里叶变换',
+                        'course_title': '信号与系统',
+                        'kind': 'read',
+                        'seconds': 1500,
+                      },
+                    ],
+                    'notes': <dynamic>[],
+                    'transcribed': <dynamic>[],
+                  }
+                : {
+                    'days': [
+                      {
+                        'date': '2026-10-13',
+                        'minutes': 50,
+                        'by_kind': {'watch': 3000},
+                      },
+                      {
+                        'date': '2026-10-14',
+                        'minutes': 25,
+                        'by_kind': {'read': 1500},
+                        'asks': 1,
+                      },
+                    ],
+                    'streak': {'current': 2, 'longest': 9},
+                    'totals': {'minutes': 75, 'active_days': 2},
+                    'courses': <dynamic>[],
+                  },
+          ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     expect(find.text('1 小时 15 分'), findsOneWidget); // this week
     expect(find.text('2 天'), findsOneWidget);
@@ -184,7 +217,9 @@ void main() {
     // Today is the Wednesday cell of the last column.
     const step = 12 + ContributionHeatmap.gap;
     final weeks = ContributionHeatmap.weeksFor(tester.getSize(grid).width);
-    final cell = box.topLeft + Offset(ContributionHeatmap.labelWidth + (weeks - 1) * step + 6, ContributionHeatmap.monthHeight + 2 * step + 6);
+    final cell =
+        box.topLeft +
+        Offset(ContributionHeatmap.labelWidth + (weeks - 1) * step + 6, ContributionHeatmap.monthHeight + 2 * step + 6);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);

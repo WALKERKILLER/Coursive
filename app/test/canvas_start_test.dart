@@ -20,26 +20,21 @@ import 'package:coursive/widgets/glass_rail.dart';
 import 'support/shell_fixture.dart';
 
 void main() {
-  testWidgets(
-    'blank start opens directly and closing asks to discard if empty',
-    (t) async {
-      final (api, _) = await pump(t, const CanvasGrid());
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.canvasStartNew));
-      await t.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(StudyCanvas), findsOneWidget);
-      expect(api.created, [null]);
-      await t.tap(find.byTooltip('返回').first);
-      await t.pumpAndSettle();
-      expect(find.byType(StudyCanvas), findsNothing);
-      expect(api.removed, [fixtureNotebook]);
-    },
-  );
+  testWidgets('blank start opens directly and closing asks to discard if empty', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(StudyCanvas), findsOneWidget);
+    expect(api.created, [null]);
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(api.removed, [fixtureNotebook]);
+  });
 
-  testWidgets('an edit kept only as a local draft keeps the new notebook', (
-    t,
-  ) async {
+  testWidgets('an edit kept only as a local draft keeps the new notebook', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
     await t.pumpAndSettle();
     await t.tap(find.text(l10n.canvasStartNew));
@@ -47,12 +42,8 @@ void main() {
     final state = t.state<StudyCanvasState>(find.byType(StudyCanvas));
     api.failSaves = true;
     state.document!.cards.add(
-      StudyCard(
-        id: 'draft',
-        type: 'text',
-        layer: 'main',
-        rect: const Rect.fromLTWH(20, 20, 300, 150),
-      )..text = 'unsaved edit',
+      StudyCard(id: 'draft', type: 'text', layer: 'main', rect: const Rect.fromLTWH(20, 20, 300, 150))
+        ..text = 'unsaved edit',
     );
     state.document!.changed();
     await t.tap(find.byTooltip('返回').first);
@@ -60,25 +51,16 @@ void main() {
     expect(find.byType(StudyCanvas), findsNothing);
     expect(api.removed, isEmpty);
     final prefs = await SharedPreferences.getInstance();
-    expect(
-      prefs.getKeys().where((k) => k.contains(fixtureNotebook)),
-      isNotEmpty,
-    );
+    expect(prefs.getKeys().where((k) => k.contains(fixtureNotebook)), isNotEmpty);
   });
 
-  testWidgets('a dropped file names the canvas and becomes its first card', (
-    t,
-  ) async {
+  testWidgets('a dropped file names the canvas and becomes its first card', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
     await t.pumpAndSettle();
     t.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
       DropDoneDetails(
         files: [
-          DropItemFile.fromData(
-            Uint8List.fromList([65]),
-            name: 'Review.md',
-            path: 'Review.md',
-          ),
+          DropItemFile.fromData(Uint8List.fromList([65]), name: 'Review.md', path: 'Review.md'),
         ],
         globalPosition: Offset.zero,
         localPosition: Offset.zero,
@@ -86,9 +68,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(api.created, ['Review']);
-    expect(api.uploads, [
-      '/api/canvases/$fixtureNotebook/assets Review.md',
-    ]);
+    expect(api.uploads, ['/api/canvases/$fixtureNotebook/assets Review.md']);
     await t.tap(find.byTooltip('返回').first);
     await t.pumpAndSettle();
     expect(api.doc['objects'].single['title'], 'Review.md');
@@ -110,10 +90,7 @@ void main() {
     final (api, _) = await pump(
       t,
       const CanvasGrid(),
-      canvases: [
-        canvas(fixtureNotebook, 'notebook', 'Exam map'),
-        canvas('lec:fixture', 'lecture', 'Lecture'),
-      ],
+      canvases: [canvas(fixtureNotebook, 'notebook', 'Exam map'), canvas('lec:fixture', 'lecture', 'Lecture')],
     );
     await t.pumpAndSettle();
     expect(find.text('Exam map'), findsOneWidget);
@@ -125,11 +102,7 @@ void main() {
         await t.tap(find.byTooltip(l10n.commonMore).first);
       }
       await t.pumpAndSettle();
-      for (final action in [
-        l10n.canvasPin,
-        l10n.commonRename,
-        l10n.commonDelete,
-      ]) {
+      for (final action in [l10n.canvasPin, l10n.commonRename, l10n.commonDelete]) {
         expect(find.text(action), findsOneWidget);
       }
       await t.tapAt(const Offset(2, 2));
@@ -143,19 +116,13 @@ void main() {
     expect(api.removed, isEmpty);
   });
 
-  testWidgets('a dropped .coursive package opens as its own notebook', (
-    t,
-  ) async {
+  testWidgets('a dropped .coursive package opens as its own notebook', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
     await t.pumpAndSettle();
     t.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
       DropDoneDetails(
         files: [
-          DropItemFile.fromData(
-            Uint8List.fromList([80, 75]),
-            name: 'Pack.coursive',
-            path: 'Pack.coursive',
-          ),
+          DropItemFile.fromData(Uint8List.fromList([80, 75]), name: 'Pack.coursive', path: 'Pack.coursive'),
         ],
         globalPosition: Offset.zero,
         localPosition: Offset.zero,
@@ -164,18 +131,14 @@ void main() {
     await t.pumpAndSettle();
     expect(api.bundles, [80, 75]);
     expect(api.created, isEmpty);
-    expect(
-      t.widget<StudyCanvas>(find.byType(StudyCanvas)).notebookId,
-      fixtureNotebook,
-    );
+    expect(t.widget<StudyCanvas>(find.byType(StudyCanvas)).notebookId, fixtureNotebook);
   });
 
   testWidgets('a card found by search opens its canvas at the card', (t) async {
     await pump(
       t,
       Builder(
-        builder: (c) =>
-            UnifiedResults(api: c.read<AppState>().api, query: '快表'),
+        builder: (c) => UnifiedResults(api: c.read<AppState>().api, query: '快表'),
       ),
       searchHits: [
         {
@@ -213,16 +176,11 @@ void main() {
       (l10n.commonSettings, Tabs.settings),
       (l10n.navCanvas, Tabs.home),
     ]) {
-      final target = find.descendant(
-        of: rail,
-        matching: find.byTooltip(entry.$1),
-      );
+      final target = find.descendant(of: rail, matching: find.byTooltip(entry.$1));
       if (target.evaluate().isNotEmpty) {
         await t.tap(target.first);
       } else {
-        await t.tap(
-          find.descendant(of: rail, matching: find.text(entry.$1)).first,
-        );
+        await t.tap(find.descendant(of: rail, matching: find.text(entry.$1)).first);
       }
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
@@ -231,9 +189,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('old terms open on demand while the current term is visible', (
-    t,
-  ) async {
+  testWidgets('old terms open on demand while the current term is visible', (t) async {
     await pump(t, const MaterialsPage());
     expect(find.text('Current Pack'), findsOneWidget);
     expect(find.text('History Pack'), findsNothing);

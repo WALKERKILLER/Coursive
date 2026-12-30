@@ -45,11 +45,7 @@ class _NotebookApi extends fixture.FixtureApi {
   @override
   Future<dynamic> put(String path, Object body) async {
     expect(path, '/api/canvases/$bookId/document');
-    return doc = {
-      ...body as Map<String, dynamic>,
-      'revision': (doc['revision'] as int) + 1,
-      'base_hash': 'saved',
-    };
+    return doc = {...body as Map<String, dynamic>, 'revision': (doc['revision'] as int) + 1, 'base_hash': 'saved'};
   }
 }
 
@@ -57,28 +53,13 @@ class _ForkApi extends _NotebookApi {
   final forks = <List<String>>[];
   String? fault;
   @override
-  Future<dynamic> unifiedSearch(
-    String q, {
-    String? canvasId,
-    String? packId,
-    int limit = 40,
-  }) async => [
+  Future<dynamic> unifiedSearch(String q, {String? canvasId, String? packId, int limit = 40}) async => [
     {'kind': 'card', 'canvas_id': bookId, 'card_id': 'self', 'title': '本画布'},
     {'kind': 'note', 'note_id': 'n1', 'title': '笔记'},
-    {
-      'kind': 'card',
-      'canvas_id': 'lec:one',
-      'canvas_title': '第一节',
-      'card_id': 'figure',
-      'title': '页表图',
-    },
+    {'kind': 'card', 'canvas_id': 'lec:one', 'canvas_title': '第一节', 'card_id': 'figure', 'title': '页表图'},
   ];
   @override
-  Future<dynamic> forkCard(
-    String id,
-    String sourceCanvasId,
-    String sourceCardId,
-  ) async {
+  Future<dynamic> forkCard(String id, String sourceCanvasId, String sourceCardId) async {
     forks.add([id, sourceCanvasId, sourceCardId]);
     return {
       'objects': [
@@ -92,12 +73,7 @@ class _ForkApi extends _NotebookApi {
           'h': 120,
           'title': '页表图',
           'text': '页表',
-          'origin': {
-            'canvas_id': 'lec:one',
-            'card_id': 'figure',
-            'revision': 3,
-            'forked_at': 1,
-          },
+          'origin': {'canvas_id': 'lec:one', 'card_id': 'figure', 'revision': 3, 'forked_at': 1},
         },
       ],
       'strokes': [
@@ -113,15 +89,18 @@ class _ForkApi extends _NotebookApi {
           ],
         },
         if (fault == 'malformed') {'id': 'bad', 'points': 'truncated'},
-        if (fault == 'duplicate') {
-          'id': 'ink',
-          'layer': 'main',
-          'anchor': 'copy',
-          'tool': 'pen',
-          'color': 0xff333333,
-          'width': 2,
-          'points': [[15, 25, .6]],
-        },
+        if (fault == 'duplicate')
+          {
+            'id': 'ink',
+            'layer': 'main',
+            'anchor': 'copy',
+            'tool': 'pen',
+            'color': 0xff333333,
+            'width': 2,
+            'points': [
+              [15, 25, .6],
+            ],
+          },
       ],
     };
   }
@@ -140,11 +119,8 @@ class _MemoryApi extends _NotebookApi {
     },
   };
   @override
-  Future<dynamic> patchCardMemory(
-    String id,
-    String card,
-    Map<String, dynamic> changes,
-  ) async => patches.add([id, card, changes]);
+  Future<dynamic> patchCardMemory(String id, String card, Map<String, dynamic> changes) async =>
+      patches.add([id, card, changes]);
 }
 
 class _RetryPaper extends TestPDF {
@@ -157,56 +133,45 @@ class _RetryPaper extends TestPDF {
 }
 
 void main() {
-  testWidgets(
-    'notebook back arrow closes the route even with a source bookmark',
-    (t) async {
-      final (api, _) = await shell.pump(
-        t,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => openNotebook(context, bookId, '笔记'),
-            child: const Text('打开笔记'),
-          ),
-        ),
-      );
-      api.doc =
-          (StudyDocument()
-                ..cards = [
-                  StudyCard(
-                    id: 'src',
-                    type: 'text',
-                    layer: 'main',
-                    title: '原文',
-                    rect: const Rect.fromLTWH(50, 150, 300, 200),
-                  ),
-                  StudyCard(
-                    id: 'pin',
-                    type: 'text',
-                    layer: 'main',
-                    title: '回答',
-                    generation: 'canvas-turn:q:a',
-                    rect: const Rect.fromLTWH(420, 180, 400, 240),
-                    sources: [
-                      StudyAnchor(
-                        id: 'object-src',
-                        objectId: 'src',
-                        kind: 'text',
-                      ),
-                    ],
-                  ),
-                ])
-              .json();
-      await t.tap(find.text('打开笔记'));
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('返回原文'));
-      await t.pumpAndSettle();
-      expect(find.text('返回上一视图'), findsOneWidget);
-      await t.tap(find.byTooltip('返回').first);
-      await t.pumpAndSettle();
-      expect(find.text('打开笔记'), findsOneWidget);
-      expect(find.byType(StudyCanvas), findsNothing);
-    },
-  );
+  testWidgets('notebook back arrow closes the route even with a source bookmark', (t) async {
+    final (api, _) = await shell.pump(
+      t,
+      Builder(
+        builder: (context) =>
+            TextButton(onPressed: () => openNotebook(context, bookId, '笔记'), child: const Text('打开笔记')),
+      ),
+    );
+    api.doc =
+        (StudyDocument()
+              ..cards = [
+                StudyCard(
+                  id: 'src',
+                  type: 'text',
+                  layer: 'main',
+                  title: '原文',
+                  rect: const Rect.fromLTWH(50, 150, 300, 200),
+                ),
+                StudyCard(
+                  id: 'pin',
+                  type: 'text',
+                  layer: 'main',
+                  title: '回答',
+                  generation: 'canvas-turn:q:a',
+                  rect: const Rect.fromLTWH(420, 180, 400, 240),
+                  sources: [StudyAnchor(id: 'object-src', objectId: 'src', kind: 'text')],
+                ),
+              ])
+            .json();
+    await t.tap(find.text('打开笔记'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('返回原文'));
+    await t.pumpAndSettle();
+    expect(find.text('返回上一视图'), findsOneWidget);
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    expect(find.text('打开笔记'), findsOneWidget);
+    expect(find.byType(StudyCanvas), findsNothing);
+  });
 
   test('offscreen PDF with unsaved ink retries before eviction', () async {
     final papers = StudyCanvasPapers(), pdf = _RetryPaper();
@@ -216,11 +181,7 @@ void main() {
     await lease.release();
     expect(await papers.flushIdle(), isFalse);
     expect(pdf.cache.existsSync(), isTrue);
-    final next = papers.acquire(
-      'source',
-      'notes',
-      () => throw StateError('reopened unsaved copy'),
-    );
+    final next = papers.acquire('source', 'notes', () => throw StateError('reopened unsaved copy'));
     expect(await next.document, same(pdf));
     pdf.writable = true;
     await next.release();
@@ -277,12 +238,7 @@ void main() {
         home: Scaffold(
           body: StudyCanvasSurface(
             prefs: prefs,
-            child: StudyCanvas.notebook(
-              api: api,
-              id: bookId,
-              name: 'Test',
-              onBack: () {},
-            ),
+            child: StudyCanvas.notebook(api: api, id: bookId, name: 'Test', onBack: () {}),
           ),
         ),
       ),
@@ -346,20 +302,13 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(
       Provider<OpenReference>.value(
-        value: (context, ref, {lectureId = '', onSeek, onPlay}) =>
-            opened.add(ref),
+        value: (context, ref, {lectureId = '', onSeek, onPlay}) => opened.add(ref),
         child: MaterialApp(
           theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
           home: Scaffold(
             body: StudyCanvasSurface(
               prefs: prefs,
-              child: StudyCanvas.notebook(
-                key: key,
-                api: api,
-                id: bookId,
-                name: 'Test',
-                onBack: () {},
-              ),
+              child: StudyCanvas.notebook(key: key, api: api, id: bookId, name: 'Test', onBack: () {}),
             ),
           ),
         ),
@@ -383,12 +332,7 @@ void main() {
     final d = key.currentState!.document!;
     final card = d.cards.single;
     expect(card.origin?.canvasId, 'lec:one');
-    expect(card.json()['origin'], {
-      'canvas_id': 'lec:one',
-      'card_id': 'figure',
-      'revision': 3,
-      'forked_at': 1,
-    });
+    expect(card.json()['origin'], {'canvas_id': 'lec:one', 'card_id': 'figure', 'revision': 3, 'forked_at': 1});
     final ink = d.strokes.single;
     expect(ink.anchor, card.id);
     expect(ink.points.single.p - card.rect.topLeft, const Offset(10, 20));
@@ -397,16 +341,11 @@ void main() {
     await t.tap(find.text('打开来源卡片'));
     await t.pumpAndSettle();
     final ref = opened.single as CanvasRef;
-    expect(
-      [ref.canvasId, ref.cardId, ref.notebook],
-      ['lec:one', 'figure', false],
-    );
+    expect([ref.canvasId, ref.cardId, ref.notebook], ['lec:one', 'figure', false]);
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Android canvas recovery uses the document picker', (
-    tester,
-  ) async {
+  testWidgets('Android canvas recovery uses the document picker', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load();
     final canvasKey = GlobalKey<StudyCanvasState>();
@@ -419,10 +358,7 @@ void main() {
       expect(call.arguments['name'], '学习画布-$bookId.json');
       expect(call.arguments['mime'], 'application/json');
       final exported = File(call.arguments['path'] as String);
-      expect(
-        jsonDecode(exported.readAsStringSync()),
-        canvasKey.currentState!.document!.json(),
-      );
+      expect(jsonDecode(exported.readAsStringSync()), canvasKey.currentState!.document!.json());
       exports.add(exported);
       return save;
     });
@@ -432,13 +368,7 @@ void main() {
         home: Scaffold(
           body: StudyCanvasSurface(
             prefs: prefs,
-            child: StudyCanvas.notebook(
-              key: canvasKey,
-              api: _NotebookApi(),
-              id: bookId,
-              name: 'Canvas',
-              onBack: () {},
-            ),
+            child: StudyCanvas.notebook(key: canvasKey, api: _NotebookApi(), id: bookId, name: 'Canvas', onBack: () {}),
           ),
         ),
       ),
@@ -464,9 +394,7 @@ void main() {
   Future<void> checkPaper(WidgetTester t, {required bool dense}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _NotebookApi();
-    final tmp = await t.runAsync(
-      () => Directory.systemTemp.createTemp('coursive-card-test-'),
-    );
+    final tmp = await t.runAsync(() => Directory.systemTemp.createTemp('coursive-card-test-'));
     addTearDown(() => tmp!.deleteSync(recursive: true));
     final opened = Completer<String>.sync();
     final pdf = TestPDF();
@@ -548,21 +476,14 @@ void main() {
     expect(output, endsWith('courseware/Lecture · 批注版.pdf'));
     expect(File(output!).parent.existsSync(), isTrue);
     await t.pump();
-    final reader = find.descendant(
-      of: find.byKey(const ValueKey('study-card/slides')),
-      matching: find.byType(PDFDock),
-    );
+    final reader = find.descendant(of: find.byKey(const ValueKey('study-card/slides')), matching: find.byType(PDFDock));
     expect(reader, findsOneWidget);
     final list = find.descendant(of: reader, matching: find.byType(ListView));
     final before = canvasKey.currentState!.document!.camera;
     await t.drag(list, const Offset(0, -210), kind: PointerDeviceKind.touch);
     await t.pump(const Duration(seconds: 1));
     expect(canvasKey.currentState!.document!.camera, before);
-    final pos = t
-        .state<ScrollableState>(
-          find.descendant(of: list, matching: find.byType(Scrollable)),
-        )
-        .position;
+    final pos = t.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
     expect(pos.pixels, greaterThan(100));
     expect(pdf.strokes, isEmpty);
     // Zooming far out and coming back in a single
@@ -585,9 +506,7 @@ void main() {
     final marker = find.byKey(const ValueKey('study-pen-4'));
     final listener = t.renderObject(find.byKey(const ValueKey('study-input')));
     for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
-      final tool = kind == PointerDeviceKind.mouse
-          ? find.byKey(const ValueKey('study-pen-1'))
-          : marker;
+      final tool = kind == PointerDeviceKind.mouse ? find.byKey(const ValueKey('study-pen-1')) : marker;
       final hit = t.hitTestOnBinding(t.getCenter(tool)).path;
       expect(hit.any((entry) => identical(entry.target, listener)), isFalse);
       final pick = await t.startGesture(t.getCenter(tool), kind: kind);
@@ -597,21 +516,14 @@ void main() {
     expect(pdf.strokes, isEmpty);
     expect(canvasKey.currentState!.document!.strokes, hasLength(doc.strokes.length));
     final offset = pos.pixels;
-    await t.dragFrom(
-      t.getCenter(list),
-      const Offset(30, 15),
-      kind: PointerDeviceKind.stylus,
-    );
+    await t.dragFrom(t.getCenter(list), const Offset(30, 15), kind: PointerDeviceKind.stylus);
     await t.pump();
     expect(pdf.strokes.length, 1);
     await t.pump(const Duration(milliseconds: 650));
     expect(pdf.savedCount, 1);
     final mark = pdf.strokes.single;
     expect(mark.marker && mark.square, isTrue);
-    expect(
-      mark.color,
-      const Color(0xffffd34f).withValues(alpha: .35).toARGB32(),
-    );
+    expect(mark.color, const Color(0xffffd34f).withValues(alpha: .35).toARGB32());
     expect(mark.width, greaterThan(.003));
     expect(canvasKey.currentState!.document!.strokes, hasLength(doc.strokes.length));
     expect(pos.pixels, offset);
@@ -620,31 +532,21 @@ void main() {
     await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '左右翻页'));
     await t.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
-    expect(
-      canvasKey.currentState!.document!.cardById('slides')!.json()['pdf_paged'],
-      true,
-    );
+    expect(canvasKey.currentState!.document!.cardById('slides')!.json()['pdf_paged'], true);
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '上下滚动'));
     await t.pumpAndSettle();
-    expect(
-      find.descendant(of: reader, matching: find.byType(ListView)),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: reader, matching: find.byType(ListView)), findsOneWidget);
     await t.pump(const Duration(seconds: 2));
     final activeScroll = t
-        .state<ScrollableState>(
-          find.descendant(of: list, matching: find.byType(Scrollable)),
-        )
+        .state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)))
         .position;
     final actual = canvasKey.currentState!.document!;
     final center = t.getCenter(list);
     final savedOffset = activeScroll.pixels;
     // The dock and paper share ownership of the same touch sequence.
-    await t.sendEventToBinding(
-      PointerHoverEvent(position: center, kind: PointerDeviceKind.stylus),
-    );
+    await t.sendEventToBinding(PointerHoverEvent(position: center, kind: PointerDeviceKind.stylus));
     await t.dragFrom(center, const Offset(0, -60));
     await t.pump();
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
@@ -653,11 +555,7 @@ void main() {
     await palm.moveBy(const Offset(0, -35));
     await palm.moveBy(const Offset(0, -28));
     expect(activeScroll.pixels, greaterThan(savedOffset));
-    final pen = await t.startGesture(
-      center,
-      pointer: 702,
-      kind: PointerDeviceKind.stylus,
-    );
+    final pen = await t.startGesture(center, pointer: 702, kind: PointerDeviceKind.stylus);
     await t.pump();
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
     expect(t.state<PDFDockState>(reader).writing, isTrue);
@@ -665,11 +563,7 @@ void main() {
     await pen.up();
     await palm.up();
     expect(pdf.strokes, hasLength(2));
-    final next = await t.startGesture(
-      center,
-      pointer: 703,
-      kind: PointerDeviceKind.stylus,
-    );
+    final next = await t.startGesture(center, pointer: 703, kind: PointerDeviceKind.stylus);
     expect(t.state<PDFDockState>(reader).writing, isTrue);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(t.state<PDFDockState>(reader).writing, isFalse);
@@ -682,11 +576,7 @@ void main() {
     await hand.moveBy(const Offset(0, -28));
     await t.pump(const Duration(milliseconds: 35));
     expect(activeScroll.pixels, greaterThan(savedOffset));
-    final nib = await t.startGesture(
-      center,
-      pointer: 705,
-      kind: PointerDeviceKind.stylus,
-    );
+    final nib = await t.startGesture(center, pointer: 705, kind: PointerDeviceKind.stylus);
     await t.pump();
     await nib.moveBy(const Offset(38, 4));
     await nib.up();
@@ -709,10 +599,7 @@ void main() {
     final release = actual.camera;
     await b.moveBy(const Offset(24, 12));
     await t.pump();
-    expect(
-      (actual.camera - release - const Offset(24, 12)).distance,
-      lessThan(.001),
-    );
+    expect((actual.camera - release - const Offset(24, 12)).distance, lessThan(.001));
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
     await b.up();
     await t.pumpAndSettle();
@@ -746,19 +633,14 @@ void main() {
     expect(readerState.mounted, isFalse);
   }
 
-  testWidgets(
-    'PDF scroll and ink stay inside the canvas card',
-    (t) => checkPaper(t, dense: false),
-  );
+  testWidgets('PDF scroll and ink stay inside the canvas card', (t) => checkPaper(t, dense: false));
   testWidgets(
     'dense pinch reversals preserve PDF readers and scroll position',
     (t) => checkPaper(t, dense: true),
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 
-  testWidgets('draw, pan and reopen a notebook without a lecture player', (
-    t,
-  ) async {
+  testWidgets('draw, pan and reopen a notebook without a lecture player', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _NotebookApi();
     t.view.physicalSize = const Size(1400, 900);
@@ -772,13 +654,7 @@ void main() {
           home: Scaffold(
             body: StudyCanvasSurface(
               prefs: prefs,
-              child: StudyCanvas.notebook(
-                key: key,
-                api: api,
-                id: bookId,
-                name: 'Test',
-                onBack: () {},
-              ),
+              child: StudyCanvas.notebook(key: key, api: api, id: bookId, name: 'Test', onBack: () {}),
             ),
           ),
         ),
@@ -791,10 +667,7 @@ void main() {
     expect(state.document!.cards, isEmpty);
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
     await t.pumpAndSettle();
-    final pen = await t.startGesture(
-      const Offset(500, 360),
-      kind: PointerDeviceKind.stylus,
-    );
+    final pen = await t.startGesture(const Offset(500, 360), kind: PointerDeviceKind.stylus);
     await pen.moveBy(const Offset(75, 64));
     await pen.up();
     await t.pump(const Duration(seconds: 1));

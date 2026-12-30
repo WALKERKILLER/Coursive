@@ -13,14 +13,21 @@ class CenteredLoader extends StatelessWidget {
   final String? label;
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ExpressiveLoader(contained: true),
-          if (label != null) ...[
-            const SizedBox(height: Space.lg),
-            Text(label!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ],
-        ]),
-      );
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const ExpressiveLoader(contained: true),
+        if (label != null) ...[
+          const SizedBox(height: Space.lg),
+          Text(
+            label!,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class EmptyState extends StatelessWidget {
@@ -39,21 +46,31 @@ class EmptyState extends StatelessWidget {
         padding: const EdgeInsets.all(Space.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: ShapeDecoration(color: cs.secondaryContainer, shape: const StarBorder(points: 8, innerRadiusRatio: 0.82, pointRounding: 0.55, valleyRounding: 0.45)),
-              child: Icon(icon, size: 36, color: cs.onSecondaryContainer),
-            ),
-            const SizedBox(height: Space.xl),
-            Text(title, style: tt.titleLarge, textAlign: TextAlign.center),
-            if (body != null) ...[
-              const SizedBox(height: Space.sm),
-              Text(body!, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant), textAlign: TextAlign.center),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: ShapeDecoration(
+                  color: cs.secondaryContainer,
+                  shape: const StarBorder(points: 8, innerRadiusRatio: 0.82, pointRounding: 0.55, valleyRounding: 0.45),
+                ),
+                child: Icon(icon, size: 36, color: cs.onSecondaryContainer),
+              ),
+              const SizedBox(height: Space.xl),
+              Text(title, style: tt.titleLarge, textAlign: TextAlign.center),
+              if (body != null) ...[
+                const SizedBox(height: Space.sm),
+                Text(
+                  body!,
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (action != null) ...[const SizedBox(height: Space.xl), action!],
             ],
-            if (action != null) ...[const SizedBox(height: Space.xl), action!],
-          ]),
+          ),
         ),
       ),
     );
@@ -66,20 +83,25 @@ class ErrorState extends StatelessWidget {
   final VoidCallback? onRetry;
   @override
   Widget build(BuildContext context) => EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: error is ApiError && (error as ApiError).status == 401 ? l10n.stateSessionExpired : l10n.stateLoadFailed,
-        body: errorText(error),
-        action: onRetry == null ? null : FilledButton.tonalIcon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: Text(l10n.commonRetry)),
-      );
+    icon: Icons.cloud_off_rounded,
+    title: error is ApiError && (error as ApiError).status == 401 ? l10n.stateSessionExpired : l10n.stateLoadFailed,
+    body: errorText(error),
+    action: onRetry == null
+        ? null
+        : FilledButton.tonalIcon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(l10n.commonRetry),
+          ),
+  );
 }
 
 /// Constrains page content to a readable width on large windows.
 extension PageTitleStyle on BuildContext {
   /// The one title style of top-level pages, so moving between destinations
   /// keeps the heading in place and size.
-  TextStyle? get pageTitleStyle => isCompact
-      ? Theme.of(this).textTheme.headlineMedium
-      : Theme.of(this).textTheme.headlineLarge;
+  TextStyle? get pageTitleStyle =>
+      isCompact ? Theme.of(this).textTheme.headlineMedium : Theme.of(this).textTheme.headlineLarge;
 }
 
 class ContentWidth extends StatelessWidget {
@@ -88,9 +110,12 @@ class ContentWidth extends StatelessWidget {
   final double max;
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: child),
-      );
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: max),
+      child: child,
+    ),
+  );
 }
 
 /// Brief feedback in the toast pill at the top of the window
@@ -102,11 +127,4 @@ void showToast(
   String? action,
   VoidCallback? onAction,
   IconData? icon,
-}) => Toast.show(
-  context,
-  msg,
-  kind: kind,
-  action: action,
-  onAction: onAction,
-  icon: icon,
-);
+}) => Toast.show(context, msg, kind: kind, action: action, onAction: onAction, icon: icon);

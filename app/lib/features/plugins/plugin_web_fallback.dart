@@ -51,17 +51,12 @@ enum PluginWebFallbackReason {
   };
 
   String get message => switch (this) {
-    PluginWebFallbackReason.platformUnsupported =>
-      l10n.pluginWebReasonPlatformUnsupported,
-    PluginWebFallbackReason.platformNeedsReview =>
-      l10n.pluginWebReasonNeedsReview,
-    PluginWebFallbackReason.rendererMissing =>
-      l10n.pluginWebReasonRendererMissing,
+    PluginWebFallbackReason.platformUnsupported => l10n.pluginWebReasonPlatformUnsupported,
+    PluginWebFallbackReason.platformNeedsReview => l10n.pluginWebReasonNeedsReview,
+    PluginWebFallbackReason.rendererMissing => l10n.pluginWebReasonRendererMissing,
     PluginWebFallbackReason.reviewPending => l10n.pluginWebReasonReviewPending,
-    PluginWebFallbackReason.pluginInactive =>
-      l10n.pluginWebReasonPluginInactive,
-    PluginWebFallbackReason.resourcesMissing =>
-      l10n.pluginWebReasonResourcesMissing,
+    PluginWebFallbackReason.pluginInactive => l10n.pluginWebReasonPluginInactive,
+    PluginWebFallbackReason.resourcesMissing => l10n.pluginWebReasonResourcesMissing,
   };
 }
 
@@ -108,34 +103,18 @@ class PluginWebFallbackPage extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return ListView(
       key: const ValueKey('plugin-web-fallback'),
-      padding: const EdgeInsets.fromLTRB(
-        Space.xl,
-        Space.xxl,
-        Space.xl,
-        Space.xxl,
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.xl, Space.xxl, Space.xl, Space.xxl),
       children: [
         Center(
           child: Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(
-              color: cs.secondaryContainer,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.web_asset_off_outlined,
-              size: 32,
-              color: cs.onSecondaryContainer,
-            ),
+            decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
+            child: Icon(Icons.web_asset_off_outlined, size: 32, color: cs.onSecondaryContainer),
           ),
         ),
         const SizedBox(height: Space.xl),
-        Text(
-          l10n.pluginWebUnavailableTitle,
-          style: tt.titleLarge,
-          textAlign: TextAlign.center,
-        ),
+        Text(l10n.pluginWebUnavailableTitle, style: tt.titleLarge, textAlign: TextAlign.center),
         const SizedBox(height: Space.sm),
         Text(
           reason.message,
@@ -155,29 +134,19 @@ class PluginWebFallbackPage extends StatelessWidget {
         const SizedBox(height: Space.xl),
         Container(
           padding: const EdgeInsets.all(Space.lg),
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(Corners.md),
-          ),
+          decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(Corners.md)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.extension_outlined,
-                    size: 18,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  Icon(Icons.extension_outlined, size: 18, color: cs.onSurfaceVariant),
                   const SizedBox(width: Space.sm),
                   Text(l10n.pluginWebNativeKeptTitle, style: tt.titleSmall),
                 ],
               ),
               const SizedBox(height: Space.sm),
-              Text(
-                l10n.pluginWebNativeKept,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              Text(l10n.pluginWebNativeKept, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ],
           ),
         ),
@@ -189,10 +158,7 @@ class PluginWebFallbackPage extends StatelessWidget {
             label: Text(l10n.pluginWebOpenNative),
           ),
         const SizedBox(height: Space.sm),
-        TextButton(
-          onPressed: () => Navigator.of(context).maybePop(),
-          child: Text(l10n.commonBack),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.commonBack)),
       ],
     );
   }
@@ -205,19 +171,12 @@ class PluginWebFallbackPage extends StatelessWidget {
       PluginWebAdmission.unsupported => l10n.pluginWebAdmissionUnsupported,
     };
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.md,
-        vertical: Space.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
       decoration: BoxDecoration(
         border: Border.all(color: cs.outlineVariant),
         borderRadius: BorderRadius.circular(Corners.full),
       ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: cs.onSurfaceVariant),
-      ),
+      child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
     );
   }
 }

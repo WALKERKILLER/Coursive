@@ -1,27 +1,16 @@
 import 'dart:collection';
 import 'dart:convert' show utf8;
 
-
 import '../../plugins/selection_context.dart';
-
 
 class StudyCue {
   const StudyCue(this.start, this.end, this.text);
   final int start, end;
   final String text;
 
-  Map<String, dynamic> json() => {
-    'start_ms': start,
-    'end_ms': end,
-    'text': text,
-  };
+  Map<String, dynamic> json() => {'start_ms': start, 'end_ms': end, 'text': text};
 
-  SelectionContext? selection(
-    String cardId,
-    String mediaRef,
-    int from,
-    int to,
-  ) {
+  SelectionContext? selection(String cardId, String mediaRef, int from, int to) {
     if (from < 0 || to <= from || to > text.length) return null;
     return SelectionContext.parse({
       'kind': 'subtitle',
@@ -51,10 +40,7 @@ class StudyTranscript {
   static final _source = RegExp(r'^[a-z][a-z0-9-]{1,31}/[a-z][a-z0-9-]{1,31}$');
 
   static StudyTranscript? recording(String? lecture, List<StudyCue> cues) {
-    if (lecture == null ||
-        !_id.hasMatch(lecture) ||
-        cues.isEmpty ||
-        cues.length > 10000) {
+    if (lecture == null || !_id.hasMatch(lecture) || cues.isEmpty || cues.length > 10000) {
       return null;
     }
     var bytes = 0, previous = 0;
@@ -83,18 +69,13 @@ class StudyTranscript {
         entries is! List ||
         entries.length > 10000 ||
         provider.isNotEmpty && !_source.hasMatch(provider) ||
-        digest != null &&
-            (provider.isEmpty ||
-                digest is! String ||
-                !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest))) {
+        digest != null && (provider.isEmpty || digest is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest))) {
       return null;
     }
     final cues = <StudyCue>[];
     for (final entry in entries) {
       if (entry is! Map) return null;
-      final start = entry['start_ms'],
-          end = entry['end_ms'],
-          text = entry['text'];
+      final start = entry['start_ms'], end = entry['end_ms'], text = entry['text'];
       if (start is! int || end is! int || text is! String) return null;
       cues.add(StudyCue(start, end, text));
     }
@@ -103,16 +84,10 @@ class StudyTranscript {
     return StudyTranscript._(provider, data.ref, data.cues, digest as String?);
   }
 
-  Map<String, String> get media => {
-    'provider': provider,
-    'media_ref': ref,
-    'video_sha256': ?digest,
-  };
+  Map<String, String> get media => {'provider': provider, 'media_ref': ref, 'video_sha256': ?digest};
   Map<String, dynamic> json() => {
     ...media,
     'cues': [for (final cue in cues) cue.json()],
   };
-  StudyCue? find(Map data) => data['media_ref'] == ref
-      ? cues.where((c) => c.matches(data)).firstOrNull
-      : null;
+  StudyCue? find(Map data) => data['media_ref'] == ref ? cues.where((c) => c.matches(data)).firstOrNull : null;
 }

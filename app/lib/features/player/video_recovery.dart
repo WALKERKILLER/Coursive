@@ -49,42 +49,22 @@ class _VideoRecoveryState extends State<VideoRecovery> {
 
   Future<bool> _upload() async {
     const extensions = ['mp4', 'm4v', 'mov', 'mkv', 'webm'];
-    final query = {
-      'upload': '1',
-      'restore': '1',
-      'offset_ms': '0',
-      'object_id': ?widget.objectId,
-    };
+    final query = {'upload': '1', 'restore': '1', 'offset_ms': '0', 'object_id': ?widget.objectId};
     if (Platform.isAndroid) {
-      final files = await AndroidBridge.pickCanvasMaterials(
-        extensions,
-        multiple: false,
-      );
+      final files = await AndroidBridge.pickCanvasMaterials(extensions, multiple: false);
       if (files.isEmpty) return false;
       try {
         if (!mounted) return false;
-        await widget.api.upload(
-          widget.path,
-          query,
-          files.first.openRead(),
-          files.first.length ?? -1,
-        );
+        await widget.api.upload(widget.path, query, files.first.openRead(), files.first.length ?? -1);
       } finally {
         await AndroidBridge.releaseCanvasMaterials(files);
       }
     } else {
       final file = await openFile(
-        acceptedTypeGroups: [
-          const XTypeGroup(label: 'Video', extensions: extensions),
-        ],
+        acceptedTypeGroups: [const XTypeGroup(label: 'Video', extensions: extensions)],
       );
       if (file == null || !mounted) return false;
-      await widget.api.upload(
-        widget.path,
-        query,
-        file.openRead(),
-        await file.length(),
-      );
+      await widget.api.upload(widget.path, query, file.openRead(), await file.length());
     }
     return true;
   }
@@ -112,10 +92,7 @@ class _VideoRecoveryState extends State<VideoRecovery> {
         return;
       }
       final api = widget.api;
-      final start = await api.post(widget.path, {
-        'action': 'restore',
-        'object_id': ?widget.objectId,
-      }) as Map;
+      final start = await api.post(widget.path, {'action': 'restore', 'object_id': ?widget.objectId}) as Map;
       if (start['id'] case final String id) {
         job = '/api/video-recovery/$id';
         if (cancelled) {
@@ -133,10 +110,7 @@ class _VideoRecoveryState extends State<VideoRecovery> {
           }
           final data = status['progress'];
           if (data is Map && data['total'] is num && (data['total'] as num) > 0) {
-            setState(
-              () => progress = ((data['done'] as num) / (data['total'] as num))
-                  .clamp(0.0, 1.0),
-            );
+            setState(() => progress = ((data['done'] as num) / (data['total'] as num)).clamp(0.0, 1.0));
           }
           await Future<void>.delayed(const Duration(milliseconds: 240));
         }
@@ -153,8 +127,7 @@ class _VideoRecoveryState extends State<VideoRecovery> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Semantics(container: true, explicitChildNodes: true, child: _controls());
+  Widget build(BuildContext context) => Semantics(container: true, explicitChildNodes: true, child: _controls());
 
   // Keep the failure and file picker in the original surface. Dismissing a
   // modal while restoring the player can reparent the native semantics tree.
@@ -217,24 +190,14 @@ class _VideoRecoveryState extends State<VideoRecovery> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.square(
-          dimension: 17,
-          child: CircularProgressIndicator(strokeWidth: 2, value: progress),
-        ),
+        SizedBox.square(dimension: 17, child: CircularProgressIndicator(strokeWidth: 2, value: progress)),
         if (!widget.compact && progress != null)
-          Text(
-            ' ${(progress! * 100).round()}%',
-            style: const TextStyle(color: Colors.white),
-          ),
+          Text(' ${(progress! * 100).round()}%', style: const TextStyle(color: Colors.white)),
         if (failure == null)
           IconButton(
             tooltip: l10n.commonCancel,
             onPressed: _cancel,
-            icon: Icon(
-              Icons.cancel_outlined,
-              color: widget.compact ? null : Colors.white,
-              size: 18,
-            ),
+            icon: Icon(Icons.cancel_outlined, color: widget.compact ? null : Colors.white, size: 18),
           ),
       ],
     );

@@ -18,17 +18,11 @@ void main() {
       ('strokes', [null]),
       ('applied_runs', [null]),
     ]) {
-      expect(
-        () => StudyDocument.fromJson({...original.json(), field: bad}),
-        throwsFormatException,
-        reason: field,
-      );
+      expect(() => StudyDocument.fromJson({...original.json(), field: bad}), throwsFormatException, reason: field);
     }
   });
 
-  testWidgets('sync counters change without rebuilding the account header', (
-    tester,
-  ) async {
+  testWidgets('sync counters change without rebuilding the account header', (tester) async {
     tester.view.physicalSize = const Size(1000, 2200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -38,10 +32,7 @@ void main() {
       MaterialApp(
         home: LibrarySyncPage(
           events: events.stream,
-          api: (_, _, [_]) async => {
-            'configured': true,
-            'url': 'https://example.invalid/',
-          },
+          api: (_, _, [_]) async => {'configured': true, 'url': 'https://example.invalid/'},
         ),
       ),
     );
@@ -52,16 +43,11 @@ void main() {
     });
     progress(1);
     await tester.pumpAndSettle();
-    final header = tester.widget<IntegrationHeader>(
-      find.byType(IntegrationHeader),
-    );
+    final header = tester.widget<IntegrationHeader>(find.byType(IntegrationHeader));
     progress(10);
     await tester.pump();
     expect(find.textContaining('10 / 25'), findsOneWidget);
-    expect(
-      tester.widget<IntegrationHeader>(find.byType(IntegrationHeader)),
-      same(header),
-    );
+    expect(tester.widget<IntegrationHeader>(find.byType(IntegrationHeader)), same(header));
     events.add({'type': 'sync_done'});
     await tester.pumpAndSettle();
     expect(find.byType(LinearProgressIndicator), findsNothing);

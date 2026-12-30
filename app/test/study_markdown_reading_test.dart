@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:coursive/core/locator.dart' show Locator;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +20,7 @@ import 'package:coursive/widgets/toast.dart';
 import 'package:coursive/features/study_canvas/study_drawer_view.dart';
 import 'package:coursive/widgets/ui_fabric/components/plot.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
+
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 import 'support/study_pdf.dart' as pdf;
@@ -30,27 +33,26 @@ StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
   source: source,
   title: '复习资料',
   rect: const Rect.fromLTWH(240, 200, 530, 400),
-  text:
-      '# CPU\n\n**process** and process\n\n${List.filled(18, '阅读下一段').join('\n\n')}',
+  text: '# CPU\n\n**process** and process\n\n${List.filled(18, '阅读下一段').join('\n\n')}',
 );
 
-Future<void> selectWord(WidgetTester t, int from, int to) => selectRange(t,
-    t.renderObject<RenderParagraph>(
-    find
-        .byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line)
-        .first,
-  ), from, to);
+Future<void> selectWord(WidgetTester t, int from, int to) => selectRange(
+  t,
+  t.renderObject<RenderParagraph>(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line).first),
+  from,
+  to,
+);
 
-Future<void> selectRange(WidgetTester t, RenderParagraph paragraph, int from, int to, {ui.PointerDeviceKind kind = ui.PointerDeviceKind.mouse}) async {
-  final rect = paragraph.getBoxesForSelection(
-    TextSelection(baseOffset: from, extentOffset: to),
-  );
-  final start = paragraph.localToGlobal(
-    rect.first.toRect().centerLeft + const Offset(.2, 0),
-  );
-  final end = paragraph.localToGlobal(
-    rect.last.toRect().centerRight - const Offset(.2, 0),
-  );
+Future<void> selectRange(
+  WidgetTester t,
+  RenderParagraph paragraph,
+  int from,
+  int to, {
+  ui.PointerDeviceKind kind = ui.PointerDeviceKind.mouse,
+}) async {
+  final rect = paragraph.getBoxesForSelection(TextSelection(baseOffset: from, extentOffset: to));
+  final start = paragraph.localToGlobal(rect.first.toRect().centerLeft + const Offset(.2, 0));
+  final end = paragraph.localToGlobal(rect.last.toRect().centerRight - const Offset(.2, 0));
   final pointer = await t.startGesture(start, kind: kind);
   await pointer.moveTo(Offset.lerp(start, end, .5)!);
   await t.pump();
@@ -97,12 +99,12 @@ class _NotebookAsideApi extends _AsideApi {
   _NotebookAsideApi(super.doc);
   static const id = '0123456789abcdef0123456789abcdef';
   @override
-  Future<dynamic> get(String path, [Map<String,String>? query]) async =>
+  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
       path == '${canvasPath(id)}/document' ? doc : super.get(path, query);
   @override
   Future<dynamic> put(String path, Object body) async {
     if (path == '${canvasPath(id)}/document') return saveStudyCanvas(id, (body as Map).cast());
-    return super.put(path,body);
+    return super.put(path, body);
   }
 }
 
@@ -115,6 +117,7 @@ class _PendingAsideApi extends _AsideApi {
     polls++;
     return reply.future;
   }
+
   @override
   Future<dynamic> cancelCanvasRun(String id) async {
     cancellations++;
@@ -129,12 +132,7 @@ class _LinkedHandoutApi extends fixture.FixtureApi {
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path != '/api/notes/handout') return super.get(path, query);
-    return {
-      'body': body,
-      'title': '已重命名的讲义',
-      'course_id': 'test-course',
-      'id': 'handout',
-    };
+    return {'body': body, 'title': '已重命名的讲义', 'course_id': 'test-course', 'id': 'handout'};
   }
 
   @override
@@ -149,10 +147,7 @@ class _LinkedHandoutApi extends fixture.FixtureApi {
   }
 }
 
-Finder annotationInput() => find.descendant(
-  of: find.byType(TextFormField),
-  matching: find.byType(TextField),
-);
+Finder annotationInput() => find.descendant(of: find.byType(TextFormField), matching: find.byType(TextField));
 void main() {
   test('pinned text preserves legacy resized frames and round-trips automatic height', () {
     final saved = imported().json()..['generation'] = 'canvas-turn:q:a';
@@ -207,9 +202,13 @@ void main() {
     final key = await fixture.open(t, _AsideApi((sheet()..cards.add(source)).json()));
     await t.tap(find.byKey(const ValueKey('study-tool-select')));
     await t.pumpAndSettle();
-    final paragraph = t.renderObject<RenderParagraph>(find.byWidgetPredicate((w) =>
-        w is RichText && w.text.toPlainText().startsWith('进😀') &&
-        w.text.toPlainText().contains('\uFFFC')).first);
+    final paragraph = t.renderObject<RenderParagraph>(
+      find
+          .byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().startsWith('进😀') && w.text.toPlainText().contains('\uFFFC'),
+          )
+          .first,
+    );
     await selectRange(t, paragraph, 0, paragraph.text.toPlainText().length);
     await t.tap(find.text('加注释'));
     await t.pumpAndSettle();
@@ -222,10 +221,16 @@ void main() {
   testWidgets('a pinned Markdown answer fits, folds and opens beside its source', (t) async {
     final source = imported();
     final at = source.text.lastIndexOf('process');
-    final pin = StudyCard(id: 'answer', type: 'text', layer: 'main', title: '回答',
-        text: '**解释**', rect: const Rect.fromLTWH(800, 200, 400, 240),
-        generation: 'canvas-turn:q:a', sources: [StudyAnchor(id: 'object-md',
-            objectId: 'md', kind: 'text', quote: 'process', start: at, end: at + 7)]);
+    final pin = StudyCard(
+      id: 'answer',
+      type: 'text',
+      layer: 'main',
+      title: '回答',
+      text: '**解释**',
+      rect: const Rect.fromLTWH(800, 200, 400, 240),
+      generation: 'canvas-turn:q:a',
+      sources: [StudyAnchor(id: 'object-md', objectId: 'md', kind: 'text', quote: 'process', start: at, end: at + 7)],
+    );
     final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, pin])).json()));
     final live = key.currentState!.document!.cards.last;
     final frame = find.byKey(const ValueKey('study-card/answer'));
@@ -237,8 +242,7 @@ void main() {
     await t.tap(find.descendant(of: frame, matching: find.byTooltip('展开模块')));
     await t.pumpAndSettle();
     expect(live.rect.width, 400);
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
-        matching: find.byTooltip('展开阅读或播放')));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放')));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
@@ -251,9 +255,10 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('inline LaTeX preserves later selection offsets and whole-card sidebar answers omit back-to-passage', (t) async {
-    final source = imported()
-      ..text = '# 注意力\n\n缩放因子 \$\\sqrt{d_k}\$ 防止梯度消失\n\n多头注意力并行子空间';
+  testWidgets('inline LaTeX preserves later selection offsets and whole-card sidebar answers omit back-to-passage', (
+    t,
+  ) async {
+    final source = imported()..text = '# 注意力\n\n缩放因子 \$\\sqrt{d_k}\$ 防止梯度消失\n\n多头注意力并行子空间';
     final cardPin = StudyCard(
       id: 'whole-answer',
       type: 'text',
@@ -264,26 +269,13 @@ void main() {
       generation: 'canvas-turn:q:whole',
       sources: [StudyAnchor(id: 'object-md', objectId: 'md', kind: 'text')],
     );
-    final key = await fixture.open(
-      t,
-      _AsideApi((sheet()..cards.addAll([source, cardPin])).json()),
-    );
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, cardPin])).json()));
     final paragraph = t.renderObject<RenderParagraph>(
-      find
-          .byWidgetPredicate(
-            (w) => w is RichText && w.text.toPlainText() == '多头注意力并行子空间',
-          )
-          .first,
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '多头注意力并行子空间').first,
     );
-    final boxes = paragraph.getBoxesForSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 5),
-    );
-    final start = paragraph.localToGlobal(
-      boxes.first.toRect().centerLeft + const Offset(.2, 0),
-    );
-    final end = paragraph.localToGlobal(
-      boxes.last.toRect().centerRight - const Offset(.2, 0),
-    );
+    final boxes = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 5));
+    final start = paragraph.localToGlobal(boxes.first.toRect().centerLeft + const Offset(.2, 0));
+    final end = paragraph.localToGlobal(boxes.last.toRect().centerRight - const Offset(.2, 0));
     final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
     await pointer.moveTo(Offset.lerp(start, end, .5)!);
     await t.pump();
@@ -298,12 +290,7 @@ void main() {
     expect(note.sources.single.quote, '多头注意力');
     expect(note.sources.single.start, source.text.indexOf('多头注意力'));
 
-    await t.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('study-card/md')),
-        matching: find.byTooltip('展开阅读或播放'),
-      ),
-    );
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放')));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
@@ -342,28 +329,32 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('standalone canvas opens in select tool and keeps the selected passage and its answer together', (t) async {
+  testWidgets('standalone canvas opens in select tool and keeps the selected passage and its answer together', (
+    t,
+  ) async {
     final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
     final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
-    expect(state.document!.cards.where((c)=>c.canvasAside),isEmpty);
+    expect(state.document!.cards.where((c) => c.canvasAside), isEmpty);
     await t.enterText(find.byKey(const ValueKey('drawer-input')), '这是什么意思？');
     await t.pump();
-    await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
-    final chip=api.request!['drawer']['chips'].single;
-    expect((chip['object_id'],chip['quote']),('md','process'));
-    expect(api.request?['context_scope'],'selected');
-    expect(api.conversations.values.single['turns'].single['answer'],'旁问回答：这是什么意思？');
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    final chip = api.request!['drawer']['chips'].single;
+    expect((chip['object_id'], chip['quote']), ('md', 'process'));
+    expect(api.request?['context_scope'], 'selected');
+    expect(api.conversations.values.single['turns'].single['answer'], '旁问回答：这是什么意思？');
     await fixture.close(t);
   });
 
   testWidgets('arrow pen selects a passage without long press or ink', (t) async {
     final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
     final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
-    final paragraph = t.renderObject<RenderParagraph>(find.byWidgetPredicate(
-      (w) => w is RichText && w.text.toPlainText() == line).first);
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line).first,
+    );
     await selectRange(t, paragraph, 0, 7, kind: ui.PointerDeviceKind.stylus);
     expect(state.document!.strokes, isEmpty);
     expect(find.text('旁问'), findsOneWidget);
@@ -507,7 +498,9 @@ void main() {
   });
 
   testWidgets('a linked handout can be edited twice across a canvas refresh', (t) async {
-    final source = imported()..generation = 'linked-note'..documentId = 'handout';
+    final source = imported()
+      ..generation = 'linked-note'
+      ..documentId = 'handout';
     final api = _LinkedHandoutApi((sheet()..cards.add(source)).json(), source.text);
     final key = await fixture.open(t, api);
     final doc = key.currentState!.document!;
@@ -519,6 +512,7 @@ void main() {
       await t.tap(find.text('编辑 Markdown').hitTestable());
       await t.pumpAndSettle();
     }
+
     await edit();
     final first = '${source.text}第一次编辑';
     await t.enterText(editor, '\n\n$first');
@@ -600,7 +594,7 @@ void main() {
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
     expect(t.state(reader), same(readerState));
-    expect(doc.cards.where((c) => c.passageAside),isEmpty);
+    expect(doc.cards.where((c) => c.passageAside), isEmpty);
     final input = find.byType(TextField);
     final control = t.widget<TextField>(input).controller!;
     expect(control.text, isEmpty);
@@ -618,11 +612,13 @@ void main() {
     expect(doc.zoom, zoom);
     await t.tap(find.byTooltip('收起小 C'));
     await t.pumpAndSettle();
-    expect(t.state(reader),same(readerState));
-    await t.tap(find.byType(BackButton));await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('drawer-capsule')));await t.pumpAndSettle();
-    expect(t.widget<TextField>(input).controller,same(control));
-    expect(control.text,'还没发送的问题');
+    expect(t.state(reader), same(readerState));
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(input).controller, same(control));
+    expect(control.text, '还没发送的问题');
     expect(doc.camera, camera);
     expect(doc.zoom, zoom);
     await fixture.close(t);
@@ -630,12 +626,15 @@ void main() {
 
   testWidgets('ordinary Markdown resumes the same repeated passage after a width change', (t) async {
     final source = imported();
-    source.text = List.generate(60, (i) => '## 章节 $i\n\n'
-        '这是重复出现的正文。\n\n${List.filled(14, '说明 $i').join('，')}').join('\n\n');
+    source.text = List.generate(
+      60,
+      (i) =>
+          '## 章节 $i\n\n'
+          '这是重复出现的正文。\n\n${List.filled(14, '说明 $i').join('，')}',
+    ).join('\n\n');
     final api = _ReadingApi((sheet()..cards.add(source)).json());
     await fixture.open(t, api);
-    final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')),
-        matching: find.byTooltip('展开阅读或播放'));
+    final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放'));
     await t.tap(open);
     await t.pumpAndSettle();
     final reader = find.byType(MarkdownReader);
@@ -659,19 +658,23 @@ void main() {
     final source = imported();
     const token = 'processControlBlockWithoutAnySpacesBetweenItsWords';
     const quote = '保存和恢复寄存器';
-    source.text = '# 调度\n\n| 字段 | 含义 | 原文 |\n| --- | --- | --- |\n'
+    source.text =
+        '# 调度\n\n| 字段 | 含义 | 原文 |\n| --- | --- | --- |\n'
         '| $token | $quote，进程切换时需要恢复现场。 | 课堂讲解 |';
-    StudyCard note(String id, String title, String anchor, {String header = ''}) =>
-        StudyCard(id: id, type: 'text', layer: 'main', generation: 'markdown-annotation',
-          collapsed: true, rect: const Rect.fromLTWH(900, 400, 320, 40),
-          title: title, headerTitle: header, sources: [
-            StudyAnchor(id: id, objectId: source.id, kind: 'text', quote: anchor),
-          ]);
-    final cards = [source, note('custom', '历史标题', quote, header: '我的考试重点'),
-      note('legacy', '未记录原句的批注', '')];
+    StudyCard note(String id, String title, String anchor, {String header = ''}) => StudyCard(
+      id: id,
+      type: 'text',
+      layer: 'main',
+      generation: 'markdown-annotation',
+      collapsed: true,
+      rect: const Rect.fromLTWH(900, 400, 320, 40),
+      title: title,
+      headerTitle: header,
+      sources: [StudyAnchor(id: id, objectId: source.id, kind: 'text', quote: anchor)],
+    );
+    final cards = [source, note('custom', '历史标题', quote, header: '我的考试重点'), note('legacy', '未记录原句的批注', '')];
     await fixture.open(t, _AsideApi((sheet()..cards.addAll(cards)).json()));
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
-        matching: find.byTooltip('展开阅读或播放')));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放')));
     await t.pumpAndSettle();
     t.view.physicalSize = const Size(400, 850);
     await t.pumpAndSettle();
@@ -679,10 +682,19 @@ void main() {
     final table = find.descendant(of: reader, matching: find.byType(Table));
     final bounds = t.getRect(reader);
     expect(t.getRect(table).right, lessThanOrEqualTo(bounds.right));
-    expect(find.ancestor(of: table, matching: find.byWidgetPredicate((w) =>
-        w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.horizontal)), findsNothing);
-    final last = find.descendant(of: table, matching: find.byWidgetPredicate((w) =>
-        w is RichText && w.text.toPlainText().trim() == '课堂讲解'));
+    expect(
+      find.ancestor(
+        of: table,
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.horizontal,
+        ),
+      ),
+      findsNothing,
+    );
+    final last = find.descendant(
+      of: table,
+      matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().trim() == '课堂讲解'),
+    );
     expect(t.getRect(last).right, lessThanOrEqualTo(bounds.right));
     await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
@@ -697,11 +709,27 @@ void main() {
     final source = imported();
     source.text = List.generate(45, (i) => '## 章节 $i\n\n同一段文字\n\n解释 $i').join('\n\n');
     final at = source.text.indexOf('同一段文字', source.text.indexOf('## 章节 32\n'));
-    final note = StudyCard(id: 'local-note', type: 'text', layer: 'main',
-      title: '第 32 节的注释', text: '读到这里时要比较前一个例子。', collapsed: true,
-      generation: 'markdown-annotation', rect: const Rect.fromLTWH(820, 260, 330, 40),
-      sources: [StudyAnchor(id: 'md-0-0-5', objectId: source.id, kind: 'text',
-        start: at, end: at + 5, quote: '同一段文字', fingerprint: textFingerprint(source.text))]);
+    final note = StudyCard(
+      id: 'local-note',
+      type: 'text',
+      layer: 'main',
+      title: '第 32 节的注释',
+      text: '读到这里时要比较前一个例子。',
+      collapsed: true,
+      generation: 'markdown-annotation',
+      rect: const Rect.fromLTWH(820, 260, 330, 40),
+      sources: [
+        StudyAnchor(
+          id: 'md-0-0-5',
+          objectId: source.id,
+          kind: 'text',
+          start: at,
+          end: at + 5,
+          quote: '同一段文字',
+          fingerprint: textFingerprint(source.text),
+        ),
+      ],
+    );
     final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, note])).json()));
     final doc = key.currentState!.document!, camera = key.currentState!.document!.camera;
     final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放'));
@@ -718,17 +746,24 @@ void main() {
     final reader = find.byType(MarkdownReader);
     void expectCentered() {
       final rect = t.getRect(reader);
-      final paragraph = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
-          w is RichText && w.text.toPlainText() == '同一段文字'));
-      final center = paragraph.evaluate().map((e) => e.renderObject as RenderParagraph)
+      final paragraph = find.descendant(
+        of: reader,
+        matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '同一段文字'),
+      );
+      final center = paragraph
+          .evaluate()
+          .map((e) => e.renderObject as RenderParagraph)
           .map((p) => p.localToGlobal(p.size.center(Offset.zero)).dy)
           .reduce((a, b) => (a - rect.center.dy).abs() < (b - rect.center.dy).abs() ? a : b);
       expect(center, closeTo(rect.center.dy, 4));
-      final heading = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
-          w is RichText && w.text.toPlainText().trim() == '章节 32'));
+      final heading = find.descendant(
+        of: reader,
+        matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().trim() == '章节 32'),
+      );
       expect(heading, findsOneWidget);
       expect(t.getRect(heading).bottom, inInclusiveRange(rect.top, center));
     }
+
     expectCentered();
     t.view.physicalSize = const Size(600, 900);
     await t.pumpAndSettle();
@@ -745,8 +780,10 @@ void main() {
     await t.pumpAndSettle();
     controller.jumpToSection(32);
     await t.pumpAndSettle();
-    final heading = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
-        w is RichText && w.text.toPlainText().trim() == '章节 32'));
+    final heading = find.descendant(
+      of: reader,
+      matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().trim() == '章节 32'),
+    );
     expect(t.getRect(heading).top - t.getRect(reader).top, inInclusiveRange(0, 64));
     expect(doc.cards.singleWhere((c) => c.passageNote).collapsed, isTrue);
     expect(doc.camera, camera);
@@ -757,8 +794,7 @@ void main() {
     final api = _PendingAsideApi((sheet()..cards.add(imported())).json());
     final key = await fixture.open(t, api);
     final doc = key.currentState!.document!, camera = key.currentState!.document!.camera;
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
-      matching: find.byTooltip('展开阅读或播放')));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放')));
     await t.pumpAndSettle();
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
@@ -770,13 +806,19 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(api.polls, 1);
-    expect(doc.cards.where((c)=>c.canvasAside),isEmpty);
-    await t.tap(find.byTooltip('收起小 C'));await t.pump();
+    expect(doc.cards.where((c) => c.canvasAside), isEmpty);
+    await t.tap(find.byTooltip('收起小 C'));
+    await t.pump();
     await t.tap(find.byType(BackButton));
     await t.pump();
     expect(api.cancellations, 0);
-    api.reply.complete({'state': 'done', 'answer': '这是原问题的完整回复。',
-      'context_key': 'test', 'schema_version': 2, 'evidence': <dynamic>[]});
+    api.reply.complete({
+      'state': 'done',
+      'answer': '这是原问题的完整回复。',
+      'context_key': 'test',
+      'schema_version': 2,
+      'evidence': <dynamic>[],
+    });
     await t.pumpAndSettle();
     final turn = (api.conversations.values.single['turns'] as List).single;
     expect(turn['state'], 'done');
@@ -787,9 +829,7 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('each long reply keeps its question and opening in the drawer', (
-    t,
-  ) async {
+  testWidgets('each long reply keeps its question and opening in the drawer', (t) async {
     final api = _AsideApi((sheet()..cards.add(imported())).json());
     final key = await fixture.open(t, api);
     await selectWord(t, 0, 7);
@@ -798,26 +838,20 @@ void main() {
 
     final doc = key.currentState!.document!;
     final camera = doc.camera, zoom = doc.zoom;
-    final frame=find.byKey(const ValueKey('canvas-drawer'));
-    final input=find.byKey(const ValueKey('drawer-input'));
-    final send=find.byTooltip('发送问题');
-    for (final (question, opening) in [
-      ('什么是 PCB？', '第一则回答的开头。'),
-      ('它和上下文切换有什么关系？', '追问回答的开头。'),
-    ]) {
-      api.answer = [
-        opening,
-        for (var i = 1; i <= 40; i++) '用于模拟较长回复的第 $i 段。',
-      ].join('\n\n');
+    final frame = find.byKey(const ValueKey('canvas-drawer'));
+    final input = find.byKey(const ValueKey('drawer-input'));
+    final send = find.byTooltip('发送问题');
+    for (final (question, opening) in [('什么是 PCB？', '第一则回答的开头。'), ('它和上下文切换有什么关系？', '追问回答的开头。')]) {
+      api.answer = [opening, for (var i = 1; i <= 40; i++) '用于模拟较长回复的第 $i 段。'].join('\n\n');
       await t.enterText(input, question);
       await t.pump();
       await t.tap(send);
       await t.pumpAndSettle();
 
-      final saved=(api.conversations.values.single['turns'] as List).last;
-      expect(saved['question'],question);
-      expect(saved['answer'],startsWith(opening));
-      expect(find.descendant(of:frame,matching:find.text(opening,findRichText:true)),findsOneWidget);
+      final saved = (api.conversations.values.single['turns'] as List).last;
+      expect(saved['question'], question);
+      expect(saved['answer'], startsWith(opening));
+      expect(find.descendant(of: frame, matching: find.text(opening, findRichText: true)), findsOneWidget);
       expect(doc.camera, camera);
       expect(doc.zoom, zoom);
     }
@@ -826,7 +860,8 @@ void main() {
 
   testWidgets('a contents link scrolls only its own Markdown canvas card', (t) async {
     const heading = '9. 按需分页、缺页异常与页面置换';
-    final text = '# 操作系统\n\n[去第九节](#9-按需分页缺页异常与页面置换)'
+    final text =
+        '# 操作系统\n\n[去第九节](#9-按需分页缺页异常与页面置换)'
         '\n\n${List.filled(35, '前面章节的内容。').join('\n\n')}'
         '\n\n## $heading\n\n${List.filled(18, '分页的解释。').join('\n\n')}';
     final duplicate = StudyCard(
@@ -838,29 +873,24 @@ void main() {
       rect: const Rect.fromLTWH(810, 200, 530, 400),
       text: text,
     );
-    final api = fixture.FixtureApi(
-      (sheet()..cards.addAll([imported()..text = text, duplicate])).json(),
-    );
+    final api = fixture.FixtureApi((sheet()..cards.addAll([imported()..text = text, duplicate])).json());
     final key = await fixture.open(t, api);
     final doc = key.currentState!.document!;
     final camera = doc.camera, zoom = doc.zoom;
     final source = find.byKey(const ValueKey('study-card/md'));
-    await t.tap(find.descendant(
-      of: source,
-      matching: find.text('去第九节', findRichText: true),
-    ));
+    await t.tap(find.descendant(of: source, matching: find.text('去第九节', findRichText: true)));
     await t.pumpAndSettle();
     final cardScroll = find.descendant(of: source, matching: find.byType(Scrollable)).first;
     expect(find.text('找不到链接指向的标题'), findsNothing);
     expect(t.state<ScrollableState>(cardScroll).position.pixels, greaterThan(0));
-    expect(find.descendant(
-      of: source,
-      matching: find.text(heading, findRichText: true).hitTestable(),
-    ), findsOneWidget);
-    expect(find.descendant(
-      of: find.byKey(const ValueKey('study-card/other')),
-      matching: find.text('去第九节', findRichText: true).hitTestable(),
-    ), findsOneWidget);
+    expect(find.descendant(of: source, matching: find.text(heading, findRichText: true).hitTestable()), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-card/other')),
+        matching: find.text('去第九节', findRichText: true).hitTestable(),
+      ),
+      findsOneWidget,
+    );
     expect(doc.camera, camera);
     expect(doc.zoom, zoom);
     expect(doc.edit, 0);
@@ -868,43 +898,34 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets(
-    'the selected Markdown corner scales fixed-width text and independently grows the viewport',
-    (t) async {
-      final card = imported()..text = List.filled(70, 'lecture').join(' ');
-      final api = fixture.FixtureApi((sheet()..cards.add(card)).json());
-      final key = await fixture.open(t, api);
-      final current = key.currentState!.document!.cards.single;
-      final input = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-      await t.tapAt(input + current.rect.topLeft + const Offset(90, 18));
-      await t.pumpAndSettle();
-      final grip = find.byKey(const ValueKey('study-resize-handle-2'));
-      RenderParagraph paragraph() => t.renderObject<RenderParagraph>(
-        find
-            .byWidgetPredicate(
-              (w) =>
-                  w is RichText &&
-                  w.text.toPlainText().contains('lecture lecture'),
-            )
-            .first,
-      );
-      final previousHeight = paragraph().size.height, original = current.rect;
-      await t.drag(grip, const Offset(160, 0));
-      await t.pumpAndSettle();
-      expect(current.rect.width, closeTo(original.width + 160, .01));
-      expect(current.rect.height, original.height);
-      expect(paragraph().size.height, previousHeight);
-      expect(current.paperWidth,760);
-      await t.drag(grip, const Offset(0, 80));
-      await t.pumpAndSettle();
-      expect(current.rect.height, closeTo(original.height + 80, .01));
-      expect(current.rect.width, closeTo(original.width + 160, .01));
-      expect(current.contentScale, 1);
-      await key.currentState!.flush();
-      expect(StudyDocument.fromJson(api.doc).cards.single.rect, current.rect);
-      await fixture.close(t);
-    },
-  );
+  testWidgets('the selected Markdown corner scales fixed-width text and independently grows the viewport', (t) async {
+    final card = imported()..text = List.filled(70, 'lecture').join(' ');
+    final api = fixture.FixtureApi((sheet()..cards.add(card)).json());
+    final key = await fixture.open(t, api);
+    final current = key.currentState!.document!.cards.single;
+    final input = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    await t.tapAt(input + current.rect.topLeft + const Offset(90, 18));
+    await t.pumpAndSettle();
+    final grip = find.byKey(const ValueKey('study-resize-handle-2'));
+    RenderParagraph paragraph() => t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('lecture lecture')).first,
+    );
+    final previousHeight = paragraph().size.height, original = current.rect;
+    await t.drag(grip, const Offset(160, 0));
+    await t.pumpAndSettle();
+    expect(current.rect.width, closeTo(original.width + 160, .01));
+    expect(current.rect.height, original.height);
+    expect(paragraph().size.height, previousHeight);
+    expect(current.paperWidth, 760);
+    await t.drag(grip, const Offset(0, 80));
+    await t.pumpAndSettle();
+    expect(current.rect.height, closeTo(original.height + 80, .01));
+    expect(current.rect.width, closeTo(original.width + 160, .01));
+    expect(current.contentScale, 1);
+    await key.currentState!.flush();
+    expect(StudyDocument.fromJson(api.doc).cards.single.rect, current.rect);
+    await fixture.close(t);
+  });
 
   for (final component in [
     '~~~ui:compare\ncols: kind | value\none | 1\ntwo | 2\n~~~',
@@ -927,15 +948,16 @@ void main() {
       await t.enterText(annotationInput().last, '处理');
       await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
-      final source = key.currentState!.document!.cards.singleWhere((c) => c.generation == 'markdown-annotation').sources.single;
-      expect((source.start,source.quote), (card.text.lastIndexOf('process'), 'process'));
+      final source = key.currentState!.document!.cards
+          .singleWhere((c) => c.generation == 'markdown-annotation')
+          .sources
+          .single;
+      expect((source.start, source.quote), (card.text.lastIndexOf('process'), 'process'));
       await fixture.close(t);
     });
   }
 
-  testWidgets('a different annotation on each occurrence survives reopening', (
-    t,
-  ) async {
+  testWidgets('a different annotation on each occurrence survives reopening', (t) async {
     final api = _AsideApi((sheet()..cards.add(imported())).json());
     final key = await fixture.open(t, api);
     final d = key.currentState!.document!;
@@ -956,10 +978,7 @@ void main() {
     expect(notes.map((n) => n.sources.single.id).toSet(), hasLength(2));
     expect(notes.every((n) => n.sources.single.quote == 'process'), isTrue);
     final raw = d.cards.first.text;
-    expect(notes.map((n) => n.sources.single.start), [
-      raw.indexOf('process'),
-      raw.lastIndexOf('process'),
-    ]);
+    expect(notes.map((n) => n.sources.single.start), [raw.indexOf('process'), raw.lastIndexOf('process')]);
     expect(raw, imported().text);
     await selectWord(t, 12, 19);
     await t.tap(find.text('编辑 Markdown'));
@@ -973,10 +992,7 @@ void main() {
     await t.tap(find.byTooltip(l10n.commonSave).last);
     await t.pumpAndSettle();
     expect(d.cards.first.text, startsWith('# 新标题'));
-    expect(
-      notes.last.sources.single.start,
-      d.cards.first.text.lastIndexOf('process'),
-    );
+    expect(notes.last.sources.single.start, d.cards.first.text.lastIndexOf('process'));
     expect(await key.currentState!.flush(), isTrue);
     await fixture.close(t);
     final reopened = await fixture.open(t, api);
@@ -990,61 +1006,76 @@ void main() {
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
-    expect(
-      t.widget<TextField>(find.byType(TextField).last).controller!.text,
-      isEmpty,
-    );
-    expect(
-      api.request,
-      isNull,
-      reason: 'opening an aside must not send a draft',
-    );
-    expect(reopened.currentState!.document!.cards.where((c)=>c.canvasAside),isEmpty);
-    final input=find.byKey(const ValueKey('drawer-input'));
-    await t.enterText(input,'进程是什么？');await t.pump();await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
-    final turn=api.conversations.values.single['turns'].single;
-    expect(turn['chips'].single['anchor']['start'],raw.indexOf('process')+'# 新标题\n\n'.length);
-    expect(turn['answer'],'旁问回答：进程是什么？');
-    await fixture.close(t);await fixture.open(t,api);
-    await t.tap(find.byKey(const ValueKey('drawer-capsule')));await t.pumpAndSettle();
-    expect(find.text('进程是什么？'),findsOneWidget);
-    expect(api.conversations.values.single['turns'],hasLength(1));
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, isEmpty);
+    expect(api.request, isNull, reason: 'opening an aside must not send a draft');
+    expect(reopened.currentState!.document!.cards.where((c) => c.canvasAside), isEmpty);
+    final input = find.byKey(const ValueKey('drawer-input'));
+    await t.enterText(input, '进程是什么？');
+    await t.pump();
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    final turn = api.conversations.values.single['turns'].single;
+    expect(turn['chips'].single['anchor']['start'], raw.indexOf('process') + '# 新标题\n\n'.length);
+    expect(turn['answer'], '旁问回答：进程是什么？');
+    await fixture.close(t);
+    await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+    await t.pumpAndSettle();
+    expect(find.text('进程是什么？'), findsOneWidget);
+    expect(api.conversations.values.single['turns'], hasLength(1));
     await fixture.close(t);
   });
 
   testWidgets('a focus reader aside ignores canvas LOD and carries picks to a pinned answer', (t) async {
-    final source=imported();
-    final aside=StudyCard(
-      id:'aside',type:'conversation',layer:'main',generation:'markdown-aside',
-      conversationId:'aside',title:'旁问 · process',rect:const Rect.fromLTWH(820,200,420,360),
-      sources:[StudyAnchor(id:'md-0-5-12',objectId:source.id,kind:'text',quote:'process')],
+    final source = imported();
+    final aside = StudyCard(
+      id: 'aside',
+      type: 'conversation',
+      layer: 'main',
+      generation: 'markdown-aside',
+      conversationId: 'aside',
+      title: '旁问 · process',
+      rect: const Rect.fromLTWH(820, 200, 420, 360),
+      sources: [StudyAnchor(id: 'md-0-5-12', objectId: source.id, kind: 'text', quote: 'process')],
     );
-    final api=_AsideApi((sheet()..cards.addAll([source,aside])).json());
-    final turn={'id':'plots','state':'done','question':'Practice',
-      'answer':'~~~ui:check\nq: Value?\na: *eight | nine\n~~~\n~~~ui:plot\nexpr: x\n~~~'};
-    api.conversations['aside']={'revision':1,'query':{'objects':['md']},'turns':[turn]};
-    final key=await fixture.open(t,api);
-    final doc=key.currentState!.document!;
-    final owner=t.widget<CanvasHistoricalAside>(find.byType(CanvasHistoricalAside).first).owner;
+    final api = _AsideApi((sheet()..cards.addAll([source, aside])).json());
+    final turn = {
+      'id': 'plots',
+      'state': 'done',
+      'question': 'Practice',
+      'answer': '~~~ui:check\nq: Value?\na: *eight | nine\n~~~\n~~~ui:plot\nexpr: x\n~~~',
+    };
+    api.conversations['aside'] = {
+      'revision': 1,
+      'query': {
+        'objects': ['md'],
+      },
+      'turns': [turn],
+    };
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!;
+    final owner = t.widget<CanvasHistoricalAside>(find.byType(CanvasHistoricalAside).first).owner;
     owner.reader.openMaterialReader(doc.cards.first);
     await t.pumpAndSettle();
-    doc.zoom=.3;
+    doc.zoom = .3;
     owner.reader.showPassageCard(doc.cards.last);
     await t.pumpAndSettle();
-    expect(find.byType(FabricPlot),findsOneWidget);
-    final host=t.widget<FabricPlot>(find.byType(FabricPlot)).expressions;
-    expect(host,isNotEmpty);
-    final asideBody=t.widgetList<CoursiveMarkdown>(find.byType(CoursiveMarkdown)).singleWhere((w)=>w.data.contains('ui:plot'));
-    expect(asideBody.fabric!.surface,UiFabricSurface.reader);
-    expect(asideBody.fabric!.canInteract,isNull);
-    await t.tap(find.text('eight',findRichText:true));
+    expect(find.byType(FabricPlot), findsOneWidget);
+    final host = t.widget<FabricPlot>(find.byType(FabricPlot)).expressions;
+    expect(host, isNotEmpty);
+    final asideBody = t
+        .widgetList<CoursiveMarkdown>(find.byType(CoursiveMarkdown))
+        .singleWhere((w) => w.data.contains('ui:plot'));
+    expect(asideBody.fabric!.surface, UiFabricSurface.reader);
+    expect(asideBody.fabric!.canInteract, isNull);
+    await t.tap(find.text('eight', findRichText: true));
     await t.pumpAndSettle();
-    expect(find.text('回答正确'),findsOneWidget);
-    owner.drawer.pinAnswer(turn,'aside');
+    expect(find.text('回答正确'), findsOneWidget);
+    owner.drawer.pinAnswer(turn, 'aside');
     await t.pumpAndSettle();
-    final card=doc.cards.singleWhere((c)=>c.pinnedAnswer);
-    expect(card.responses.entries.single.key,endsWith('.pick0'));
-    expect(card.responses.values.single,'0');
+    final card = doc.cards.singleWhere((c) => c.pinnedAnswer);
+    expect(card.responses.entries.single.key, endsWith('.pick0'));
+    expect(card.responses.values.single, '0');
     await fixture.close(t);
   });
 
@@ -1058,14 +1089,7 @@ void main() {
       conversationId: 'aside',
       title: '旁问 · process',
       rect: const Rect.fromLTWH(820, 200, 420, 160),
-      sources: [
-        StudyAnchor(
-          id: 'md-0-5-12',
-          objectId: source.id,
-          kind: 'text',
-          quote: 'process',
-        ),
-      ],
+      sources: [StudyAnchor(id: 'md-0-5-12', objectId: source.id, kind: 'text', quote: 'process')],
     );
     final api = _AsideApi((sheet()..cards.addAll([source, aside])).json());
     api.conversations[aside.conversationId] = {
@@ -1085,270 +1109,221 @@ void main() {
     final key = await fixture.open(t, api);
     final card = key.currentState!.document!.cards.last;
     final frame = find.byKey(const ValueKey('study-card/aside'));
-    expect(card.title,'旁问 · process');
-    expect(card.rect.height,440);
-    expect(find.descendant(of:frame,matching:find.byType(TextField)),findsNothing);
-    final list=find.descendant(of:frame,matching:find.byType(Scrollable)).first;
-    expect(t.state<ScrollableState>(list).position.maxScrollExtent,greaterThan(0));
-    expect(find.text('在右侧小 C 继续').hitTestable(),findsOneWidget);
+    expect(card.title, '旁问 · process');
+    expect(card.rect.height, 440);
+    expect(find.descendant(of: frame, matching: find.byType(TextField)), findsNothing);
+    final list = find.descendant(of: frame, matching: find.byType(Scrollable)).first;
+    expect(t.state<ScrollableState>(list).position.maxScrollExtent, greaterThan(0));
+    expect(find.text('在右侧小 C 继续').hitTestable(), findsOneWidget);
     expect(key.currentState!.document!.canUndo, isFalse);
     await fixture.close(t);
   });
 
-  testWidgets(
-    'annotation header opens a fresh AI conversation without sending',
-    (t) async {
-      final handout = imported();
-      final firstWord = handout.text.indexOf('process');
-      final note = StudyCard(
-        id: 'annotation',
-        type: 'text',
-        layer: 'main',
-        generation: 'markdown-annotation',
-        title: 'process',
-        headerTitle: '进程笔记',
-        text: '进程',
-        rect: const Rect.fromLTWH(240, 100, 410, 350),
-        sources: [
-          StudyAnchor(
-            id: 'source-range',
-            objectId: handout.id,
-            kind: 'text',
-            start: firstWord,
-            end: firstWord + 7,
-            quote: 'process',
-          ),
-        ],
-      );
-      final api = _AsideApi((sheet()..cards.addAll([handout, note])).json());
-      final key = await fixture.open(t, api);
-      final frame = find.byKey(const ValueKey('study-card/annotation'));
-      Finder inCard(Finder matching) =>
-          find.descendant(of: frame, matching: matching);
-      for (final label in ['返回原文', '收起', '更多']) {
-        expect(inCard(find.byTooltip(label)), findsOneWidget);
-      }
-      expect(inCard(find.byIcon(Icons.notes_rounded)), findsNothing);
-      expect(inCard(find.byIcon(Icons.drag_indicator_rounded)), findsNothing);
+  testWidgets('annotation header opens a fresh AI conversation without sending', (t) async {
+    final handout = imported();
+    final firstWord = handout.text.indexOf('process');
+    final note = StudyCard(
+      id: 'annotation',
+      type: 'text',
+      layer: 'main',
+      generation: 'markdown-annotation',
+      title: 'process',
+      headerTitle: '进程笔记',
+      text: '进程',
+      rect: const Rect.fromLTWH(240, 100, 410, 350),
+      sources: [
+        StudyAnchor(
+          id: 'source-range',
+          objectId: handout.id,
+          kind: 'text',
+          start: firstWord,
+          end: firstWord + 7,
+          quote: 'process',
+        ),
+      ],
+    );
+    final api = _AsideApi((sheet()..cards.addAll([handout, note])).json());
+    final key = await fixture.open(t, api);
+    final frame = find.byKey(const ValueKey('study-card/annotation'));
+    Finder inCard(Finder matching) => find.descendant(of: frame, matching: matching);
+    for (final label in ['返回原文', '收起', '更多']) {
+      expect(inCard(find.byTooltip(label)), findsOneWidget);
+    }
+    expect(inCard(find.byIcon(Icons.notes_rounded)), findsNothing);
+    expect(inCard(find.byIcon(Icons.drag_indicator_rounded)), findsNothing);
 
-      final d = key.currentState!.document!;
-      final card = d.cards.singleWhere((c) => c.passageNote);
-      expect(inCard(find.byTooltip('编辑注释')), findsNothing);
-      expect(inCard(find.byTooltip('新对话')), findsNothing);
-      expect(card.rect.height, lessThan(120));
-      final width = card.rect.width;
-      await t.tap(inCard(find.byTooltip('收起')));
-      await t.pumpAndSettle();
-      expect(card.collapsed, isTrue);
-      expect(card.rect.width, lessThan(width));
-      expect(card.rect.height, lessThan(50));
-      final title = inCard(find.byWidgetPredicate(
-        (widget) => widget is RichText && widget.text.toPlainText() == '进程笔记',
-      ));
-      expect(t.renderObject<RenderParagraph>(title).didExceedMaxLines, isFalse);
-      await t.tap(inCard(find.byTooltip('展开模块')));
-      await t.pumpAndSettle();
-      expect(card.rect.width, width);
-      expect(card.rect.height, lessThan(120));
+    final d = key.currentState!.document!;
+    final card = d.cards.singleWhere((c) => c.passageNote);
+    expect(inCard(find.byTooltip('编辑注释')), findsNothing);
+    expect(inCard(find.byTooltip('新对话')), findsNothing);
+    expect(card.rect.height, lessThan(120));
+    final width = card.rect.width;
+    await t.tap(inCard(find.byTooltip('收起')));
+    await t.pumpAndSettle();
+    expect(card.collapsed, isTrue);
+    expect(card.rect.width, lessThan(width));
+    expect(card.rect.height, lessThan(50));
+    final title = inCard(find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText() == '进程笔记'));
+    expect(t.renderObject<RenderParagraph>(title).didExceedMaxLines, isFalse);
+    await t.tap(inCard(find.byTooltip('展开模块')));
+    await t.pumpAndSettle();
+    expect(card.rect.width, width);
+    expect(card.rect.height, lessThan(120));
+    await t.tap(inCard(find.byTooltip(l10n.studyCardMore)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('编辑注释'));
+    await t.pumpAndSettle();
+    await t.enterText(annotationInput(), List.filled(24, '多行注释').join('\n'));
+    await t.pumpAndSettle();
+    expect(card.rect.height, inInclusiveRange(300, 440));
+    expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
+    await t.enterText(annotationInput(), '短注释');
+    await t.pumpAndSettle();
+    expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
+    await t.tap(inCard(find.byTooltip(l10n.commonSave)));
+    await t.pumpAndSettle();
+    expect(card.rect.height, lessThan(120));
+    expect(card.text, '短注释');
+    for (var i = 0; i < 2; i++) {
+      // Each new card can move the reading area. Return to the annotation before asking again.
+      if (i > 0) {
+        final doc = key.currentState!.document!;
+        doc.camera = const Offset(800, 500) - card.rect.center * doc.zoom;
+        doc.changed();
+        await t.pumpAndSettle();
+      }
       await t.tap(inCard(find.byTooltip(l10n.studyCardMore)));
       await t.pumpAndSettle();
-      await t.tap(find.text('编辑注释'));
+      await t.tap(find.text('新对话'));
       await t.pumpAndSettle();
-      await t.enterText(annotationInput(), List.filled(24, '多行注释').join('\n'));
-      await t.pumpAndSettle();
-      expect(card.rect.height, inInclusiveRange(300, 440));
-      expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
-      await t.enterText(annotationInput(), '短注释');
-      await t.pumpAndSettle();
-      expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
-      await t.tap(inCard(find.byTooltip(l10n.commonSave)));
-      await t.pumpAndSettle();
-      expect(card.rect.height, lessThan(120));
-      expect(card.text, '短注释');
-      for (var i = 0; i < 2; i++) {
-        // Each new card can move the reading area. Return to the annotation before asking again.
-        if (i > 0) {
-          final doc = key.currentState!.document!;
-          doc.camera = const Offset(800, 500) - card.rect.center * doc.zoom;
-          doc.changed();
-          await t.pumpAndSettle();
-        }
-        await t.tap(inCard(find.byTooltip(l10n.studyCardMore)));
-        await t.pumpAndSettle();
-        await t.tap(find.text('新对话'));
-        await t.pumpAndSettle();
+    }
+    expect(d.cards.where((c) => c.type == 'conversation').map((c) => c.conversationId).toSet(), isEmpty);
+    expect(find.byType(InputChip), findsOneWidget);
+    expect(api.request, isNull);
+    await fixture.close(t);
+  });
+
+  testWidgets('dashed Markdown links keep their action and ordinary strike-through', (t) async {
+    final handout = imported()..text = '~~删去~~ [资料](https://example.test/)';
+    await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(handout)).json()));
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '删去 资料').first,
+    );
+    final spans = <TextSpan>[];
+    paragraph.text.visitChildren((span) {
+      if (span is TextSpan) spans.add(span);
+      return true;
+    });
+    final strike = spans.firstWhere((span) => span.text == '删去');
+    expect(strike.style?.decoration, TextDecoration.lineThrough);
+    expect(strike.style?.decorationStyle, isNot(TextDecorationStyle.dashed));
+    // The link container can own the decoration while the leaf owns text.
+    LinkTextSpan? link;
+    void findLink(InlineSpan span) {
+      if (span is! TextSpan) return;
+      if (span is LinkTextSpan) link = span;
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        findLink(child);
       }
-      expect(
-        d.cards
-            .where((c) => c.type == 'conversation')
-            .map((c) => c.conversationId)
-            .toSet(),
-        isEmpty,
-      );
-      expect(find.byType(InputChip),findsOneWidget);
-      expect(api.request, isNull);
-      await fixture.close(t);
-    },
-  );
+    }
 
-  testWidgets(
-    'dashed Markdown links keep their action and ordinary strike-through',
-    (t) async {
-      final handout = imported()..text = '~~删去~~ [资料](https://example.test/)';
-      await fixture.open(
-        t,
-        fixture.FixtureApi((sheet()..cards.add(handout)).json()),
-      );
-      final paragraph = t.renderObject<RenderParagraph>(
-        find
-            .byWidgetPredicate(
-              (w) => w is RichText && w.text.toPlainText() == '删去 资料',
-            )
-            .first,
-      );
-      final spans = <TextSpan>[];
-      paragraph.text.visitChildren((span) {
-        if (span is TextSpan) spans.add(span);
-        return true;
-      });
-      final strike = spans.firstWhere((span) => span.text == '删去');
-      expect(strike.style?.decoration, TextDecoration.lineThrough);
-      expect(strike.style?.decorationStyle, isNot(TextDecorationStyle.dashed));
-      // The link container can own the decoration while the leaf owns text.
-      LinkTextSpan? link;
-      void findLink(InlineSpan span) {
-        if (span is! TextSpan) return;
-        if (span is LinkTextSpan) link = span;
-        for (final child in span.children ?? const <InlineSpan>[]) {
-          findLink(child);
-        }
-      }
+    findLink(paragraph.text);
+    expect(link?.style?.decorationStyle, TextDecorationStyle.dashed);
+    expect(link?.onTap, isNotNull);
+    await fixture.close(t);
+  });
 
-      findLink(paragraph.text);
-      expect(link?.style?.decorationStyle, TextDecorationStyle.dashed);
-      expect(link?.onTap, isNotNull);
-      await fixture.close(t);
-    },
-  );
-
-  testWidgets(
-    'saved marks follow each occurrence when Markdown wraps and a note is removed',
-    (t) async {
-      final handout = imported();
-      handout.text += '\n\n[回到标题](#cpu)';
-      final rawStart = handout.text.indexOf('process');
-      final fingerprint = textFingerprint(handout.text);
-      StudyCard mark(String id, int offset, bool note) => StudyCard(
-        id: id,
-        type: note ? 'text' : 'conversation',
-        layer: 'main',
-        generation: note ? 'markdown-annotation' : 'markdown-aside',
-        conversationId: note ? '' : id,
-        rect: Rect.fromLTWH(note ? 800 : 1150, 200, 320, 200),
-        sources: [
-          StudyAnchor(
-            id: 'md-0-$offset-${offset + 7}',
-            objectId: handout.id,
-            kind: 'text',
-            fingerprint: note ? 'source-$fingerprint' : fingerprint,
-            start: note ? rawStart : 0,
-            end: note ? rawStart + 7 : 0,
-            quote: 'process',
-          ),
-        ],
-      );
-      // The renderer includes the heading and its following newline and space
-      // in the selectable offsets.
-      final api = _AsideApi(
-        (sheet()
-              ..cards.addAll([
-                handout,
-                mark('n', 5, true),
-                mark('a', 17, false),
-              ]))
-            .json(),
-      );
-      final key = await fixture.open(t, api);
-      final source = find.byKey(const ValueKey('markdown/md/-1'));
-      final overlay = find
-          .descendant(
-            of: source,
-            matching: find.byWidgetPredicate(
-              (w) => w is CustomPaint && w.foregroundPainter != null,
-            ),
+  testWidgets('saved marks follow each occurrence when Markdown wraps and a note is removed', (t) async {
+    final handout = imported();
+    handout.text += '\n\n[回到标题](#cpu)';
+    final rawStart = handout.text.indexOf('process');
+    final fingerprint = textFingerprint(handout.text);
+    StudyCard mark(String id, int offset, bool note) => StudyCard(
+      id: id,
+      type: note ? 'text' : 'conversation',
+      layer: 'main',
+      generation: note ? 'markdown-annotation' : 'markdown-aside',
+      conversationId: note ? '' : id,
+      rect: Rect.fromLTWH(note ? 800 : 1150, 200, 320, 200),
+      sources: [
+        StudyAnchor(
+          id: 'md-0-$offset-${offset + 7}',
+          objectId: handout.id,
+          kind: 'text',
+          fingerprint: note ? 'source-$fingerprint' : fingerprint,
+          start: note ? rawStart : 0,
+          end: note ? rawStart + 7 : 0,
+          quote: 'process',
+        ),
+      ],
+    );
+    // The renderer includes the heading and its following newline and space
+    // in the selectable offsets.
+    final api = _AsideApi((sheet()..cards.addAll([handout, mark('n', 5, true), mark('a', 17, false)])).json());
+    final key = await fixture.open(t, api);
+    final source = find.byKey(const ValueKey('markdown/md/-1'));
+    final overlay = find
+        .descendant(
+          of: source,
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter != null),
+        )
+        .first;
+    final words = find
+        .descendant(of: source, matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line))
+        .first;
+    List<Rect> boxes(int start, int end, {ui.BoxHeightStyle heightStyle = ui.BoxHeightStyle.tight}) {
+      final paragraph = t.renderObject<RenderParagraph>(words);
+      final transform = paragraph.getTransformTo(t.renderObject(overlay));
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: end),
+            boxHeightStyle: heightStyle,
           )
-          .first;
-      final words = find
-          .descendant(
-            of: source,
-            matching: find.byWidgetPredicate(
-              (w) => w is RichText && w.text.toPlainText() == line,
-            ),
-          )
-          .first;
-      List<Rect> boxes(
-        int start,
-        int end, {
-        ui.BoxHeightStyle heightStyle = ui.BoxHeightStyle.tight,
-      }) {
-        final paragraph = t.renderObject<RenderParagraph>(words);
-        final transform = paragraph.getTransformTo(t.renderObject(overlay));
-        return paragraph
-            .getBoxesForSelection(
-              TextSelection(baseOffset: start, extentOffset: end),
-              boxHeightStyle: heightStyle,
-            )
-            .map((box) => MatrixUtils.transformRect(transform, box.toRect()))
-            .toList();
-      }
+          .map((box) => MatrixUtils.transformRect(transform, box.toRect()))
+          .toList();
+    }
 
-      (ui.Path, ui.Path) paths() {
-        final canvas = TestRecordingCanvas();
-        final box = t.renderObject<RenderBox>(overlay);
-        t
-            .widget<CustomPaint>(overlay)
-            .foregroundPainter!
-            .paint(canvas, box.size);
-        final paths = canvas.invocations
-            .where((call) => call.invocation.memberName == #drawPath)
-            .map((call) => call.invocation.positionalArguments.first as ui.Path)
-            .toList();
-        return (paths[0], paths[1]);
-      }
+    (ui.Path, ui.Path) paths() {
+      final canvas = TestRecordingCanvas();
+      final box = t.renderObject<RenderBox>(overlay);
+      t.widget<CustomPaint>(overlay).foregroundPainter!.paint(canvas, box.size);
+      final paths = canvas.invocations
+          .where((call) => call.invocation.memberName == #drawPath)
+          .map((call) => call.invocation.positionalArguments.first as ui.Path)
+          .toList();
+      return (paths[0], paths[1]);
+    }
 
-      void verifyMarks({required bool hasNote}) {
-        final (highlight, dash) = paths();
-        final annotation = boxes(0, 7).first;
-        final aside = boxes(12, 19, heightStyle: ui.BoxHeightStyle.max).first;
-        expect(highlight.contains(annotation.center), hasNote);
-        expect(highlight.contains(aside.center), isFalse);
-        expect(dash.getBounds().left, closeTo(aside.left, .01));
-        expect(dash.getBounds().top, closeTo(aside.bottom + 1, .01));
-        expect(dash.computeMetrics().length, greaterThan(1));
-      }
+    void verifyMarks({required bool hasNote}) {
+      final (highlight, dash) = paths();
+      final annotation = boxes(0, 7).first;
+      final aside = boxes(12, 19, heightStyle: ui.BoxHeightStyle.max).first;
+      expect(highlight.contains(annotation.center), hasNote);
+      expect(highlight.contains(aside.center), isFalse);
+      expect(dash.getBounds().left, closeTo(aside.left, .01));
+      expect(dash.getBounds().top, closeTo(aside.bottom + 1, .01));
+      expect(dash.computeMetrics().length, greaterThan(1));
+    }
 
-      verifyMarks(hasNote: true);
-      final d = key.currentState!.document!;
-      final sourceCard = d.cards.first;
-      sourceCard.paperWidth = 170;
-      d.changed();
-      await t.pumpAndSettle();
-      expect(boxes(12, 19).first.top, greaterThan(boxes(0, 7).first.top));
-      verifyMarks(hasNote: true);
-      await t.tap(find.byKey(const ValueKey('study-tool-pan')));
-      await t.pumpAndSettle();
-      verifyMarks(hasNote: true);
-      d.cards.removeWhere((c) => c.id == 'n');
-      d.changed();
-      await t.pumpAndSettle();
-      verifyMarks(hasNote: false);
-      await fixture.close(t);
-    },
-  );
+    verifyMarks(hasNote: true);
+    final d = key.currentState!.document!;
+    final sourceCard = d.cards.first;
+    sourceCard.paperWidth = 170;
+    d.changed();
+    await t.pumpAndSettle();
+    expect(boxes(12, 19).first.top, greaterThan(boxes(0, 7).first.top));
+    verifyMarks(hasNote: true);
+    await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    await t.pumpAndSettle();
+    verifyMarks(hasNote: true);
+    d.cards.removeWhere((c) => c.id == 'n');
+    d.changed();
+    await t.pumpAndSettle();
+    verifyMarks(hasNote: false);
+    await fixture.close(t);
+  });
 
-  testWidgets('a Markdown aside draws one level dash pattern per line', (
-    t,
-  ) async {
+  testWidgets('a Markdown aside draws one level dash pattern per line', (t) async {
     const passage = '寄存器 Register 通过 EAX 保存当前状态。';
     final handout = imported()..text = '**寄存器 Register** 通过 `EAX` 保存当前状态。';
     final aside = StudyCard(
@@ -1368,49 +1343,30 @@ void main() {
         ),
       ],
     );
-    final key = await fixture.open(
-      t,
-      _AsideApi((sheet()..cards.addAll([handout, aside])).json()),
-    );
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([handout, aside])).json()));
     final source = find.byKey(const ValueKey('markdown/md/-1'));
     final overlay = find
         .descendant(
           of: source,
-          matching: find.byWidgetPredicate(
-            (w) => w is CustomPaint && w.foregroundPainter != null,
-          ),
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter != null),
         )
         .first;
     final words = find
         .descendant(
           of: source,
-          matching: find.byWidgetPredicate(
-            (w) => w is RichText && w.text.toPlainText() == passage,
-          ),
+          matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == passage),
         )
         .first;
     List<Offset> dashStarts() {
       final canvas = TestRecordingCanvas();
-      t
-          .widget<CustomPaint>(overlay)
-          .foregroundPainter!
-          .paint(canvas, t.getSize(overlay));
-      final drawUnderline = canvas.invocations
-          .where((call) => call.invocation.memberName == #drawPath)
-          .last;
-      final path =
-          drawUnderline.invocation.positionalArguments.first as ui.Path;
-      return [
-        for (final dash in path.computeMetrics())
-          dash.getTangentForOffset(0)!.position,
-      ];
+      t.widget<CustomPaint>(overlay).foregroundPainter!.paint(canvas, t.getSize(overlay));
+      final drawUnderline = canvas.invocations.where((call) => call.invocation.memberName == #drawPath).last;
+      final path = drawUnderline.invocation.positionalArguments.first as ui.Path;
+      return [for (final dash in path.computeMetrics()) dash.getTangentForOffset(0)!.position];
     }
 
     final paragraph = t.renderObject<RenderParagraph>(words);
-    final selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: passage.length,
-    );
+    final selection = TextSelection(baseOffset: 0, extentOffset: passage.length);
     final tight = paragraph.getBoxesForSelection(selection);
     expect(tight.map((b) => b.bottom).toSet(), hasLength(greaterThan(1)));
     final dashes = dashStarts();
@@ -1432,270 +1388,191 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets(
-    'returning from a note centers and highlights its specific Markdown occurrence',
-    (t) async {
-      final source = imported()
-        ..text = [
-          line,
-          ...List.filled(26, '阅读下一段'),
-          line,
-          ...List.filled(26, '继续阅读'),
-        ].join('\n\n');
-      final key = await fixture.open(
-        t,
-        fixture.FixtureApi((sheet()..cards.add(source)).json()),
-      );
-      final card = find.byKey(const ValueKey('study-card/md'));
-      final scrollable = find
-          .descendant(of: card, matching: find.byType(Scrollable))
-          .first;
-      ScrollPosition position() =>
-          t.state<ScrollableState>(scrollable).position;
-      final passages = find.byWidgetPredicate(
-        (widget) => widget is RichText && widget.text.toPlainText() == line,
-      );
-      final paragraph = t.renderObject<RenderParagraph>(passages.last);
-      final word = paragraph
-          .getBoxesForSelection(
-            const TextSelection(baseOffset: 12, extentOffset: 19),
-          )
-          .single
-          .toRect();
-      position().jumpTo(position().maxScrollExtent / 2);
-      await t.pump();
-      final start = paragraph.localToGlobal(
-        word.centerLeft + const Offset(.2, 0),
-      );
-      final end = paragraph.localToGlobal(
-        word.centerRight - const Offset(.2, 0),
-      );
-      final pointer = await t.startGesture(
-        start,
-        kind: ui.PointerDeviceKind.mouse,
-      );
-      await pointer.moveTo(Offset.lerp(start, end, .5)!);
-      await t.pump();
-      await pointer.moveTo(end);
-      await pointer.up();
-      await t.pumpAndSettle();
-      await t.tap(find.text('加注释'));
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip(l10n.commonSave));
-      await t.pumpAndSettle();
-      final anchor = key.currentState!.document!.cards.last.sources.single;
-      expect(anchor.start, source.text.lastIndexOf('process'));
-      position().jumpTo(0);
-      await t.tap(find.byKey(const ValueKey('study-tool-pan')));
-      await t.pumpAndSettle();
-
-      await t.tap(find.byTooltip('返回原文'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 350));
-      expect(position().pixels, greaterThan(0));
-      expect(find.text('返回原处'), findsNothing);
-      final paint = find
-          .descendant(
-            of: find.byKey(const ValueKey('markdown/md/-1')),
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is CustomPaint && widget.foregroundPainter != null,
-            ),
-          )
-          .first;
-      final layer = t.renderObject<RenderBox>(paint);
-      final target = t.renderObject<RenderParagraph>(passages.last);
-      final viewport = RenderAbstractViewport.of(target) as RenderBox;
-      expect(
-        target.localToGlobal(word.center, ancestor: viewport).dy,
-        closeTo(viewport.size.height / 2, .75),
-      );
-      final targetRect = MatrixUtils.transformRect(
-        target.getTransformTo(layer),
-        word,
-      );
-      expect(
-        paint,
-        paints..rrect(
-          rrect: RRect.fromRectAndRadius(
-            targetRect.inflate(2),
-            const Radius.circular(4),
-          ),
-        ),
-      );
-      await t.pumpAndSettle();
-      await fixture.close(t);
-    },
-  );
-
-  testWidgets('passage anchors track scroll and a reading highlight never edits Markdown',(t)async{
-    final original=imported();
-    final key=await fixture.open(t,fixture.FixtureApi((sheet()..cards.add(original)).json()));
-    final d=key.currentState!.document!;
-    await selectWord(t,0,7);
-    await t.tap(find.byKey(const ValueKey('mark-yellow')));
+  testWidgets('returning from a note centers and highlights its specific Markdown occurrence', (t) async {
+    final source = imported()
+      ..text = [line, ...List.filled(26, '阅读下一段'), line, ...List.filled(26, '继续阅读')].join('\n\n');
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(source)).json()));
+    final card = find.byKey(const ValueKey('study-card/md'));
+    final scrollable = find.descendant(of: card, matching: find.byType(Scrollable)).first;
+    ScrollPosition position() => t.state<ScrollableState>(scrollable).position;
+    final passages = find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText() == line);
+    final paragraph = t.renderObject<RenderParagraph>(passages.last);
+    final word = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 12, extentOffset: 19)).single.toRect();
+    position().jumpTo(position().maxScrollExtent / 2);
+    await t.pump();
+    final start = paragraph.localToGlobal(word.centerLeft + const Offset(.2, 0));
+    final end = paragraph.localToGlobal(word.centerRight - const Offset(.2, 0));
+    final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
+    await pointer.moveTo(Offset.lerp(start, end, .5)!);
+    await t.pump();
+    await pointer.moveTo(end);
+    await pointer.up();
     await t.pumpAndSettle();
-    final card=d.cards.single;
-    expect(card.text,original.text);
-    expect(card.readingMarks.single['style'],'yellow');
-    expect(StudyDocument.fromJson(d.json()).cards.single.readingMarks,card.readingMarks);
-    final view=d.passageViews[card.id]!;
-    final point=Locator.read({'kind':'text','card':card.id,'start':card.text.indexOf('process'),'end':card.text.indexOf('process')+7,'quote':'process'})!;
-    final before=view.passageRect(point)!;
-    final scroll=t.state<ScrollableState>(find.descendant(of:find.byKey(const PageStorageKey('study-reader/md')),matching:find.byType(Scrollable)).first).position;
-    scroll.jumpTo(80);
+    await t.tap(find.text('加注释'));
     await t.pumpAndSettle();
-    expect(before.top-view.passageRect(point)!.top,closeTo(80,.01));
-    await d.undo();
-    expect(d.cards.single.readingMarks,isEmpty);
+    await t.tap(find.byTooltip(l10n.commonSave));
+    await t.pumpAndSettle();
+    final anchor = key.currentState!.document!.cards.last.sources.single;
+    expect(anchor.start, source.text.lastIndexOf('process'));
+    position().jumpTo(0);
+    await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('返回原文'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    expect(position().pixels, greaterThan(0));
+    expect(find.text('返回原处'), findsNothing);
+    final paint = find
+        .descendant(
+          of: find.byKey(const ValueKey('markdown/md/-1')),
+          matching: find.byWidgetPredicate((widget) => widget is CustomPaint && widget.foregroundPainter != null),
+        )
+        .first;
+    final layer = t.renderObject<RenderBox>(paint);
+    final target = t.renderObject<RenderParagraph>(passages.last);
+    final viewport = RenderAbstractViewport.of(target) as RenderBox;
+    expect(target.localToGlobal(word.center, ancestor: viewport).dy, closeTo(viewport.size.height / 2, .75));
+    final targetRect = MatrixUtils.transformRect(target.getTransformTo(layer), word);
+    expect(paint, paints..rrect(rrect: RRect.fromRectAndRadius(targetRect.inflate(2), const Radius.circular(4))));
+    await t.pumpAndSettle();
     await fixture.close(t);
   });
 
-  testWidgets(
-    'passage selection offers only app actions and standard text actions',
-    (t) async {
-      final messenger = t.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.processText, (
-        call,
-      ) async {
-        expect(call.method, 'ProcessText.queryTextActions');
-        return {'com.example.search': '外部搜索', 'com.example.ask': '外部问答'};
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(
-          SystemChannels.processText,
-          null,
-        ),
-      );
-      final key = await fixture.open(
-        t,
-        fixture.FixtureApi((sheet()..cards.add(imported())).json()),
-      );
-      final paragraph = t.renderObject<RenderParagraph>(
-        find
-            .byWidgetPredicate(
-              (w) => w is RichText && w.text.toPlainText() == line,
-            )
-            .first,
-      );
-      final word = paragraph.getBoxesForSelection(
-        const TextSelection(baseOffset: 0, extentOffset: 7),
-      );
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        await t.longPressAt(
-          paragraph.localToGlobal(word.first.toRect().center),
-        );
-        await t.pumpAndSettle();
-      } else {
-        await selectWord(t, 0, 7);
-      }
-      final region = t.state<SelectableRegionState>(
-        find.byType(SelectableRegion),
-      );
-      expect(
-        region.contextMenuButtonItems.map((item) => item.label),
-        containsAll(['外部搜索', '外部问答']),
-      );
-      for(final label in ['加注释','旁问','编辑 Markdown']){
-        expect(find.text(label),findsOneWidget);
-      }
-      expect(find.byIcon(Icons.circle),findsAtLeastNWidgets(4));
-      expect(find.byIcon(Icons.format_underline),findsOneWidget);
-      expect(find.byIcon(Icons.strikethrough_s),findsOneWidget);
-      expect(find.text('外部搜索'),findsNothing);
-      expect(find.text('外部问答'),findsNothing);
-      await t.tap(find.text('加注释'));
-      await t.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(annotationInput(), findsOneWidget);
-      expect(
-        key.currentState!.document!.cards.last.sources.single.quote,
-        'process',
-      );
-      await t.tap(find.byTooltip(l10n.commonSave));
-      await t.pumpAndSettle();
-      await fixture.close(t);
-    },
-    variant: const TargetPlatformVariant({
-      TargetPlatform.android,
-      TargetPlatform.macOS,
-      TargetPlatform.windows,
-    }),
-  );
+  testWidgets('passage anchors track scroll and a reading highlight never edits Markdown', (t) async {
+    final original = imported();
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(original)).json()));
+    final d = key.currentState!.document!;
+    await selectWord(t, 0, 7);
+    await t.tap(find.byKey(const ValueKey('mark-yellow')));
+    await t.pumpAndSettle();
+    final card = d.cards.single;
+    expect(card.text, original.text);
+    expect(card.readingMarks.single['style'], 'yellow');
+    expect(StudyDocument.fromJson(d.json()).cards.single.readingMarks, card.readingMarks);
+    final view = d.passageViews[card.id]!;
+    final point = Locator.read({
+      'kind': 'text',
+      'card': card.id,
+      'start': card.text.indexOf('process'),
+      'end': card.text.indexOf('process') + 7,
+      'quote': 'process',
+    })!;
+    final before = view.passageRect(point)!;
+    final scroll = t
+        .state<ScrollableState>(
+          find
+              .descendant(of: find.byKey(const PageStorageKey('study-reader/md')), matching: find.byType(Scrollable))
+              .first,
+        )
+        .position;
+    scroll.jumpTo(80);
+    await t.pumpAndSettle();
+    expect(before.top - view.passageRect(point)!.top, closeTo(80, .01));
+    await d.undo();
+    expect(d.cards.single.readingMarks, isEmpty);
+    await fixture.close(t);
+  });
 
-  testWidgets(
-    'a cross-format quotation stays readable without inventing a source offset',
-    (t) async {
-      final api = _AsideApi((sheet()..cards.add(imported())).json());
-      final key = await fixture.open(t, api);
-      await selectWord(t, 0, 11);
-      await t.tap(find.text('加注释'));
+  testWidgets('passage selection offers only app actions and standard text actions', (t) async {
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.processText, (call) async {
+      expect(call.method, 'ProcessText.queryTextActions');
+      return {'com.example.search': '外部搜索', 'com.example.ask': '外部问答'};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.processText, null));
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(imported())).json()));
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line).first,
+    );
+    final word = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 7));
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await t.longPressAt(paragraph.localToGlobal(word.first.toRect().center));
       await t.pumpAndSettle();
-      await t.enterText(annotationInput(), '跨格式的摘句');
-      await t.tap(find.byTooltip(l10n.commonSave));
-      await t.pumpAndSettle();
-      final a = key.currentState!.document!.cards.last.sources.single;
-      expect(a.quote, 'process** and');
-      expect(a.start, imported().text.indexOf(a.quote));
-      expect(a.end, a.start + a.quote.length);
-      await selectWord(t, 0, 11);
-      expect(find.text('编辑注释 · 跨格式的摘句'), findsOneWidget);
-      await t.tap(find.text('旁问'));
-      await t.pumpAndSettle();
-      final input=find.byKey(const ValueKey('drawer-input'));
-      expect(t.widget<TextField>(input).controller!.text,isEmpty);
-      await t.enterText(input,'这是什么意思？');await t.pump();await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
-      final chip=api.request!['drawer']['chips'].single;
-      expect((chip['object_id'],chip['quote']),(a.objectId,'process and'));
-      expect((chip['anchor']['start'],chip['anchor']['end']),(a.start,a.end));
-      expect(api.conversations.values.single['turns'].single['question'],'这是什么意思？');
-      await fixture.close(t);
-    },
-  );
+    } else {
+      await selectWord(t, 0, 7);
+    }
+    final region = t.state<SelectableRegionState>(find.byType(SelectableRegion));
+    expect(region.contextMenuButtonItems.map((item) => item.label), containsAll(['外部搜索', '外部问答']));
+    for (final label in ['加注释', '旁问', '编辑 Markdown']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.byIcon(Icons.circle), findsAtLeastNWidgets(4));
+    expect(find.byIcon(Icons.format_underline), findsOneWidget);
+    expect(find.byIcon(Icons.strikethrough_s), findsOneWidget);
+    expect(find.text('外部搜索'), findsNothing);
+    expect(find.text('外部问答'), findsNothing);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(annotationInput(), findsOneWidget);
+    expect(key.currentState!.document!.cards.last.sources.single.quote, 'process');
+    await t.tap(find.byTooltip(l10n.commonSave));
+    await t.pumpAndSettle();
+    await fixture.close(t);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('a cross-format quotation stays readable without inventing a source offset', (t) async {
+    final api = _AsideApi((sheet()..cards.add(imported())).json());
+    final key = await fixture.open(t, api);
+    await selectWord(t, 0, 11);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    await t.enterText(annotationInput(), '跨格式的摘句');
+    await t.tap(find.byTooltip(l10n.commonSave));
+    await t.pumpAndSettle();
+    final a = key.currentState!.document!.cards.last.sources.single;
+    expect(a.quote, 'process** and');
+    expect(a.start, imported().text.indexOf(a.quote));
+    expect(a.end, a.start + a.quote.length);
+    await selectWord(t, 0, 11);
+    expect(find.text('编辑注释 · 跨格式的摘句'), findsOneWidget);
+    await t.tap(find.text('旁问'));
+    await t.pumpAndSettle();
+    final input = find.byKey(const ValueKey('drawer-input'));
+    expect(t.widget<TextField>(input).controller!.text, isEmpty);
+    await t.enterText(input, '这是什么意思？');
+    await t.pump();
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    final chip = api.request!['drawer']['chips'].single;
+    expect((chip['object_id'], chip['quote']), (a.objectId, 'process and'));
+    expect((chip['anchor']['start'], chip['anchor']['end']), (a.start, a.end));
+    expect(api.conversations.values.single['turns'].single['question'], '这是什么意思？');
+    await fixture.close(t);
+  });
 
   for (final doc in ['markdown', 'pdf']) {
-    testWidgets(
-      'horizontal $doc drag pans and vertical drags respect actual scroll range',
-      (t) async {
-        final card = doc == 'pdf' ? pdf.pdf() : imported();
-        final key = await fixture.open(
-          t,
-          pdf.PDFApi((sheet()..cards.add(card)).json()),
-        );
-        final d = key.currentState!.document!;
-        final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-        final original = d.cards.single.rect;
-        await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    testWidgets('horizontal $doc drag pans and vertical drags respect actual scroll range', (t) async {
+      final card = doc == 'pdf' ? pdf.pdf() : imported();
+      final key = await fixture.open(t, pdf.PDFApi((sheet()..cards.add(card)).json()));
+      final d = key.currentState!.document!;
+      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+      final original = d.cards.single.rect;
+      await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+      await t.pumpAndSettle();
+      await t.dragFrom(origin + original.center, const Offset(65, 45));
+      await t.pumpAndSettle();
+      expect(d.camera, const Offset(65, 45));
+      expect(d.cards.single.rect, original);
+      await t.tap(find.byKey(const ValueKey('study-tool-select')));
+      await t.pumpAndSettle();
+      final where = origin + original.center + d.camera;
+      await t.dragFrom(where, const Offset(0, -55));
+      await t.pumpAndSettle();
+      expect(d.camera, Offset(65, doc == 'markdown' ? 45 : -10));
+      if (doc == 'markdown') {
+        final scroller = find
+            .descendant(of: find.byKey(const PageStorageKey('study-reader/md')), matching: find.byType(Scrollable))
+            .first;
+        expect(t.state<ScrollableState>(scroller).position.pixels, greaterThan(0));
+      } else {
+        await t.tap(find.byTooltip('下一页'));
         await t.pumpAndSettle();
-        await t.dragFrom(origin + original.center, const Offset(65, 45));
-        await t.pumpAndSettle();
-        expect(d.camera, const Offset(65, 45));
-        expect(d.cards.single.rect, original);
-        await t.tap(find.byKey(const ValueKey('study-tool-select')));
-        await t.pumpAndSettle();
-        final where = origin + original.center + d.camera;
-        await t.dragFrom(where, const Offset(0, -55));
-        await t.pumpAndSettle();
-        expect(d.camera, Offset(65, doc == 'markdown' ? 45 : -10));
-        if (doc == 'markdown') {
-          final scroller = find
-              .descendant(
-                of: find.byKey(const PageStorageKey('study-reader/md')),
-                matching: find.byType(Scrollable),
-              )
-              .first;
-          expect(
-            t.state<ScrollableState>(scroller).position.pixels,
-            greaterThan(0),
-          );
-        } else {
-          await t.tap(find.byTooltip('下一页'));
-          await t.pumpAndSettle();
-          expect(d.cards.single.page, greaterThan(card.page));
-        }
-        expect(d.strokes, isEmpty);
-        await fixture.close(t);
-      },
-    );
+        expect(d.cards.single.page, greaterThan(card.page));
+      }
+      expect(d.strokes, isEmpty);
+      await fixture.close(t);
+    });
   }
 }

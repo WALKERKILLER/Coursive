@@ -41,9 +41,7 @@ class ProviderStep extends StatelessWidget {
               duration: duration,
               width: 2,
               decoration: BoxDecoration(
-                color: done
-                    ? cs.primary.withValues(alpha: .5)
-                    : cs.outlineVariant,
+                color: done ? cs.primary.withValues(alpha: .5) : cs.outlineVariant,
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -65,20 +63,14 @@ class ProviderStep extends StatelessWidget {
                       ? cs.primaryContainer
                       : cs.surfaceContainerHighest,
                   shape: BoxShape.circle,
-                  border: current
-                      ? Border.all(color: cs.primary, width: 2)
-                      : null,
+                  border: current ? Border.all(color: cs.primary, width: 2) : null,
                 ),
                 alignment: Alignment.center,
                 child: done
                     ? Icon(Icons.check_rounded, size: 18, color: cs.onPrimary)
                     : Text(
                         '$n',
-                        style: tt.labelLarge?.copyWith(
-                          color: current
-                              ? cs.onPrimaryContainer
-                              : cs.onSurfaceVariant,
-                        ),
+                        style: tt.labelLarge?.copyWith(color: current ? cs.onPrimaryContainer : cs.onSurfaceVariant),
                       ),
               ),
             ),
@@ -90,9 +82,7 @@ class ProviderStep extends StatelessWidget {
                 // and selection colour.
                 child: Material(
                   color: current ? cs.surfaceContainer : cs.surfaceContainerLow,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(Corners.xl),
-                  ),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
                   child: Padding(
                     padding: const EdgeInsets.all(Space.lg),
                     child: Column(
@@ -100,12 +90,7 @@ class ProviderStep extends StatelessWidget {
                       children: [
                         Text(title, style: tt.titleMedium),
                         const SizedBox(height: Space.xxs),
-                        Text(
-                          hint,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(hint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                         const SizedBox(height: Space.md),
                         child,
                       ],
@@ -122,12 +107,7 @@ class ProviderStep extends StatelessWidget {
 }
 
 class ProviderStatusChip extends StatelessWidget {
-  const ProviderStatusChip({
-    super.key,
-    required this.icon,
-    required this.text,
-    required this.color,
-  });
+  const ProviderStatusChip({super.key, required this.icon, required this.text, required this.color});
   final IconData icon;
   final String text;
   final Color color;
@@ -135,16 +115,8 @@ class ProviderStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Space.sm,
-        Space.xs,
-        Space.md,
-        Space.xs,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Corners.full),
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.md, Space.xs),
+      decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.full)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -155,8 +127,7 @@ class ProviderStatusChip extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: cs.onSurface),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurface),
             ),
           ),
         ],
@@ -173,26 +144,15 @@ class ProviderCallout extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Space.md,
-        Space.sm,
-        Space.xs,
-        Space.sm,
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.xs, Space.sm),
       decoration: ShapeDecoration(
         color: cs.secondaryContainer.withValues(alpha: .6),
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(Corners.md),
-        ),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.md)),
       ),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: cs.onSecondaryContainer),
-            ),
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSecondaryContainer)),
           ),
           action,
         ],

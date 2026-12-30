@@ -27,7 +27,7 @@ function deny(t, method, path) {
 	syncBuiltinESMExports();
 }
 
-test("an incomplete memory index cannot authorize a write past the quota", async t => {
+test("an incomplete memory index cannot authorize a write past the quota", async (t) => {
 	const dir = await fixture(t);
 	const memory = new MemoryStore(dir);
 	await memory.init();
@@ -38,24 +38,31 @@ test("an incomplete memory index cannot authorize a write past the quota", async
 });
 
 for (const key of ["bot", "memory", "tasks.json", "tasks-runs.jsonl"]) {
-	test("a privacy mode failure is visible for " + key, { skip: process.platform === "win32" }, async t => {
+	test("a privacy mode failure is visible for " + key, { skip: process.platform === "win32" }, async (t) => {
 		const dir = await fixture(t);
 		const path = join(dir, key);
 		if (key.includes(".")) await fs.writeFile(path, key.endsWith("json") ? '{"tasks":[]}' : "");
 		else await fs.mkdir(path);
 		await fs.chmod(path, key.includes(".") ? 0o644 : 0o755);
 		deny(t, "chmod", path);
-		const setup = key === "bot" ? new Bot(dir).load()
-			: key === "memory" ? new MemoryStore(path).init()
-			: new TaskScheduler(dir).load();
+		const setup =
+			key === "bot"
+				? new Bot(dir).load()
+				: key === "memory"
+					? new MemoryStore(path).init()
+					: new TaskScheduler(dir).load();
 		await assert.rejects(setup, { code: "EACCES" });
 	});
 }
 
-test("a temporarily obstructed task file never receives regular-file permissions", { skip: process.platform === "win32" }, async t => {
-	const dir = await fixture(t);
-	const task = new TaskScheduler(dir);
-	await fs.mkdir(task.file, { mode: 0o700 });
-	await task.load();
-	assert.equal((await fs.stat(task.file)).mode & 0o777, 0o700);
-});
+test(
+	"a temporarily obstructed task file never receives regular-file permissions",
+	{ skip: process.platform === "win32" },
+	async (t) => {
+		const dir = await fixture(t);
+		const task = new TaskScheduler(dir);
+		await fs.mkdir(task.file, { mode: 0o700 });
+		await task.load();
+		assert.equal((await fs.stat(task.file)).mode & 0o777, 0o700);
+	},
+);

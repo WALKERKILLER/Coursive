@@ -122,7 +122,14 @@ class AnchorLink {
     final from = Locator.read(row['source']), to = Locator.read(row['target']);
     final kind = AnchorRelation.values.where((k) => k.name == row['relation']).firstOrNull;
     if (from == null || to == null || kind == null) return null;
-    return AnchorLink(row['id'] as String, from, to, kind, row['preview'] as String, extra: Map.unmodifiable(row.cast<String, dynamic>()));
+    return AnchorLink(
+      row['id'] as String,
+      from,
+      to,
+      kind,
+      row['preview'] as String,
+      extra: Map.unmodifiable(row.cast<String, dynamic>()),
+    );
   }
 
   AnchorLink retarget(String from, String to) => AnchorLink(

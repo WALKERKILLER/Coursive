@@ -49,8 +49,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      widget.builtin ? _builtinModels(context) : _customModels(context);
+  Widget build(BuildContext context) => widget.builtin ? _builtinModels(context) : _customModels(context);
   Widget _builtinModels(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
@@ -64,12 +63,8 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
         for (final m in list.take(80))
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Corners.md),
-            ),
-            selected:
-                a.selected?['provider'] == widget.providerId &&
-                a.selected?['model'] == m['id'],
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.md)),
+            selected: a.selected?['provider'] == widget.providerId && a.selected?['model'] == m['id'],
             selectedTileColor: cs.secondaryContainer,
             enabled: m['available'] == true,
             title: Text('${m['name']}'),
@@ -81,11 +76,9 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
               '${m['id']}' == '${m['name']}' ? '' : '${m['id']}',
               style: tt.labelSmall?.copyWith(color: cs.outline),
             ),
-            onTap: () =>
-                a.setPrefs({'provider': widget.providerId, 'model': m['id']}),
+            onTap: () => a.setPrefs({'provider': widget.providerId, 'model': m['id']}),
           ),
-        if (list.length > 80)
-          Text(l10n.providerMoreModels(list.length - 80), style: tt.bodySmall),
+        if (list.length > 80) Text(l10n.providerMoreModels(list.length - 80), style: tt.bodySmall),
       ],
     );
   }
@@ -93,9 +86,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
   List<Map<String, dynamic>> _filter(List<Map<String, dynamic>> l) {
     final q = _q.text.trim().toLowerCase();
     if (q.isEmpty) return l;
-    return l
-        .where((m) => '${m['id']} ${m['name']}'.toLowerCase().contains(q))
-        .toList();
+    return l.where((m) => '${m['id']} ${m['name']}'.toLowerCase().contains(q)).toList();
   }
 
   Widget _searchField(BuildContext context) => TextField(
@@ -105,10 +96,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
       isDense: true,
       hintText: l10n.modelsSearch,
       prefixIcon: const Icon(Icons.search_rounded, size: 20),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Corners.full),
-        borderSide: BorderSide.none,
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Corners.full), borderSide: BorderSide.none),
     ),
   );
 
@@ -123,10 +111,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
             'on': l10n.workspaceEnabled,
             'off': l10n.workspaceDisabled,
           }.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialog, entry.key),
-              child: Text(entry.value),
-            ),
+            SimpleDialogOption(onPressed: () => Navigator.pop(dialog, entry.key), child: Text(entry.value)),
         ],
       ),
     );
@@ -158,9 +143,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
               for (final m in widget.chosen.values)
                 InputChip(
                   label: Text('${m['id']}'),
-                  avatar: m['reasoning'] == true
-                      ? const Icon(Icons.psychology_outlined, size: 16)
-                      : null,
+                  avatar: m['reasoning'] == true ? const Icon(Icons.psychology_outlined, size: 16) : null,
                   onPressed: () => _editModelVision(m),
                   onDeleted: () => widget.onSelect(m['id'] as String, null),
                 ),
@@ -175,17 +158,9 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
             FilledButton.tonalIcon(
               onPressed: widget.busy || !canFetch ? null : widget.onFetch,
               icon: widget.busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.cloud_download_outlined, size: 18),
-              label: Text(
-                canFetch
-                    ? l10n.providerFetchModels
-                    : l10n.providerFetchNeedsKey,
-              ),
+              label: Text(canFetch ? l10n.providerFetchModels : l10n.providerFetchNeedsKey),
             ),
             if (widget.onCatalog != null)
               OutlinedButton.icon(
@@ -198,8 +173,7 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
         if (widget.error != null) ...[
           const SizedBox(height: Space.sm),
           Text(widget.error!, style: tt.bodySmall?.copyWith(color: cs.error)),
-          if (widget.onCatalog != null)
-            Text(l10n.providerNoModelList, style: tt.bodySmall),
+          if (widget.onCatalog != null) Text(l10n.providerNoModelList, style: tt.bodySmall),
         ],
         if (offered != null) ...[
           const SizedBox(height: Space.md),
@@ -239,17 +213,9 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
                           controlAffinity: ListTileControlAffinity.leading,
                           title: Text('${m['id']}', style: tt.bodyMedium),
                           subtitle: m['known'] == false
-                              ? Text(
-                                  l10n.providerNotInCatalog,
-                                  style: tt.labelSmall?.copyWith(
-                                    color: cs.outline,
-                                  ),
-                                )
+                              ? Text(l10n.providerNotInCatalog, style: tt.labelSmall?.copyWith(color: cs.outline))
                               : ModelBadges(m: m, dense: true),
-                          onChanged: (v) => widget.onSelect(
-                            m['id'] as String,
-                            v == true ? m : null,
-                          ),
+                          onChanged: (v) => widget.onSelect(m['id'] as String, v == true ? m : null),
                         );
                       },
                     ),
@@ -271,17 +237,11 @@ class _ProviderModelPickerState extends State<ProviderModelPicker> {
               ),
             ),
             const SizedBox(width: Space.sm),
-            IconButton.filledTonal(
-              onPressed: widget.onAdd,
-              icon: const Icon(Icons.add_rounded),
-            ),
+            IconButton.filledTonal(onPressed: widget.onAdd, icon: const Icon(Icons.add_rounded)),
           ],
         ),
         const SizedBox(height: Space.xs),
-        Text(
-          l10n.providerCatalogNote,
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        Text(l10n.providerCatalogNote, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       ],
     );
   }

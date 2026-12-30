@@ -20,8 +20,7 @@ mixin StudySelectionOverlay on EditingBase {
       selectionTransform.transformSession == null &&
       !selectionDragging &&
       (selectionReady ||
-          ((canvasScope.tools.activeTool == StudyTool.select ||
-                  canvasScope.tools.activeTool == StudyTool.region) &&
+          ((canvasScope.tools.activeTool == StudyTool.select || canvasScope.tools.activeTool == StudyTool.region) &&
               wholeCardSelected));
 
   @override
@@ -117,8 +116,7 @@ mixin StudySelectionOverlay on EditingBase {
   double get _regionFirstActionWidth => 58;
   double _actionBarWidth(int count, double firstActionWidth) => (count - 1) * _actionSize + firstActionWidth;
 
-  List<Widget> _selectionButtons({StudyCard? directCard}) =>
-      primaryCanvasActions(canvasScope, directCard: directCard);
+  List<Widget> _selectionButtons({StudyCard? directCard}) => primaryCanvasActions(canvasScope, directCard: directCard);
 
   @override
   Widget selectionBar({StudyCard? directCard}) => _floatingActionBar(
@@ -127,11 +125,7 @@ mixin StudySelectionOverlay on EditingBase {
     firstActionWidth: _regionFirstActionWidth,
   );
 
-  Widget _floatingActionBar({
-    required Key key,
-    required List<Widget> actions,
-    double firstActionWidth = _actionSize,
-  }) {
+  Widget _floatingActionBar({required Key key, required List<Widget> actions, double firstActionWidth = _actionSize}) {
     return SizedBox(
       key: key,
       height: _actionSize,
@@ -145,11 +139,7 @@ mixin StudySelectionOverlay on EditingBase {
           SizedBox(
             height: Space.xxl,
             width: double.infinity,
-            child: const GlassSurface(
-              depth: GlassDepth.float,
-              radius: Corners.full,
-              child: SizedBox.expand(),
-            ),
+            child: const GlassSurface(depth: GlassDepth.float, radius: Corners.full, child: SizedBox.expand()),
           ),
           Material(
             type: MaterialType.transparency,
@@ -158,11 +148,7 @@ mixin StudySelectionOverlay on EditingBase {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final (i, action) in actions.indexed)
-                    SizedBox(
-                      width: i == 0 ? firstActionWidth : _actionSize,
-                      height: _actionSize,
-                      child: action,
-                    ),
+                    SizedBox(width: i == 0 ? firstActionWidth : _actionSize, height: _actionSize, child: action),
                 ],
               ),
             ),

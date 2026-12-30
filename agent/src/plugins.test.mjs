@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {createHash} from "node:crypto";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +8,12 @@ import { test } from "node:test";
 import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 import { applySettings, bundledPluginsDir, daemonRoute, PluginHost, validateManifest } from "./plugins.mjs";
 
-const pkg = (coursive, extra = {}) => ({ name: `p-${coursive.id}`, version: "1.0.0", ...extra, coursive: { title: "测试", summary: "测试插件", api: "^3.0.0", ...coursive } });
+const pkg = (coursive, extra = {}) => ({
+	name: `p-${coursive.id}`,
+	version: "1.0.0",
+	...extra,
+	coursive: { title: "测试", summary: "测试插件", api: "^3.0.0", ...coursive },
+});
 
 const AGENT = `
 export function activate(coursive) {
@@ -68,19 +73,27 @@ async function fixture(t) {
 	await write(join(bundled, "demo"), {
 		"package.json": pkg({
 			id: "demo",
-			runtime: [{kind:"pi",entry:"index.mjs",skills:["skills"]}],
+			runtime: [{ kind: "pi", entry: "index.mjs", skills: ["skills"] }],
 			permissions: ["views", "library.read"],
-			settings: { type: "object", properties: { port: { type: "integer", title: "端口", format: "port", default: 27121 } } },
-			contributes: {views:[{id:"checklist",title:"列表"}], actions: [{ id: "hello", title: "你好", surface: "composer.plus", action: "hello" }] },
+			settings: {
+				type: "object",
+				properties: { port: { type: "integer", title: "端口", format: "port", default: 27121 } },
+			},
+			contributes: {
+				views: [{ id: "checklist", title: "列表" }],
+				actions: [{ id: "hello", title: "你好", surface: "composer.plus", action: "hello" }],
+			},
 		}),
 		"index.mjs": AGENT,
 		"skills/demo/SKILL.md": "---\nname: demo-skill\ndescription: A demo\n---\n# Demo\nDo the demo.",
 	});
 	await write(join(bundled, "broken"), {
-		"package.json": pkg({ id: "broken", runtime: [{kind:"pi",entry:"index.mjs"}] }),
+		"package.json": pkg({ id: "broken", runtime: [{ kind: "pi", entry: "index.mjs" }] }),
 		"index.mjs": "export default function () { throw new Error('boom'); }",
 	});
-	await write(bundled, { "catalog.json": { name: "official", plugins: [{ source: "demo", featured: true }, { source: "broken" }] } });
+	await write(bundled, {
+		"catalog.json": { name: "official", plugins: [{ source: "demo", featured: true }, { source: "broken" }] },
+	});
 	const calls = [];
 	const events = [];
 	const host = new PluginHost({
@@ -107,14 +120,30 @@ test("signed-index plugins list beside the official ones and install from the da
 	const listing = {
 		notice: "stale",
 		plugins: [
-			{ id: "tutor", title: "Tutor", author: "someone", icon: "school", categories: ["review", "nope"], official: false, kinds: ["agent"],
-				versions: [{ version: "0.1.0", engine: "^3.0.0" }, { version: "0.2.0", engine: "^3.1.0" }, { version: "9.0.0", engine: "^9.0.0" }] },
+			{
+				id: "tutor",
+				title: "Tutor",
+				author: "someone",
+				icon: "school",
+				categories: ["review", "nope"],
+				official: false,
+				kinds: ["agent"],
+				versions: [
+					{ version: "0.1.0", engine: "^3.0.0" },
+					{ version: "0.2.0", engine: "^3.1.0" },
+					{ version: "9.0.0", engine: "^9.0.0" },
+				],
+			},
 			{ id: "demo", title: "Shadow", official: false, versions: [{ version: "1.0.0", engine: "^3.0.0" }] },
 			{ id: "Bad", versions: [{ version: "1.0.0", engine: "^3.0.0" }] },
 		],
 	};
 	const hostCalls = [];
-	const files={"package.json":createHash("sha256").update(await readFile(join(staged,"package.json"))).digest("hex")};
+	const files = {
+		"package.json": createHash("sha256")
+			.update(await readFile(join(staged, "package.json")))
+			.digest("hex"),
+	};
 	let stagedOfficial = false;
 	const host = new PluginHost({
 		dataDir: join(root, "data"),
@@ -129,10 +158,13 @@ test("signed-index plugins list beside the official ones and install from the da
 	await host.init();
 	const catalog = await host.catalog();
 	assert.equal(catalog.index.notice, "stale");
-	assert.deepEqual(catalog.plugins.map((p) => [p.id, p.version, p.source, p.official, p.community === true]), [
-		["demo", "1.0.0", "bundled:demo", true, false],
-		["tutor", "0.2.0", "index:tutor@0.2.0", false, true],
-	]);
+	assert.deepEqual(
+		catalog.plugins.map((p) => [p.id, p.version, p.source, p.official, p.community === true]),
+		[
+			["demo", "1.0.0", "bundled:demo", true, false],
+			["tutor", "0.2.0", "index:tutor@0.2.0", false, true],
+		],
+	);
 	assert.deepEqual(catalog.plugins[1].categories, ["review"]);
 	// Reviewed community plugins install without 允许第三方插件.
 	assert.equal(host.state.allow_third_party, false);
@@ -156,7 +188,10 @@ test("signed-index plugins list beside the official ones and install from the da
 
 test("manifest validation", () => {
 	assert.equal(validateManifest(pkg({ id: "ok-id" })).id, "ok-id");
-	assert.throws(()=>validateManifest({version:"1.0.0",coursive:{id:"old",engine:"^1.0.0"}}),/旧版插件.*v3/);
+	assert.throws(
+		() => validateManifest({ version: "1.0.0", coursive: { id: "old", engine: "^1.0.0" } }),
+		/旧版插件.*v3/,
+	);
 	const bad = (coursive, re) => assert.throws(() => validateManifest(pkg({ id: "x1", ...coursive })), re);
 	bad({ id: "Bad" }, /id/);
 	bad({ id: "install" }, /保留名/);
@@ -164,14 +199,20 @@ test("manifest validation", () => {
 	bad({ permissions: ["root"] }, /unknown permission/);
 	bad({ exec: ["cph"] }, /exec 权限/);
 	bad({ permissions: ["network"] }, /hosts/);
-	bad({ contributes:{views:[{id:"graph",title:"图"}]} }, /views 权限/);
-	bad({ runtime:[{kind:"pi",entry:"../x.mjs"}] }, /leaves the plugin package/);
+	bad({ contributes: { views: [{ id: "graph", title: "图" }] } }, /views 权限/);
+	bad({ runtime: [{ kind: "pi", entry: "../x.mjs" }] }, /leaves the plugin package/);
 	bad({ settings: { type: "object", properties: { token: { type: "string", secret: true } } } }, /secret/);
 	bad({ contributes: { actions: [{ id: "a", title: "A", action: "a", surface: "sidebar" }] } }, /surface/);
 });
 
 test("settings get defaults and are checked", () => {
-	const schema = { type: "object", properties: { port: { type: "integer", format: "port", default: 27121 }, mode: { type: "string", enum: ["a", "b"] } } };
+	const schema = {
+		type: "object",
+		properties: {
+			port: { type: "integer", format: "port", default: 27121 },
+			mode: { type: "string", enum: ["a", "b"] },
+		},
+	};
 	assert.deepEqual(applySettings(schema), { port: 27121 });
 	assert.deepEqual(applySettings(schema, { mode: "b" }, { port: 8080 }), { port: 8080, mode: "b" });
 	assert.throws(() => applySettings(schema, { port: 70000 }), /端口/);
@@ -181,12 +222,21 @@ test("settings get defaults and are checked", () => {
 test("install, tools, groups, actions and uninstall", async (t) => {
 	const { host, calls, root } = await fixture(t);
 	const catalog = await host.catalog();
-	assert.deepEqual(catalog.plugins.map((p) => p.id), ["demo", "broken"]);
+	assert.deepEqual(
+		catalog.plugins.map((p) => p.id),
+		["demo", "broken"],
+	);
 	const preview = await host.preview("bundled:demo");
-	assert.deepEqual(preview.manifest.permissions.map((p) => p.id), ["views", "library.read"]);
+	assert.deepEqual(
+		preview.manifest.permissions.map((p) => p.id),
+		["views", "library.read"],
+	);
 	const view = await host.confirm(preview.token);
 	assert.equal(view.state, "enabled");
-	assert.deepEqual(view.tools.map((x) => x.name), ["demo__ping", "demo__read", "demo__secret"]);
+	assert.deepEqual(
+		view.tools.map((x) => x.name),
+		["demo__ping", "demo__read", "demo__secret"],
+	);
 	assert.deepEqual(view.settings_values, { port: 27121 });
 	const state = await stat(join(root, "data", "plugins.json"));
 	assert.equal(state.mode & 0o777, 0o600);
@@ -202,7 +252,16 @@ test("install, tools, groups, actions and uninstall", async (t) => {
 	await assert.rejects(host.runAction("demo", "nope"), /没有动作/);
 
 	// Real Pi loader: tools are prefixed, deferred and namespaced; permissions gate the Coursive API.
-	const loader = new DefaultResourceLoader({ cwd: root, agentDir: root, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, extensionFactories: host.extensionFactories() });
+	const loader = new DefaultResourceLoader({
+		cwd: root,
+		agentDir: root,
+		noExtensions: true,
+		noSkills: true,
+		noPromptTemplates: true,
+		noThemes: true,
+		noContextFiles: true,
+		extensionFactories: host.extensionFactories(),
+	});
 	await loader.reload();
 	const ext = loader.getExtensions();
 	assert.deepEqual(ext.errors, []);
@@ -222,7 +281,7 @@ test("install, tools, groups, actions and uninstall", async (t) => {
 test("a cached activation handle never grants course reads", async (t) => {
 	const { host, bundled, write } = await fixture(t);
 	await write(join(bundled, "demo"), {
-		"package.json": pkg({ id: "stash", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: ["library.read"] }),
+		"package.json": pkg({ id: "stash", runtime: [{ kind: "pi", entry: "index.mjs" }], permissions: ["library.read"] }),
 		"index.mjs": `let cached;
 			export function activate(api) { cached = api.daemon; }
 			export default function(pi) {
@@ -233,13 +292,17 @@ test("a cached activation handle never grants course reads", async (t) => {
 	await install(host, "bundled:demo");
 	const calls = [];
 	host.daemon = async (_, path) => calls.push(path);
-	for (const conv of [{kind:"bot"}, {kind:"course",course_id:"math"}]) {
+	for (const conv of [{ kind: "bot" }, { kind: "course", course_id: "math" }]) {
 		let run;
-		host.extensionFactories(conv)[0].factory({registerTool: (def) => {run = def.execute;}});
+		host.extensionFactories(conv)[0].factory({
+			registerTool: (def) => {
+				run = def.execute;
+			},
+		});
 		for (const path of ["/api/courses", "/api/courses/foreign/lectures?limit=2", "/api/lectures/other"]) {
-			await assert.rejects(run("1", {path}), /不能读取|超出课程范围/);
+			await assert.rejects(run("1", { path }), /不能读取|超出课程范围/);
 		}
-		if (conv.kind === "course") await assert.rejects(run("2", {path:"/api/search"}), /超出课程范围/);
+		if (conv.kind === "course") await assert.rejects(run("2", { path: "/api/search" }), /超出课程范围/);
 	}
 	assert.deepEqual(calls, []);
 });
@@ -248,7 +311,9 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 	const { host, bundled, write } = await fixture(t);
 	await write(join(bundled, "demo"), {
 		"package.json": pkg({
-			id: "course-tutor", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: ["library.read", "workspace"],
+			id: "course-tutor",
+			runtime: [{ kind: "pi", entry: "index.mjs" }],
+			permissions: ["library.read", "workspace"],
 		}),
 		"index.mjs": `export default function(pi, api) {
 		pi.registerTool({
@@ -262,16 +327,20 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 	const tool = (conv) => {
 		let execute;
 		const extension = host.extensionFactories(conv, () => {}).find((x) => x.name === "course-tutor");
-		extension.factory({ registerTool: (def) => { execute = def.execute; } });
+		extension.factory({
+			registerTool: (def) => {
+				execute = def.execute;
+			},
+		});
 		return () => execute("1", {}, undefined, undefined, {});
 	};
-	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math","math-space");
+	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math", "math-space");
 	host.daemon = async (_, path) => {
-		if (path === "/api/courses") return [{id: "math"}, {id: "foreign"}];
-		if (path === "/api/courses/math/lectures") return {lectures: [{id: "allowed"}]};
+		if (path === "/api/courses") return [{ id: "math" }, { id: "foreign" }];
+		if (path === "/api/courses/math/lectures") return { lectures: [{ id: "allowed" }] };
 		return path;
 	};
-	assert.deepEqual(await scoped.daemon.get("/api/courses"), [{id: "math"}]);
+	assert.deepEqual(await scoped.daemon.get("/api/courses"), [{ id: "math" }]);
 	assert.equal(await scoped.daemon.get("/api/lectures/allowed"), "/api/lectures/allowed");
 	await assert.rejects(scoped.daemon.get("/api/lectures/foreign"), /超出课程范围/);
 	assert.equal(scoped.courseId, "math");
@@ -280,8 +349,7 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 	await assert.rejects(scoped.daemon.get("/api/search"), /超出课程范围/);
 	const readCourse = tool({ kind: "course", course_id: "math" });
 	assert.deepEqual(await readCourse(), { course: "math", writer: "undefined" });
-	assert.deepEqual(await tool({ kind: "bot", course_id: "math" })(),
-		{ course: undefined, writer: "undefined" });
+	assert.deepEqual(await tool({ kind: "bot", course_id: "math" })(), { course: undefined, writer: "undefined" });
 	host.state.plugins["course-tutor"].granted = ["workspace"];
 	assert.equal(scoped.spaceId, undefined);
 	assert.deepEqual(await readCourse(), { course: undefined, writer: "undefined" });
@@ -315,7 +383,16 @@ test("tool calls count against the conversation budget", async (t) => {
 	host.convOf = (id) => (id === "s1" ? conv : null);
 	host.guard = (c, tool) => ({ ...tool, execute: (...a) => (c.calls++, tool.execute(...a)) });
 	await install(host, "bundled:demo");
-	const loader = new DefaultResourceLoader({ cwd: host.root, agentDir: host.root, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, extensionFactories: host.extensionFactories() });
+	const loader = new DefaultResourceLoader({
+		cwd: host.root,
+		agentDir: host.root,
+		noExtensions: true,
+		noSkills: true,
+		noPromptTemplates: true,
+		noThemes: true,
+		noContextFiles: true,
+		extensionFactories: host.extensionFactories(),
+	});
 	await loader.reload();
 	const ping = loader.getExtensions().extensions[0].tools.get("demo__ping").definition;
 	await ping.execute("1", {}, undefined, undefined, { sessionManager: { getSessionId: () => "s1" } });
@@ -407,10 +484,13 @@ test("a failing plugin is isolated and effects run on disable", async (t) => {
 	const { host } = await fixture(t);
 	globalThis.__disposed = 0;
 	await install(host, "bundled:demo");
-	await assert.rejects(install(host,"bundled:broken"), /boom/);
-	assert.equal(host.state.plugins.broken,undefined);
+	await assert.rejects(install(host, "bundled:broken"), /boom/);
+	assert.equal(host.state.plugins.broken, undefined);
 	assert.equal((await host.view("demo")).state, "enabled");
-	assert.deepEqual(host.extensionFactories().map((f) => f.name), ["demo"]);
+	assert.deepEqual(
+		host.extensionFactories().map((f) => f.name),
+		["demo"],
+	);
 	globalThis.__disposed = 0; // every reload disposes the previous generation
 	const off = await host.update("demo", { enabled: false });
 	assert.equal(off.state, "disabled");
@@ -426,17 +506,30 @@ test("third-party sources need the opt-in, and new permissions need consent", as
 	await host.setAllowThirdParty(true);
 	assert.equal((await install(host, `path:${src}`)).state, "enabled");
 
-	await write(src, { "package.json": pkg({ id: "third", permissions: ["views"], contributes:{views:[{id:"checklist",title:"列表"}]} }, { version: "1.1.0" }) });
+	await write(src, {
+		"package.json": pkg(
+			{ id: "third", permissions: ["views"], contributes: { views: [{ id: "checklist", title: "列表" }] } },
+			{ version: "1.1.0" },
+		),
+	});
 	// The installed copy is replaced only through preview/confirm; simulate an
 	// updated package on disk to check the consent gate.
-	await write(join(root, "data", "plugins", "pkgs", "third"), { "package.json": pkg({ id: "third", permissions: ["views"], contributes:{views:[{id:"checklist",title:"列表"}]} }, { version: "1.1.0" }) });
+	await write(join(root, "data", "plugins", "pkgs", "third"), {
+		"package.json": pkg(
+			{ id: "third", permissions: ["views"], contributes: { views: [{ id: "checklist", title: "列表" }] } },
+			{ version: "1.1.0" },
+		),
+	});
 	await host.reload();
 	const v = await host.view("third");
 	assert.equal(v.state, "needs_consent");
-	assert.deepEqual(v.needs_permissions.map((p) => p.id), ["views"]);
+	assert.deepEqual(
+		v.needs_permissions.map((p) => p.id),
+		["views"],
+	);
 	await assert.rejects(host.update("third", { grant: true }), /校验/);
-	const update=await host.preview("path:"+src);
-	assert.equal((await host.confirm(update.token,["views"])).state,"enabled");
+	const update = await host.preview("path:" + src);
+	assert.equal((await host.confirm(update.token, ["views"])).state, "enabled");
 
 	const preview = await host.preview(`path:${src}`);
 	assert.deepEqual(preview.update, { from: "1.1.0", added_permissions: [] });
@@ -454,11 +547,28 @@ test("a v3 package installs and publishes its page, slot and action", async (t) 
 	const [page] = v.contributes.pages;
 	assert.equal(page.renderer, "declarative");
 	assert.equal(page.document.body.type, "column");
-	assert.deepEqual(v.contributes.slots.map((s) => [s.id, s.target, s.mode]), [["course-summary", "course.detail.sections", "list"], ["quote", "selection.actions", "list"], ["details", "canvas.card.actions", "list"], ["note", "canvas.card.renderer", "keyed"], ["badge", "canvas.overlay", "list"]]);
-	assert.deepEqual(v.contributes.navigation.map((n) => n.page), ["home"]);
+	assert.deepEqual(
+		v.contributes.slots.map((s) => [s.id, s.target, s.mode]),
+		[
+			["course-summary", "course.detail.sections", "list"],
+			["quote", "selection.actions", "list"],
+			["details", "canvas.card.actions", "list"],
+			["note", "canvas.card.renderer", "keyed"],
+			["badge", "canvas.overlay", "list"],
+		],
+	);
+	assert.deepEqual(
+		v.contributes.navigation.map((n) => n.page),
+		["home"],
+	);
 	// A v3 action has no v1 surface, so the v1 readers in the app skip it.
-	assert.deepEqual(v.contributes.actions.map((a) => [a.id, a.surface ?? null]), [["hello", null]]);
-	assert.deepEqual(await host.bridgeAction("template", "hello", { args: { from: "page" } }), { notification: { text: "Hello from the template (page)" } });
+	assert.deepEqual(
+		v.contributes.actions.map((a) => [a.id, a.surface ?? null]),
+		[["hello", null]],
+	);
+	assert.deepEqual(await host.bridgeAction("template", "hello", { args: { from: "page" } }), {
+		notification: { text: "Hello from the template (page)" },
+	});
 });
 
 test("the action bridge runs v3 read actions with their view state and nothing else", async (t) => {
@@ -474,7 +584,19 @@ test("the action bridge runs v3 read actions with their view state and nothing e
 		],
 	};
 	await write(src, {
-		"package.json": { name: "p-cards", version: "1.0.0", coursive: { id: "cards", title: "卡片", summary: "测试插件", api: "^3.0.0", runtime: [{ kind: "pi", entry: "index.mjs" }], permissions: ["library.read", "library.write"], contributes } },
+		"package.json": {
+			name: "p-cards",
+			version: "1.0.0",
+			coursive: {
+				id: "cards",
+				title: "卡片",
+				summary: "测试插件",
+				api: "^3.0.0",
+				runtime: [{ kind: "pi", entry: "index.mjs" }],
+				permissions: ["library.read", "library.write"],
+				contributes,
+			},
+		},
 		"index.mjs": `export function activate(coursive) {
 	coursive.action("next", async (args, { state, viewId }) => ({ statePatch: { viewId, patch: { index: (state.index ?? 0) + (args.step ?? 1) } } }));
 	coursive.action("save", async (_args, { approved }) => { globalThis.__cardsSaved = approved; return { notification: { text: "saved" } }; });
@@ -483,13 +605,20 @@ test("the action bridge runs v3 read actions with their view state and nothing e
 }`,
 	});
 	await install(host, `path:${src}`);
-	assert.deepEqual(await host.bridgeAction("cards", "next", { args: { step: 2 }, state: { index: 3 }, viewId: "deck" }), { statePatch: { viewId: "deck", patch: { index: 5 } } });
+	assert.deepEqual(
+		await host.bridgeAction("cards", "next", { args: { step: 2 }, state: { index: 3 }, viewId: "deck" }),
+		{ statePatch: { viewId: "deck", patch: { index: 5 } } },
+	);
 	// A Go nil map arrives as null.
-	assert.deepEqual(await host.bridgeAction("cards", "next", { args: null, state: null, viewId: "deck" }), { statePatch: { viewId: "deck", patch: { index: 1 } } });
+	assert.deepEqual(await host.bridgeAction("cards", "next", { args: null, state: null, viewId: "deck" }), {
+		statePatch: { viewId: "deck", patch: { index: 1 } },
+	});
 	await assert.rejects(host.bridgeAction("cards", "save"), { status: 409 });
 	assert.equal(globalThis.__cardsSaved, undefined);
 	// The daemon passes the proposal the user approved; only then does a write run.
-	assert.deepEqual(await host.bridgeAction("cards", "save", { approved: "proposal-1" }), { notification: { text: "saved" } });
+	assert.deepEqual(await host.bridgeAction("cards", "save", { approved: "proposal-1" }), {
+		notification: { text: "saved" },
+	});
 	assert.equal(globalThis.__cardsSaved, "proposal-1");
 	await assert.rejects(host.bridgeAction("cards", "next", { approved: "proposal-1" }), { status: 409 });
 	await assert.rejects(host.bridgeAction("cards", "bad"), { status: 502 });
@@ -514,19 +643,37 @@ test("web-ui resources are indexed at install and re-verified before they are se
 			title: "面板",
 			summary: "测试插件",
 			api: "^3.0.0",
-			runtime: [{ kind: "pi", entry: "index.mjs" }, { kind: "web-ui", entry: "web", optional: true }],
+			runtime: [
+				{ kind: "pi", entry: "index.mjs" },
+				{ kind: "web-ui", entry: "web", optional: true },
+			],
 			hosts: ["example.org"],
-			contributes: { pages: [{ id: "board", title: "面板", renderer: "web-ui", entry: "web/app.js", styles: ["web/app.css"] }] },
+			contributes: {
+				pages: [{ id: "board", title: "面板", renderer: "web-ui", entry: "web/app.js", styles: ["web/app.css"] }],
+			},
 			...extra,
 		},
 	});
-	await write(src, { "package.json": manifest(), "index.mjs": "export function activate() {}", "web/app.js": "document.title = 'board';", "web/app.css": "body { margin: 0 }", "web/img/dot.svg": "<svg/>" });
+	await write(src, {
+		"package.json": manifest(),
+		"index.mjs": "export function activate() {}",
+		"web/app.js": "document.title = 'board';",
+		"web/app.css": "body { margin: 0 }",
+		"web/img/dot.svg": "<svg/>",
+	});
 	await install(host, `path:${src}`);
 	const page = await host.webPage("board", "board");
 	assert.equal(page.entry, "web/app.js");
 	assert.deepEqual(page.styles, ["web/app.css"]);
 	assert.deepEqual(page.hosts, ["example.org"]);
-	assert.deepEqual(page.files.map((f) => [f.path, f.type]), [["web/app.css", "text/css"], ["web/app.js", "text/javascript"], ["web/img/dot.svg", "image/svg+xml"]]);
+	assert.deepEqual(
+		page.files.map((f) => [f.path, f.type]),
+		[
+			["web/app.css", "text/css"],
+			["web/app.js", "text/javascript"],
+			["web/img/dot.svg", "image/svg+xml"],
+		],
+	);
 	assert.equal(Buffer.from(page.files[1].data, "base64").toString(), "document.title = 'board';");
 	await assert.rejects(host.webPage("board", "missing"), { status: 404 });
 
@@ -547,7 +694,12 @@ test("web-ui resources are indexed at install and re-verified before they are se
 	// Install refuses a symlink, an unknown type, an oversized file and a missing directory.
 	const refuse = async (files, re) => {
 		const dir = await mkdtemp(join(root, "bad-"));
-		await write(dir, { "package.json": manifest(), "index.mjs": "export function activate() {}", "web/app.js": "1", ...files });
+		await write(dir, {
+			"package.json": manifest(),
+			"index.mjs": "export function activate() {}",
+			"web/app.js": "1",
+			...files,
+		});
 		await assert.rejects(host.preview(`path:${dir}`), re);
 	};
 	const dir = await mkdtemp(join(root, "link-"));
@@ -565,7 +717,15 @@ test("a v3 manifest is checked by the shared rules and then by this host", () =>
 	const v3 = (coursive, contributes) => ({
 		name: "p-v3",
 		version: "1.0.0",
-		coursive: { id: "v3", title: "测试", summary: "测试插件", api: "^3.0.0", runtime: [{ kind: "pi", entry: "index.mjs" }], ...coursive, ...(contributes ? { contributes } : {}) },
+		coursive: {
+			id: "v3",
+			title: "测试",
+			summary: "测试插件",
+			api: "^3.0.0",
+			runtime: [{ kind: "pi", entry: "index.mjs" }],
+			...coursive,
+			...(contributes ? { contributes } : {}),
+		},
 	});
 	const doc = (body = { type: "text", text: "x" }) => ({ schemaVersion: 1, body });
 	assert.equal(validateManifest(v3({})).agent, "index.mjs");
@@ -573,12 +733,23 @@ test("a v3 manifest is checked by the shared rules and then by this host", () =>
 	bad(v3({ engine: "^3.0.0" }), /coursive\.engine.*coursive\.api/);
 	bad(v3({ api: "^4.0.0" }), /插件接口/);
 	bad(v3({ runtime: [{ kind: "moejs", entry: "x.js" }] }), /moejs/);
-	const webRuntime = { runtime: [{ kind: "pi", entry: "index.mjs" }, { kind: "web-ui", entry: "./ui", optional: true }] };
+	const webRuntime = {
+		runtime: [
+			{ kind: "pi", entry: "index.mjs" },
+			{ kind: "web-ui", entry: "./ui", optional: true },
+		],
+	};
 	const webPage = (extra) => ({ pages: [{ id: "p", title: "P", renderer: "web-ui", entry: "ui/app.js", ...extra }] });
 	assert.equal(validateManifest(v3(webRuntime)).agent, "index.mjs");
 	assert.equal(validateManifest(v3(webRuntime)).web, "ui");
 	assert.deepEqual(validateManifest(v3(webRuntime, webPage({ styles: ["./ui/app.css"] }))).contributes.pages[0], {
-		id: "p", title: "P", icon: "extension", renderer: "web-ui", order: 100, entry: "ui/app.js", styles: ["ui/app.css"],
+		id: "p",
+		title: "P",
+		icon: "extension",
+		renderer: "web-ui",
+		order: 100,
+		entry: "ui/app.js",
+		styles: ["ui/app.css"],
 	});
 	assert.ok(validateManifest(v3(webRuntime, webPage({ document: doc() }))).contributes.pages[0].document);
 	bad(v3(webRuntime, webPage({ entry: "app.js" })), /ui\/ 目录内的 \.js/);
@@ -586,15 +757,30 @@ test("a v3 manifest is checked by the shared rules and then by this host", () =>
 	bad(v3(webRuntime, webPage({ entry: "ui/../index.js" })), /ui\/ 目录内/);
 	bad(v3(webRuntime, webPage({ entry: "ui/app.html" })), /\.js 文件/);
 	bad(v3(webRuntime, webPage({ styles: ["ui/app.js"] })), /\.css 文件/);
-	bad(v3({ runtime: [{ kind: "pi", entry: "index.mjs" }, { kind: "web-ui", entry: "a", optional: true }, { kind: "web-ui", entry: "b", optional: true }] }), /一个 web-ui/);
+	bad(
+		v3({
+			runtime: [
+				{ kind: "pi", entry: "index.mjs" },
+				{ kind: "web-ui", entry: "a", optional: true },
+				{ kind: "web-ui", entry: "b", optional: true },
+			],
+		}),
+		/一个 web-ui/,
+	);
 	bad(v3({}, { pages: [{ id: "p", title: "P", entry: "ui/app.js", document: doc() }] }), /只属于 web-ui/);
 	bad(v3({ permissions: ["source"] }), /来源插件/);
 	bad(v3({}, { pages: [{ id: "p", title: "P" }] }), /document/);
 	bad(v3({}, { pages: [{ id: "p", title: "P", renderer: "web-ui", document: doc() }] }), /web-ui/);
 	bad(v3({}, { pages: [{ id: "p", title: "P", route: "/x", document: doc() }] }), /不支持字段 route/);
-	bad(v3({}, { pages: [{ id: "p", title: "P", document: doc({ type: "button", text: "go", action: "missing" }) }] }), /未声明的动作 missing/);
+	bad(
+		v3({}, { pages: [{ id: "p", title: "P", document: doc({ type: "button", text: "go", action: "missing" }) }] }),
+		/未声明的动作 missing/,
+	);
 	bad(v3({}, { slots: [{ id: "s", target: "player.controls.trailing", document: doc() }] }), /target/);
-	bad(v3({}, { slots: [{ id: "s", target: "course.detail.sections", mode: "single", document: doc() }] }), /模式是 list/);
+	bad(
+		v3({}, { slots: [{ id: "s", target: "course.detail.sections", mode: "single", document: doc() }] }),
+		/模式是 list/,
+	);
 	bad(v3({}, { navigation: [{ id: "n", title: "N", page: "nowhere" }] }), /不存在的页面/);
 	bad(v3({}, { actions: [{ id: "a", title: "A", permission: "library.write" }] }), /没有在 permissions 中声明/);
 	bad(v3({ permissions: ["library.write"] }, { actions: [{ id: "a", title: "A", write: true }] }), /library\.write/);
@@ -610,12 +796,12 @@ test("the bundled catalog's plugins are valid", async () => {
 	}
 });
 
-test("plugin storage retains overlapping writes and preserves unreadable state on update", async t => {
+test("plugin storage retains overlapping writes and preserves unreadable state on update", async (t) => {
 	const { host } = await fixture(t);
 	await install(host, "bundled:demo");
 	const { storage } = host.loaded.get("demo").coursive;
 	const keys = Array.from({ length: 16 }, (_, i) => "key-" + i);
-	await Promise.all(keys.map(key => storage.set(key, key)));
+	await Promise.all(keys.map((key) => storage.set(key, key)));
 	for (const key of keys) assert.equal(await storage.get(key), key);
 	const file = join(await storage.dir(), "storage.json");
 	await Promise.all([storage.set("same", 1), storage.set("same", 2)]);
@@ -630,114 +816,153 @@ test("plugin storage retains overlapping writes and preserves unreadable state o
 	await assert.rejects(stat(file), { code: "ENOENT" });
 });
 
-test("an installed offline OCR provider receives one page and loses access when disabled", async t => {
- const {host,root,write} = await fixture(t);
- await host.setAllowThirdParty(true);
- const src = join(root,"ocr");
- await write(src,{
-  "package.json":{name:"p-ocr",version:"1.0.0",coursive:{
-   id:"ocr",title:"OCR",summary:"离线识别",api:"^3.0.0",runtime:[{kind:"pi",entry:"index.mjs"}],
-   permissions:["library.read"],provides:[{service:"document.parse",version:"1.0.0"}],
-   contributes:{actions:[{id:"parse_page",title:"解析",permission:"library.read"}]},
-  }},
-  "index.mjs":`export function activate(c) {
+test("an installed offline OCR provider receives one page and loses access when disabled", async (t) => {
+	const { host, root, write } = await fixture(t);
+	await host.setAllowThirdParty(true);
+	const src = join(root, "ocr");
+	await write(src, {
+		"package.json": {
+			name: "p-ocr",
+			version: "1.0.0",
+			coursive: {
+				id: "ocr",
+				title: "OCR",
+				summary: "离线识别",
+				api: "^3.0.0",
+				runtime: [{ kind: "pi", entry: "index.mjs" }],
+				permissions: ["library.read"],
+				provides: [{ service: "document.parse", version: "1.0.0" }],
+				contributes: { actions: [{ id: "parse_page", title: "解析", permission: "library.read" }] },
+			},
+		},
+		"index.mjs": `export function activate(c) {
    c.action("parse_page", async args => ({viewPatch:{patch:{page:args.page,markdown:Object.keys(args).sort().join(",")}}}));
   }`,
- });
- await install(host, `path:${src}`);
- const page = {page:3,png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",version:"1.0.0"};
- assert.deepEqual(await host.parsePage("ocr",{...page,source:"should not pass"}),{page:3,markdown:"page,png"});
- await assert.rejects(host.parsePage("ocr",{...page,version:"2.0.0"}),{status:403});
- await host.update("ocr",{enabled:false});
- await assert.rejects(host.parsePage("ocr",page),/未启用/);
+	});
+	await install(host, `path:${src}`);
+	const page = {
+		page: 3,
+		png: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+		version: "1.0.0",
+	};
+	assert.deepEqual(await host.parsePage("ocr", { ...page, source: "should not pass" }), {
+		page: 3,
+		markdown: "page,png",
+	});
+	await assert.rejects(host.parsePage("ocr", { ...page, version: "2.0.0" }), { status: 403 });
+	await host.update("ocr", { enabled: false });
+	await assert.rejects(host.parsePage("ocr", page), /未启用/);
 });
 
-test("card ink observers see only counts, lose access on revocation and stop on unload", async t => {
- const {host,root,write} = await fixture(t);
- await host.setAllowThirdParty(true);
- const signals = [];
- host.inkInterest = active => signals.push(active);
- await host.reload();
- assert.equal(signals.at(-1),false);
- const src = join(root,"observer");
- await write(src,{
-  "package.json":{name:"p-observer",version:"1.0.0",coursive:{
-   id:"observer",title:"Ink",summary:"笔迹摘要",api:"^3.0.0",runtime:[{kind:"pi",entry:"index.mjs"}],
-   permissions:["library.read"],contributes:{actions:[{id:"on_card_ink",title:"活动",permission:"library.read"}]},
-  }},
-  "index.mjs":`export function activate(c) {
+test("card ink observers see only counts, lose access on revocation and stop on unload", async (t) => {
+	const { host, root, write } = await fixture(t);
+	await host.setAllowThirdParty(true);
+	const signals = [];
+	host.inkInterest = (active) => signals.push(active);
+	await host.reload();
+	assert.equal(signals.at(-1), false);
+	const src = join(root, "observer");
+	await write(src, {
+		"package.json": {
+			name: "p-observer",
+			version: "1.0.0",
+			coursive: {
+				id: "observer",
+				title: "Ink",
+				summary: "笔迹摘要",
+				api: "^3.0.0",
+				runtime: [{ kind: "pi", entry: "index.mjs" }],
+				permissions: ["library.read"],
+				contributes: { actions: [{ id: "on_card_ink", title: "活动", permission: "library.read" }] },
+			},
+		},
+		"index.mjs": `export function activate(c) {
    c.action("on_card_ink", async event => {globalThis.__lastInkEvent = event});
   }`,
- });
- t.after(()=>delete globalThis.__lastInkEvent);
- await install(host, `path:${src}`);
- assert.equal(signals.at(-1),true);
- const event={schema:"canvas.card.ink@1",scope:"a".repeat(64),timeout_ms:200,traceId:"test",cards:[{card_id:"w1",added:2,erased:1,last_active_ms:10,points:[[0,0]]}]};
- assert.equal((await host.emitCardInk(event)).observers,1);
- assert.deepEqual(globalThis.__lastInkEvent.cards,[{card_id:"w1",added:2,erased:1,last_active_ms:10}]);
- const granted=host.state.plugins.observer.granted;
- host.state.plugins.observer.granted=[];
- assert.equal((await host.emitCardInk(event)).observers,0);
- host.state.plugins.observer.granted=granted;
- await host.update("observer",{enabled:false});
- assert.equal(signals.at(-1),false);
- assert.equal((await host.emitCardInk(event)).observers,0);
+	});
+	t.after(() => delete globalThis.__lastInkEvent);
+	await install(host, `path:${src}`);
+	assert.equal(signals.at(-1), true);
+	const event = {
+		schema: "canvas.card.ink@1",
+		scope: "a".repeat(64),
+		timeout_ms: 200,
+		traceId: "test",
+		cards: [{ card_id: "w1", added: 2, erased: 1, last_active_ms: 10, points: [[0, 0]] }],
+	};
+	assert.equal((await host.emitCardInk(event)).observers, 1);
+	assert.deepEqual(globalThis.__lastInkEvent.cards, [{ card_id: "w1", added: 2, erased: 1, last_active_ms: 10 }]);
+	const granted = host.state.plugins.observer.granted;
+	host.state.plugins.observer.granted = [];
+	assert.equal((await host.emitCardInk(event)).observers, 0);
+	host.state.plugins.observer.granted = granted;
+	await host.update("observer", { enabled: false });
+	assert.equal(signals.at(-1), false);
+	assert.equal((await host.emitCardInk(event)).observers, 0);
 });
 
-test("v3 confirmation binds files and new grants, failed activation restores the previous runtime and disk", async t => {
-	const {host, root, write} = await fixture(t);
+test("v3 confirmation binds files and new grants, failed activation restores the previous runtime and disk", async (t) => {
+	const { host, root, write } = await fixture(t);
 	await host.setAllowThirdParty(true);
-	const dir = join(root,"upgrade");
-	const manifest = JSON.parse(await readFile(join(bundledPluginsDir,"_template","package.json")));
+	const dir = join(root, "upgrade");
+	const manifest = JSON.parse(await readFile(join(bundledPluginsDir, "_template", "package.json")));
 	manifest.coursive.id = "upgrade";
 	const ok = 'export function activate(c){ c.action("hello", async()=>({notification:{text:"old"}})) }';
-	await write(dir, {"package.json":manifest,"index.mjs":ok});
+	await write(dir, { "package.json": manifest, "index.mjs": ok });
 	const source = "path:" + dir;
 	await install(host, source);
 	manifest.version = "0.2.0";
 	manifest.coursive.permissions.push("library.write");
-	await write(dir, {"package.json":manifest, "index.mjs":'export function activate(){throw Error("blocked")} '});
+	await write(dir, { "package.json": manifest, "index.mjs": 'export function activate(){throw Error("blocked")} ' });
 	const preview = await host.preview(source);
 	assert.deepEqual(preview.update.added_permissions, ["library.write"]);
 	await assert.rejects(host.confirm(preview.token), /再次确认/);
 	await assert.rejects(host.confirm(preview.token, ["library.write"]), /blocked/);
-	assert.equal((await host.view("upgrade")).version,"0.1.0");
-	assert.equal((await host.bridgeAction("upgrade","hello",{})).notification.text,"old");
-	const disk = JSON.parse(await readFile(join(root,"data","plugins.json")));
-	assert.deepEqual(disk.plugins.upgrade.granted,["library.read"]);
+	assert.equal((await host.view("upgrade")).version, "0.1.0");
+	assert.equal((await host.bridgeAction("upgrade", "hello", {})).notification.text, "old");
+	const disk = JSON.parse(await readFile(join(root, "data", "plugins.json")));
+	assert.deepEqual(disk.plugins.upgrade.granted, ["library.read"]);
 	const next = await host.preview(source);
-	await writeFile(join(host.staged.get(next.token).dir,"index.mjs"),ok);
+	await writeFile(join(host.staged.get(next.token).dir, "index.mjs"), ok);
 	await assert.rejects(host.confirm(next.token, ["library.write"]), /校验记录/);
-	await write(dir, {"index.mjs":ok});
+	await write(dir, { "index.mjs": ok });
 	const approved = await host.preview(source);
-	assert.equal((await host.confirm(approved.token,["library.write"])).version, "0.2.0");
+	assert.equal((await host.confirm(approved.token, ["library.write"])).version, "0.2.0");
 });
 
-test("indexed v3 package matches every file provided by the daemon before consent", async t => {
-	const {createHash} = await import("node:crypto");
-	const {host, root, write} = await fixture(t);
-	const dir = join(root,"signed");
+test("indexed v3 package matches every file provided by the daemon before consent", async (t) => {
+	const { createHash } = await import("node:crypto");
+	const { host, root, write } = await fixture(t);
+	const dir = join(root, "signed");
 	const pkg = JSON.parse(await readFile(join(bundledPluginsDir, "_template", "package.json")));
 	pkg.coursive.id = "signed";
 	const code = await readFile(join(bundledPluginsDir, "_template", "index.mjs"), "utf8");
-	await write(dir, {"package.json":pkg, "index.mjs":code});
+	await write(dir, { "package.json": pkg, "index.mjs": code });
 	const files = {};
-	for (const name of ["package.json","index.mjs"]) files[name] = createHash("sha256").update(await readFile(join(dir,name))).digest("hex");
-	host.hostDaemon = async method => method === "POST" ? {dir,files,token:"fixture",official:true} : {};
+	for (const name of ["package.json", "index.mjs"])
+		files[name] = createHash("sha256")
+			.update(await readFile(join(dir, name)))
+			.digest("hex");
+	host.hostDaemon = async (method) => (method === "POST" ? { dir, files, token: "fixture", official: true } : {});
 	const source = "index:signed@0.1.0";
-	assert.equal((await install(host,source)).state,"enabled");
-	await writeFile(join(dir,"index.mjs"),code+" ");
-	await assert.rejects(host.preview(source),/校验记录/);
+	assert.equal((await install(host, source)).state, "enabled");
+	await writeFile(join(dir, "index.mjs"), code + " ");
+	await assert.rejects(host.preview(source), /校验记录/);
 });
 
-test("approved host and command scopes survive restart and cannot grow on disk or through a running handler", async t => {
+test("approved host and command scopes survive restart and cannot grow on disk or through a running handler", async (t) => {
 	const { host, root } = await fixture(t);
 	await host.setAllowThirdParty(true);
 	const dir = join(root, "scoped");
 	const manifest = {
-		id: "scoped", title: "Scope", summary: "Scope", api: "^3.0.0",
+		id: "scoped",
+		title: "Scope",
+		summary: "Scope",
+		api: "^3.0.0",
 		runtime: [{ kind: "pi", entry: "index.mjs" }],
-		permissions: ["network", "exec"], hosts: ["one.example"], exec: ["first"],
+		permissions: ["network", "exec"],
+		hosts: ["one.example"],
+		exec: ["first"],
 	};
 	const pack = () => ({ name: "scoped", version: "1.0.0", coursive: manifest });
 	await write(dir, { "package.json": pack(), "index.mjs": "export function activate() {}" });
@@ -757,7 +982,10 @@ test("approved host and command scopes survive restart and cannot grow on disk o
 	await host.reload();
 	const view = await host.view("scoped");
 	assert.equal(view.state, "needs_consent");
-	assert.deepEqual(view.needs_permissions.map(p => p.id), ["network", "exec"]);
+	assert.deepEqual(
+		view.needs_permissions.map((p) => p.id),
+		["network", "exec"],
+	);
 	assert.equal(host.loaded.get("scoped").mod, null);
 	await assert.rejects(host.update("scoped", { grant: true }), /重新预览/);
 	await write(dir, { "package.json": pack() });
@@ -771,14 +999,21 @@ test("approved host and command scopes survive restart and cannot grow on disk o
 	assert.equal((await host.view("scoped")).state, "enabled");
 });
 
-test("installed packages reject changed, missing, unrecorded and linked files before activation", async t => {
+test("installed packages reject changed, missing, unrecorded and linked files before activation", async (t) => {
 	const { host, root } = await fixture(t);
 	await host.setAllowThirdParty(true);
 	const src = join(root, "checked");
-	const pkg = { name: "checked", version: "1.0.0", coursive: {
-		id: "checked", title: "Checked", summary: "Local", api: "^3.0.0",
-		runtime: [{kind: "pi", entry: "index.mjs"}],
-	} };
+	const pkg = {
+		name: "checked",
+		version: "1.0.0",
+		coursive: {
+			id: "checked",
+			title: "Checked",
+			summary: "Local",
+			api: "^3.0.0",
+			runtime: [{ kind: "pi", entry: "index.mjs" }],
+		},
+	};
 	const code = "export function activate() { globalThis.__checkedLoads++ }";
 	globalThis.__checkedLoads = 0;
 	t.after(() => delete globalThis.__checkedLoads);
@@ -819,18 +1054,21 @@ test("installed packages reject changed, missing, unrecorded and linked files be
 	await verifyDenied();
 });
 
-test("runtime upgrades require consent, restore failed activations and refuse downgrades", async t => {
-	const {host, root} = await fixture(t);
+test("runtime upgrades require consent, restore failed activations and refuse downgrades", async (t) => {
+	const { host, root } = await fixture(t);
 	await host.setAllowThirdParty(true);
 	const dir = join(root, "legacy");
-	const manifest = pkg({ id: "legacy", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: [],
+	const manifest = pkg({
+		id: "legacy",
+		runtime: [{ kind: "pi", entry: "index.mjs" }],
+		permissions: [],
 		settings: { type: "object", properties: { note: { type: "string", title: "Note" } } },
 	});
 	const code = "export function activate() {}";
 	await write(dir, { "package.json": manifest, "index.mjs": code });
 	const src = "path:" + dir;
 	await install(host, src);
-	await host.update("legacy", { settings: {note: "keep"} });
+	await host.update("legacy", { settings: { note: "keep" } });
 	manifest.version = "1.1.0";
 	manifest.coursive.permissions.push("library.read");
 	await write(dir, { "package.json": manifest, "index.mjs": "throw Error('broken legacy')" });
@@ -849,11 +1087,11 @@ test("runtime upgrades require consent, restore failed activations and refuse do
 	}
 });
 
-test("interrupted package replacement restores only the committed hashes and retires stale copies", async t => {
+test("interrupted package replacement restores only the committed hashes and retires stale copies", async (t) => {
 	const { host, root } = await fixture(t);
 	await host.setAllowThirdParty(true);
 	const src = join(root, "recovery");
-	await write(src, { "package.json": pkg({id: "recovery"}) });
+	await write(src, { "package.json": pkg({ id: "recovery" }) });
 	await install(host, "path:" + src);
 	const target = host.dirOf("recovery");
 	const backup = target + ".old-" + "c".repeat(24);
@@ -861,39 +1099,43 @@ test("interrupted package replacement restores only the committed hashes and ret
 	await host.init();
 	assert.equal((await host.view("recovery")).state, "enabled");
 	await rename(target, backup);
-	await write(target, { "package.json": pkg({id: "recovery"}, {version:"9.0.0"}) });
+	await write(target, { "package.json": pkg({ id: "recovery" }, { version: "9.0.0" }) });
 	await host.init();
 	assert.equal((await host.view("recovery")).version, "1.0.0");
-	await write(backup, { "package.json": pkg({id: "recovery"}, {version:"0.8.0"}) });
+	await write(backup, { "package.json": pkg({ id: "recovery" }, { version: "0.8.0" }) });
 	await mkdir(target + ".old-keep");
 	await install(host, "path:" + src);
-	await assert.rejects(stat(backup), {code: "ENOENT"});
+	await assert.rejects(stat(backup), { code: "ENOENT" });
 	assert.ok((await stat(target + ".old-keep")).isDirectory());
 	await rename(target, backup);
 	await writeFile(join(backup, "extra"), "mismatch");
 	await host.init();
 	assert.equal((await host.view("recovery")).state, "error");
-	await assert.rejects(stat(target), {code: "ENOENT"});
+	await assert.rejects(stat(target), { code: "ENOENT" });
 });
 
-test("study assist is one-shot, approval bound and unavailable to ordinary actions", async t => {
-	const {host, root, write}=await fixture(t);
+test("study assist is one-shot, approval bound and unavailable to ordinary actions", async (t) => {
+	const { host, root, write } = await fixture(t);
 	await host.setAllowThirdParty(true);
-	const {studyAssist}=await import("./study-assist.mjs");
-	const requests=[];
-	const pipeline={
-		visionModel:async()=>({id:"test"}),
-		runtime:{completeSimple:async (_,ctx)=>{
-			requests.push(ctx.messages[0].content);
-			return {content:[{type:"text",text:"graded"}]};
-		}},
+	const { studyAssist } = await import("./study-assist.mjs");
+	const requests = [];
+	const pipeline = {
+		visionModel: async () => ({ id: "test" }),
+		runtime: {
+			completeSimple: async (_, ctx) => {
+				requests.push(ctx.messages[0].content);
+				return { content: [{ type: "text", text: "graded" }] };
+			},
+		},
 	};
-	host.assist=(data,signal)=>studyAssist(pipeline,data,signal);
-	const manifest=JSON.parse(await readFile(join(bundledPluginsDir,"_template","package.json")));
+	host.assist = (data, signal) => studyAssist(pipeline, data, signal);
+	const manifest = JSON.parse(await readFile(join(bundledPluginsDir, "_template", "package.json")));
 	manifest.coursive.permissions.push("library.write");
-	manifest.coursive.contributes.actions.push({id:"grade",title:"Grade",write:true,permission:"library.write"});
-	const dir=join(root,"study");
-	await write(dir,{"package.json":manifest,"index.mjs":`
+	manifest.coursive.contributes.actions.push({ id: "grade", title: "Grade", write: true, permission: "library.write" });
+	const dir = join(root, "study");
+	await write(dir, {
+		"package.json": manifest,
+		"index.mjs": `
 		export function activate(c){
 			c.action("hello",async (_,context)=>({notification:{text:typeof context.assist}}));
 			c.action("grade",async (_,context)=>{
@@ -901,18 +1143,24 @@ test("study assist is one-shot, approval bound and unavailable to ordinary actio
 				try {await context.assist();} catch {return {notification:{text}};}
 				throw Error("unexpected second call");
 			});
-		}`});
-	await install(host,"path:"+dir);
-	const args={study_request:{prompt:"Read this sample",png:"iVBORw0KGgoAAA==",other:"ignored"}};
-	assert.equal((await host.bridgeAction("template","hello",{args})).notification.text,"undefined");
-	await assert.rejects(host.bridgeAction("template","grade",{args}), /批准/);
-	assert.equal(requests.length,0);
-	const result=await host.bridgeAction("template","grade",{args,approved:"test-approval"});
-	assert.equal(result.notification.text,"graded");
-	assert.deepEqual(requests,[[{type:"text",text:"Read this sample"},{type:"image",mimeType:"image/png",data:args.study_request.png}]]);
+		}`,
+	});
+	await install(host, "path:" + dir);
+	const args = { study_request: { prompt: "Read this sample", png: "iVBORw0KGgoAAA==", other: "ignored" } };
+	assert.equal((await host.bridgeAction("template", "hello", { args })).notification.text, "undefined");
+	await assert.rejects(host.bridgeAction("template", "grade", { args }), /批准/);
+	assert.equal(requests.length, 0);
+	const result = await host.bridgeAction("template", "grade", { args, approved: "test-approval" });
+	assert.equal(result.notification.text, "graded");
+	assert.deepEqual(requests, [
+		[
+			{ type: "text", text: "Read this sample" },
+			{ type: "image", mimeType: "image/png", data: args.study_request.png },
+		],
+	]);
 });
 
-test("duplicate registrations reject only the offending activation", async t => {
+test("duplicate registrations reject only the offending activation", async (t) => {
 	const { host, bundled, write } = await fixture(t);
 	await install(host, "bundled:demo");
 	for (const entry of [
@@ -927,7 +1175,7 @@ test("duplicate registrations reject only the offending activation", async t => 
 	await host.close();
 });
 
-test("an interrupted action leaves the next host able to revoke the plugin and load its peers", async t => {
+test("an interrupted action leaves the next host able to revoke the plugin and load its peers", async (t) => {
 	const { host, root, bundled, write } = await fixture(t);
 	await install(host, "bundled:demo");
 	await write(join(bundled, "broken"), {
@@ -939,35 +1187,52 @@ test("an interrupted action leaves the next host able to revoke the plugin and l
 	// Kill only a throwaway host in the middle of a registered action. Do
 	// not run the normal close path or carry application credentials across.
 	const moduleURL = new URL("./plugins.mjs", import.meta.url).href;
-	const child = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+	const child = spawnSync(
+		process.execPath,
+		[
+			"--input-type=module",
+			"--eval",
+			`
 		import { PluginHost } from ${JSON.stringify(moduleURL)};
 		const host = new PluginHost({dataDir:"data", libraryRoot:"lib", bundledDir:"bundled", daemon:async()=>({})});
 		globalThis.interruptFixture = () => process.exit(86);
 		await host.init();
 		await host.runAction("broken", "interrupt", {});
-	`], {
-		cwd: root, encoding: "utf8", timeout: 15000,
-		env: { HOME: root, USERPROFILE: root, TMPDIR: root, SystemRoot: process.env.SystemRoot },
-	});
+	`,
+		],
+		{
+			cwd: root,
+			encoding: "utf8",
+			timeout: 15000,
+			env: { HOME: root, USERPROFILE: root, TMPDIR: root, SystemRoot: process.env.SystemRoot },
+		},
+	);
 	assert.equal(child.status, 86, child.error?.message ?? child.stderr);
 	const restarted = new PluginHost({
-		dataDir: join(root, "data"), libraryRoot: join(root, "lib"), bundledDir: bundled,
+		dataDir: join(root, "data"),
+		libraryRoot: join(root, "lib"),
+		bundledDir: bundled,
 		daemon: async () => ({}),
 	});
 	t.after(() => restarted.close());
 	await restarted.init();
 	assert.equal((await restarted.update("broken", { enabled: false })).state, "disabled");
 	await assert.rejects(restarted.runAction("broken", "interrupt", {}));
-	assert.equal((await restarted.runAction("demo", "hello", {name:"again"})).toast, "hi again");
+	assert.equal((await restarted.runAction("demo", "hello", { name: "again" })).toast, "hi again");
 });
 
-test("an unreadable plugin snapshot stays intact after failed initialization and saves", async t => {
+test("an unreadable plugin snapshot stays intact after failed initialization and saves", async (t) => {
 	const { root, bundled } = await fixture(t);
 	const dataDir = join(root, "data");
 	const snapshot = join(dataDir, "plugins.json");
-	for (const raw of ['{"private-marker":', 'null', '{"plugins":[]}', '{"allow_third_party":"yes"}']) {
+	for (const raw of ['{"private-marker":', "null", '{"plugins":[]}', '{"allow_third_party":"yes"}']) {
 		await writeFile(snapshot, raw);
-		const next = new PluginHost({ dataDir, libraryRoot: join(root, "lib"), bundledDir: bundled, daemon: async () => ({}) });
+		const next = new PluginHost({
+			dataDir,
+			libraryRoot: join(root, "lib"),
+			bundledDir: bundled,
+			daemon: async () => ({}),
+		});
 		await assert.rejects(next.init(), { message: /plugins\.json/ });
 		await assert.rejects(next.save(), { message: /plugins\.json/ });
 		assert.equal(await readFile(snapshot, "utf8"), raw);

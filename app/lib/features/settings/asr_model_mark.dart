@@ -47,7 +47,14 @@ class AsrMarkImage extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * 0.25),
-      child: Image.asset(mark.asset, width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium, semanticLabel: label),
+      child: Image.asset(
+        mark.asset,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: label,
+      ),
     );
   }
 }

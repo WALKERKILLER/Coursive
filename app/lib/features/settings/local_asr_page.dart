@@ -25,7 +25,11 @@ double lectureMinutes(Map<String, dynamic> model) => ((_map(model['measured'])['
 
 String _gb(num mb) => mb >= 1024 ? '${(mb / 1024).toStringAsFixed(1)} GB' : '${mb.round()} MB';
 
-final _tagLabels = {'recommended': l10n.asrModelRecommended, 'fast': l10n.asrModelFastest, 'accurate': l10n.asrModelAccurate};
+final _tagLabels = {
+  'recommended': l10n.asrModelRecommended,
+  'fast': l10n.asrModelFastest,
+  'accurate': l10n.asrModelAccurate,
+};
 
 /// The benchmark metrics shown on the board, in board order.
 List<BenchMetric> benchMetrics(Map<String, dynamic> reference) => [
@@ -39,9 +43,17 @@ List<BenchMetric> benchMetrics(Map<String, dynamic> reference) => [
     label: l10n.benchTime,
     hint: l10n.benchTimeHint,
     format: (v) => l10n.benchMinutes(v < 10 ? v.toStringAsFixed(1) : v.round()),
-    source: l10n.benchTimeSource((reference['machine'] ?? l10n.benchReferenceMachine) as Object, (reference['clip'] ?? '') as Object),
+    source: l10n.benchTimeSource(
+      (reference['machine'] ?? l10n.benchReferenceMachine) as Object,
+      (reference['clip'] ?? '') as Object,
+    ),
   ),
-  BenchMetric(label: l10n.benchMemory, hint: l10n.benchMemoryHint, format: (v) => '${v.toStringAsFixed(1)} GB', source: l10n.benchMemorySource),
+  BenchMetric(
+    label: l10n.benchMemory,
+    hint: l10n.benchMemoryHint,
+    format: (v) => '${v.toStringAsFixed(1)} GB',
+    source: l10n.benchMemorySource,
+  ),
 ];
 
 List<BenchRow> benchRows(List<Map<String, dynamic>> models) => [
@@ -204,7 +216,9 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
     final st = _st;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.asrLocalTitle)),
-      body: st == null ? (_error != null ? ErrorState(error: _error!, onRetry: _load) : const CenteredLoader()) : _body(context, st),
+      body: st == null
+          ? (_error != null ? ErrorState(error: _error!, onRetry: _load) : const CenteredLoader())
+          : _body(context, st),
     );
   }
 
@@ -213,7 +227,11 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
     final cs = Theme.of(context).colorScheme;
     final status = _map(st['status']);
     if (status['supported'] != true) {
-      return EmptyState(icon: Icons.memory_rounded, title: l10n.asrUnsupportedTitle, body: l10n.asrUnsupportedBody(status['platform'] as Object));
+      return EmptyState(
+        icon: Icons.memory_rounded,
+        title: l10n.asrUnsupportedTitle,
+        body: l10n.asrUnsupportedBody(status['platform'] as Object),
+      );
     }
     final models = _maps(status['models']);
     final install = _map(status['install']);
@@ -279,10 +297,7 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
               const SizedBox(height: Space.xl),
               Text(l10n.asrSource, style: tt.titleMedium),
               const SizedBox(height: Space.xs),
-              Text(
-                l10n.asrSourceVerify,
-                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              Text(l10n.asrSourceVerify, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: Space.sm),
               _Sources(
                 sources: _maps(status['sources']),
@@ -333,70 +348,89 @@ class _Storage extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: Corners.all(Corners.lg)),
-              child: Icon(custom ? Icons.folder_special_outlined : Icons.folder_outlined, color: cs.onSecondaryContainer),
-            ),
-            const SizedBox(width: Space.lg),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(custom ? l10n.asrCustomLocation : l10n.asrDefaultLocation, style: tt.labelLarge?.copyWith(color: cs.primary)),
-                const SizedBox(height: Space.xxs),
-                Tooltip(
-                  message: dir,
-                  waitDuration: const Duration(milliseconds: 600),
-                  child: Text(dir, style: tt.bodyLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: Corners.all(Corners.lg)),
+                  child: Icon(
+                    custom ? Icons.folder_special_outlined : Icons.folder_outlined,
+                    color: cs.onSecondaryContainer,
+                  ),
                 ),
-                const SizedBox(height: Space.xs),
-                Text(
-                  [
-                    l10n.asrUsedSpace(fmtBytes(used)),
-                    if (free >= 0) l10n.asrFreeSpace(fmtBytes(free)),
-                  ].join(' · '),
-                  style: tt.bodySmall?.copyWith(color: low ? cs.error : cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
+                const SizedBox(width: Space.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        custom ? l10n.asrCustomLocation : l10n.asrDefaultLocation,
+                        style: tt.labelLarge?.copyWith(color: cs.primary),
+                      ),
+                      const SizedBox(height: Space.xxs),
+                      Tooltip(
+                        message: dir,
+                        waitDuration: const Duration(milliseconds: 600),
+                        child: Text(dir, style: tt.bodyLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        [
+                          l10n.asrUsedSpace(fmtBytes(used)),
+                          if (free >= 0) l10n.asrFreeSpace(fmtBytes(free)),
+                        ].join(' · '),
+                        style: tt.bodySmall?.copyWith(
+                          color: low ? cs.error : cs.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ]),
+              ],
             ),
-          ]),
-          if (low && !moving) ...[
-            const SizedBox(height: Space.md),
-            Text(l10n.asrLowSpace, style: tt.bodySmall?.copyWith(color: cs.error)),
-          ],
-          if (moving) ...[
-            const SizedBox(height: Space.lg),
-            _Progress(p: install),
-          ],
-          if (moveFailed) ...[
-            const SizedBox(height: Space.md),
-            Text('${install['error']}', style: tt.bodySmall?.copyWith(color: cs.error)),
-          ],
-          const SizedBox(height: Space.lg),
-          Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-            // Android keeps models inside the app, where no other folder is
-            // reachable.
-            if (canOpenFolders) ...[
-              FilledButton.tonalIcon(
-                onPressed: running ? null : onChange,
-                icon: const Icon(Icons.drive_file_move_outline, size: 18),
-                label: Text(l10n.asrChangeLocation),
-              ),
-              TextButton.icon(
-                onPressed: dir.isEmpty ? null : () => openPath(dir),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: Text(l10n.commonOpenInFileManager),
-              ),
+            if (low && !moving) ...[
+              const SizedBox(height: Space.md),
+              Text(l10n.asrLowSpace, style: tt.bodySmall?.copyWith(color: cs.error)),
             ],
-            if (custom) TextButton(onPressed: running ? null : onReset, child: Text(l10n.asrResetLocation)),
-          ]),
-          if (running && !moving) ...[
-            const SizedBox(height: Space.xs),
-            Text(l10n.asrLocationAfterDownload, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            if (moving) ...[const SizedBox(height: Space.lg), _Progress(p: install)],
+            if (moveFailed) ...[
+              const SizedBox(height: Space.md),
+              Text('${install['error']}', style: tt.bodySmall?.copyWith(color: cs.error)),
+            ],
+            const SizedBox(height: Space.lg),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                // Android keeps models inside the app, where no other folder is
+                // reachable.
+                if (canOpenFolders) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: running ? null : onChange,
+                    icon: const Icon(Icons.drive_file_move_outline, size: 18),
+                    label: Text(l10n.asrChangeLocation),
+                  ),
+                  TextButton.icon(
+                    onPressed: dir.isEmpty ? null : () => openPath(dir),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: Text(l10n.commonOpenInFileManager),
+                  ),
+                ],
+                if (custom) TextButton(onPressed: running ? null : onReset, child: Text(l10n.asrResetLocation)),
+              ],
+            ),
+            if (running && !moving) ...[
+              const SizedBox(height: Space.xs),
+              Text(l10n.asrLocationAfterDownload, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -418,19 +452,21 @@ class _MoveDialog extends StatelessWidget {
       title: Text(l10n.asrMoveTitle),
       content: SizedBox(
         width: 440,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-            decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: Corners.all(Corners.md)),
-            child: Text(to, style: tt.bodyMedium),
-          ),
-          const SizedBox(height: Space.lg),
-          Text(l10n.asrMoveBody(fmtBytes(used)),
-              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: Space.sm),
-          Text(l10n.asrChangeOnlyBody,
-              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+              decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: Corners.all(Corners.md)),
+              child: Text(to, style: tt.bodyMedium),
+            ),
+            const SizedBox(height: Space.lg),
+            Text(l10n.asrMoveBody(fmtBytes(used)), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: Space.sm),
+            Text(l10n.asrChangeOnlyBody, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
@@ -459,7 +495,11 @@ class _Hero extends StatelessWidget {
         : active != null
         ? (Icons.offline_bolt_rounded, l10n.asrUsingModel(active!['name'] as Object), l10n.asrUsingModelBody)
         : running
-        ? (Icons.downloading_rounded, l10n.asrDownloadingModel((name?['name'] ?? l10n.commonModel) as Object), l10n.asrDownloadingModelBody)
+        ? (
+            Icons.downloading_rounded,
+            l10n.asrDownloadingModel((name?['name'] ?? l10n.commonModel) as Object),
+            l10n.asrDownloadingModelBody,
+          )
         : (Icons.computer_rounded, l10n.asrLocalHeroTitle, l10n.asrLocalHeroBody);
     return Container(
       padding: const EdgeInsets.all(Space.xl),
@@ -476,11 +516,17 @@ class _Hero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: tt.titleLarge?.copyWith(color: active != null ? cs.onPrimaryContainer : cs.onSurface)),
+                Text(
+                  title,
+                  style: tt.titleLarge?.copyWith(color: active != null ? cs.onPrimaryContainer : cs.onSurface),
+                ),
                 const SizedBox(height: Space.xs),
                 Text(
                   body,
-                  style: tt.bodyMedium?.copyWith(color: active != null ? cs.onPrimaryContainer : cs.onSurfaceVariant, height: 1.5),
+                  style: tt.bodyMedium?.copyWith(
+                    color: active != null ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                    height: 1.5,
+                  ),
                 ),
               ],
             ),
@@ -500,10 +546,14 @@ class _Tag extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
-      decoration: BoxDecoration(color: strong ? cs.primaryContainer : cs.secondaryContainer, borderRadius: Corners.all(Corners.full)),
+      decoration: BoxDecoration(
+        color: strong ? cs.primaryContainer : cs.secondaryContainer,
+        borderRadius: Corners.all(Corners.full),
+      ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: strong ? cs.onPrimaryContainer : cs.onSecondaryContainer),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: strong ? cs.onPrimaryContainer : cs.onSecondaryContainer),
       ),
     );
   }
@@ -625,7 +675,10 @@ class _ModelCard extends StatelessWidget {
                 if (running) ...[const SizedBox(height: Space.sm), _Progress(p: install!)],
                 if (failed) ...[
                   const SizedBox(height: Space.sm),
-                  Text(l10n.asrModelDownloadFailed(install!['error'] as Object), style: tt.bodySmall?.copyWith(color: cs.error)),
+                  Text(
+                    l10n.asrModelDownloadFailed(install!['error'] as Object),
+                    style: tt.bodySmall?.copyWith(color: cs.error),
+                  ),
                 ],
                 const SizedBox(height: Space.sm),
                 Row(
@@ -638,7 +691,12 @@ class _ModelCard extends StatelessWidget {
                         onPressed: busy ? null : onInstall,
                         icon: const Icon(Icons.download_rounded),
                         label: Text(
-                          failed || install?['state'] == 'canceled' ? l10n.asrModelResume : l10n.asrModelDownload(fmtBytes(size + extra), extra > 0 ? l10n.asrModelIncludesEngine : ''),
+                          failed || install?['state'] == 'canceled'
+                              ? l10n.asrModelResume
+                              : l10n.asrModelDownload(
+                                  fmtBytes(size + extra),
+                                  extra > 0 ? l10n.asrModelIncludesEngine : '',
+                                ),
                         ),
                       )
                     else ...[
@@ -684,9 +742,13 @@ class _Progress extends StatelessWidget {
             if (speed > 0) fmtSpeed(speed),
             if (left != null) l10n.commonTimeLeft(fmtDuration(left)),
           ].where((s) => s.isNotEmpty).join(' · '),
-          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
+          style: tt.labelSmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
-        if ('${p['note'] ?? ''}'.isNotEmpty) Text('${p['note']}', style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        if ('${p['note'] ?? ''}'.isNotEmpty)
+          Text('${p['note']}', style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
       ],
     );
   }
@@ -770,7 +832,11 @@ class _Sources extends StatelessWidget {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: proxy,
-                    decoration: InputDecoration(border: OutlineInputBorder(), labelText: l10n.asrEngineProxy, hintText: 'https://…/'),
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: l10n.asrEngineProxy,
+                      hintText: 'https://…/',
+                    ),
                     onSubmitted: onProxy,
                     onTapOutside: (_) => onProxy(proxy.text),
                   ),

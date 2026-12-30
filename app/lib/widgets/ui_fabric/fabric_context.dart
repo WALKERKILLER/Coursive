@@ -5,19 +5,12 @@ import 'fabric_state.dart';
 
 enum UiFabricSurface { sidebar, assistant, canvas, aside, reader }
 
-typedef FabricPin = void Function(
-  FabricBlock block,
-  Map<String, String> localState,
-);
+typedef FabricPin = void Function(FabricBlock block, Map<String, String> localState);
 typedef FabricResolver = Widget? Function(String kind, String id);
 
 /// Renders one field. A selectable field joins the host's selection, so it
 /// must appear in source order; generated or reordered text must not.
-typedef FabricText = Widget Function(
-  String text, {
-  TextStyle? style,
-  bool selectable,
-});
+typedef FabricText = Widget Function(String text, {TextStyle? style, bool selectable});
 
 class UiFabricContext {
   UiFabricContext(
@@ -59,14 +52,9 @@ class UiFabricContext {
   final FabricResolver? resolveRef;
   final String Function(String text)? prepareEvidence;
   final Key? Function(FabricBlock)? blockKey;
-  bool get chat =>
-      surface == UiFabricSurface.sidebar ||
-      surface == UiFabricSurface.assistant;
-  bool allows(String kind) =>
-      allowed.contains(kind) && (kind != 'actions' || chat);
-  bool get overview =>
-      lodScale < 0.45 &&
-      (surface == UiFabricSurface.canvas || surface == UiFabricSurface.aside);
+  bool get chat => surface == UiFabricSurface.sidebar || surface == UiFabricSurface.assistant;
+  bool allows(String kind) => allowed.contains(kind) && (kind != 'actions' || chat);
+  bool get overview => lodScale < 0.45 && (surface == UiFabricSurface.canvas || surface == UiFabricSurface.aside);
 }
 
 /// Thin binding shared by inline controls. Rebuild only the affected block.
@@ -76,8 +64,7 @@ class FabricBinding {
   final FabricBlock block;
   final FabricText markdown;
   final VoidCallback refresh;
-  Map<String, String> get state =>
-      host.store.snapshot(host.scopeId, block.hash);
+  Map<String, String> get state => host.store.snapshot(host.scopeId, block.hash);
   String? read(String key) => state[key];
   void set(String key, String value) {
     if (!host.interactive) return;
@@ -85,10 +72,8 @@ class FabricBinding {
     refresh();
   }
 
-  bool flag(String key, [bool initial = false]) =>
-      read(key) == null ? initial : read(key) == '1';
-  void toggle(String key, [bool initial = false]) =>
-      set(key, flag(key, initial) ? '0' : '1');
+  bool flag(String key, [bool initial = false]) => read(key) == null ? initial : read(key) == '1';
+  void toggle(String key, [bool initial = false]) => set(key, flag(key, initial) ? '0' : '1');
 }
 
 /// Scale-only notifications have no effect on ordinary input gates.

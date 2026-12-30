@@ -33,9 +33,7 @@ class _AnchorHotspotState extends State<AnchorHotspot> {
     final down = _down;
     if (down == null) return;
     if (event is PointerDownEvent && event.pointer != down.pointer ||
-        event is PointerMoveEvent &&
-            event.pointer == down.pointer &&
-            (down.position - event.position).distance > 6 ||
+        event is PointerMoveEvent && event.pointer == down.pointer && (down.position - event.position).distance > 6 ||
         event is PointerPanZoomStartEvent ||
         event is PointerSignalEvent ||
         event is PointerCancelEvent) {

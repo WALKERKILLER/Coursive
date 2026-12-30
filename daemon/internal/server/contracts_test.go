@@ -51,7 +51,7 @@ func TestClientContracts(t *testing.T) {
 		}
 	}
 	var app, agent strings.Builder
-	app.WriteString(contractHeader)
+	app.WriteString(contractHeader + "// dart format off\n")
 	for _, one := range dart {
 		app.WriteString("\n" + dartClass(one, sent[one], received[one]))
 	}

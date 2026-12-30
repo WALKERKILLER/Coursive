@@ -27,11 +27,7 @@ class _Api extends ShellFixtureApi {
   int? failure;
   int requests = 0;
   String? owner;
-  bool hasCourse = true,
-      hasFile = false,
-      hasCanvas = false,
-      moved = false,
-      reject = false;
+  bool hasCourse = true, hasFile = false, hasCanvas = false, moved = false, reject = false;
   Map? change;
   int? tab;
   _Api() {
@@ -41,12 +37,7 @@ class _Api extends ShellFixtureApi {
     };
     responses['/api/notes'] = <dynamic>[];
     canvases = [
-      {
-        'id': 'nb:paper',
-        'title': 'Scratchpad',
-        'kind': 'notebook',
-        'pack_ids': <dynamic>[],
-      },
+      {'id': 'nb:paper', 'title': 'Scratchpad', 'kind': 'notebook', 'pack_ids': <dynamic>[]},
     ];
   }
   @override
@@ -71,7 +62,8 @@ class _Api extends ShellFixtureApi {
     if (failure != null) throw ApiError(failure!, 'internal error');
     return [
       {
-        'spaceId': 'space:personal','personal':true,
+        'spaceId': 'space:personal',
+        'personal': true,
         'title': '',
         'state': 'active',
         'materialRoots': ['space:personal'],
@@ -90,23 +82,14 @@ class _Api extends ShellFixtureApi {
   }
 
   @override
-  Future<Map> listCanvasFolder(
-    String id, [
-    String path = '',
-    String query = '',
-  ]) async => {
+  Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async => {
     'library_dir': 'personal/materials',
     'items': [
       if (hasFile) {'path': 'paper.pdf', 'directory': false},
     ],
   };
   @override
-  Future<dynamic> uploadCanvasFile(
-    String id,
-    String path,
-    Stream<List<int>> data,
-    int length,
-  ) async {
+  Future<dynamic> uploadCanvasFile(String id, String path, Stream<List<int>> data, int length) async {
     owner = id;
     await data.drain<void>();
     return {};
@@ -116,7 +99,7 @@ class _Api extends ShellFixtureApi {
 class _Library extends AppState {
   _Library() : super(DaemonService()) {
     courses = [
-      Course({'id': 'os','spaceId':'course:os', 'title': 'Operating systems', 'teacher': 'Lin'}),
+      Course({'id': 'os', 'spaceId': 'course:os', 'title': 'Operating systems', 'teacher': 'Lin'}),
     ];
   }
   @override
@@ -142,18 +125,11 @@ Future<_Library> _landing(WidgetTester t) async {
         ChangeNotifierProvider.value(value: prefs),
       ],
       child: MaterialApp(
-        theme: ThemeData(
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
+        theme: ThemeData(visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
         home: ShellScope(
           goTo: (tab) => app.api.tab = tab,
           child: Scaffold(
-            body: MaterialsPage(
-              pickFiles: () async => [
-                XFile.fromData(Uint8List(1), path: 'lecture.pdf'),
-              ],
-            ),
+            body: MaterialsPage(pickFiles: () async => [XFile.fromData(Uint8List(1), path: 'lecture.pdf')]),
           ),
         ),
       ),
@@ -164,37 +140,31 @@ Future<_Library> _landing(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets(
-    'reconnect distinguishes absent endpoint from damaged ownership and retries',
-    (t) async {
-      final app = await _landing(t);
-      expect(app.api.requests, 0);
-      app.api.failure = 422;
-      app.connect();
-      await t.pumpAndSettle();
-      expect(find.text(l10n.spaceDamaged), findsOneWidget);
-      expect(find.textContaining('ownership.json'), findsNothing);
-      expect(find.textContaining('internal error'), findsNothing);
-      app.api.failure = 500;
-      await t.tap(find.text(l10n.commonRetry));
-      await t.pumpAndSettle();
-      expect(find.text(l10n.spaceUnavailable), findsOneWidget);
-      app.api.failure = 404;
-      await t.tap(find.text(l10n.commonRetry));
-      await t.pumpAndSettle();
-      expect(find.text(l10n.spaceUnavailable), findsNothing);
-      expect(
-        t.widget<CourseCollection>(find.byType(CourseCollection)).visibleIds,
-        isNull,
-      );
-      await t.enterText(find.byType(SearchBar), 'Lin');
-      await t.pump(const Duration(milliseconds: 250));
-      await t.pumpAndSettle();
-      expect(find.text('Operating systems'), findsWidgets);
-      expect(t.widget<CourseRow>(find.byType(CourseRow)).course.teacher, 'Lin');
-      expect(app.api.requests, 3);
-    },
-  );
+  testWidgets('reconnect distinguishes absent endpoint from damaged ownership and retries', (t) async {
+    final app = await _landing(t);
+    expect(app.api.requests, 0);
+    app.api.failure = 422;
+    app.connect();
+    await t.pumpAndSettle();
+    expect(find.text(l10n.spaceDamaged), findsOneWidget);
+    expect(find.textContaining('ownership.json'), findsNothing);
+    expect(find.textContaining('internal error'), findsNothing);
+    app.api.failure = 500;
+    await t.tap(find.text(l10n.commonRetry));
+    await t.pumpAndSettle();
+    expect(find.text(l10n.spaceUnavailable), findsOneWidget);
+    app.api.failure = 404;
+    await t.tap(find.text(l10n.commonRetry));
+    await t.pumpAndSettle();
+    expect(find.text(l10n.spaceUnavailable), findsNothing);
+    expect(t.widget<CourseCollection>(find.byType(CourseCollection)).visibleIds, isNull);
+    await t.enterText(find.byType(SearchBar), 'Lin');
+    await t.pump(const Duration(milliseconds: 250));
+    await t.pumpAndSettle();
+    expect(find.text('Operating systems'), findsWidgets);
+    expect(t.widget<CourseRow>(find.byType(CourseRow)).course.teacher, 'Lin');
+    expect(app.api.requests, 3);
+  });
   void noFilters() {
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.text(l10n.commonAll), findsNothing);
@@ -212,120 +182,87 @@ void main() {
   final add = find.widgetWithText(FilledButton, l10n.spaceImport);
   final create = find.widgetWithText(OutlinedButton, l10n.localCourseCreate);
 
-  testWidgets(
-    'course-only shelf, direct destinations and no persistent space filter',
-    (t) async {
-      final app = await _landing(t);
-      app.connect();
+  testWidgets('course-only shelf, direct destinations and no persistent space filter', (t) async {
+    final app = await _landing(t);
+    app.connect();
+    await t.pumpAndSettle();
+    noFilters();
+    expect(find.text(l10n.shelfUnfiled), findsNothing);
+    expect(find.text(l10n.coursesCount(1)), findsOneWidget);
+    expect(find.byType(CourseCard), findsOneWidget);
+    expect(find.text(l10n.catalogSearchHint), findsOneWidget);
+    expect(t.getRect(find.byType(SearchBar)).right, lessThanOrEqualTo(800 - 104));
+    expect(find.byTooltip(l10n.spaceStorageIndex), findsOneWidget);
+    await t.tap(more);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    for (final personal in [true, false, true]) {
+      await clearToast(t);
+      await t.tap(add);
       await t.pumpAndSettle();
-      noFilters();
-      expect(find.text(l10n.shelfUnfiled), findsNothing);
-      expect(find.text(l10n.coursesCount(1)), findsOneWidget);
-      expect(find.byType(CourseCard), findsOneWidget);
-      expect(find.text(l10n.catalogSearchHint), findsOneWidget);
-      expect(
-        t.getRect(find.byType(SearchBar)).right,
-        lessThanOrEqualTo(800 - 104),
-      );
-      expect(find.byTooltip(l10n.spaceStorageIndex), findsOneWidget);
-      await t.tap(more);
+      await t.tap(find.text(personal ? l10n.shelfUnfiledDefault : 'Operating systems').last);
       await t.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await t.binding.handlePopRoute();
+      expect(app.api.owner, personal ? 'space:personal' : 'course:os');
+    }
+  });
+  testWidgets('files and independent notebooks move to a course without changing its original links', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    t.view.physicalSize = const Size(1280, 1100);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = await _landing(t);
+    app.api
+      ..hasFile = true
+      ..hasCanvas = true;
+    app.connect();
+    await t.pumpAndSettle();
+    noFilters();
+    expect(find.text(l10n.shelfUnfiled), findsOneWidget);
+    expect(find.textContaining(l10n.shelfUnfiledCount(2)), findsOneWidget);
+    final left = t.getRect(find.byType(SearchBar)).left;
+    expect(t.getRect(find.text(l10n.panelMaterials)).left, left);
+    expect(t.getRect(find.text(l10n.shelfUnfiled)).left, left);
+    expect(t.getRect(more).right, 1280 - left);
+    final folderAction = find.widgetWithText(FilledButton, l10n.shelfOpenFolder);
+    expect(t.getRect(folderAction).right, 1280 - left);
+    expect(t.getTopLeft(find.byType(CourseCard)).dy, lessThan(t.getTopLeft(find.text(l10n.shelfUnfiled)).dy));
+    await t.tap(find.text(l10n.shelfOpenFolder));
+    await t.pumpAndSettle();
+    expect(t.widget<CanvasFolderBrowser>(find.byType(CanvasFolderBrowser)).canvas, 'space:personal');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    Future<void> move() async {
+      await clearToast(t);
+      await t.tap(find.text(l10n.shelfMove).first);
       await t.pumpAndSettle();
-      for (final personal in [true, false, true]) {
-        await clearToast(t);
-        await t.tap(add);
-        await t.pumpAndSettle();
-        await t.tap(
-          find
-              .text(personal ? l10n.shelfUnfiledDefault : 'Operating systems')
-              .last,
-        );
-        await t.pumpAndSettle();
-        expect(app.api.owner, personal ? 'space:personal' : 'course:os');
-      }
-    },
-  );
-  testWidgets(
-    'files and independent notebooks move to a course without changing its original links',
-    (t) async {
-      t.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      t.view.physicalSize = const Size(1280, 1100);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final app = await _landing(t);
-      app.api
-        ..hasFile = true
-        ..hasCanvas = true;
-      app.connect();
+      expect(find.text(l10n.shelfUnfiledDefault), findsNothing);
+      await t.tap(find.text('Operating systems').last);
       await t.pumpAndSettle();
-      noFilters();
-      expect(find.text(l10n.shelfUnfiled), findsOneWidget);
-      expect(find.textContaining(l10n.shelfUnfiledCount(2)), findsOneWidget);
-      final left = t.getRect(find.byType(SearchBar)).left;
-      expect(t.getRect(find.text(l10n.panelMaterials)).left, left);
-      expect(t.getRect(find.text(l10n.shelfUnfiled)).left, left);
-      expect(t.getRect(more).right, 1280 - left);
-      final folderAction = find.widgetWithText(
-        FilledButton,
-        l10n.shelfOpenFolder,
-      );
-      expect(t.getRect(folderAction).right, 1280 - left);
-      expect(
-        t.getTopLeft(find.byType(CourseCard)).dy,
-        lessThan(t.getTopLeft(find.text(l10n.shelfUnfiled)).dy),
-      );
-      await t.tap(find.text(l10n.shelfOpenFolder));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<CanvasFolderBrowser>(find.byType(CanvasFolderBrowser)).canvas,
-        'space:personal',
-      );
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
-      Future<void> move() async {
-        await clearToast(t);
-        await t.tap(find.text(l10n.shelfMove).first);
-        await t.pumpAndSettle();
-        expect(find.text(l10n.shelfUnfiledDefault), findsNothing);
-        await t.tap(find.text('Operating systems').last);
-        await t.pumpAndSettle();
-      }
+    }
 
-      app.api.reject = true;
-      await move();
-      expect(find.text(l10n.shelfMoveConflict), findsOneWidget);
-      expect(find.textContaining('/private/'), findsNothing);
-      expect(find.text('paper.pdf'), findsOneWidget);
-      app.api.reject = false;
-      await move();
-      expect(app.api.change, {
-        'action': 'moveMaterial',
-        'path': 'paper.pdf',
-        'confirm': false,
-      });
-      expect(find.text('paper.pdf'), findsNothing);
-      expect(find.text('Scratchpad'), findsOneWidget);
-      await move();
-      expect(app.api.change, {
-        'action': 'moveCanvas',
-        'canvasId': 'nb:paper',
-        'confirm': false,
-      });
-      expect(find.text(l10n.shelfUnfiled), findsNothing);
-      await t.tap(find.byType(CourseCard));
-      await t.pumpAndSettle();
-      expect(t.widget<CoursePage>(find.byType(CoursePage)).courseId, 'os');
-      expect(find.text('Scratchpad'), findsOneWidget);
-      expect(find.text(l10n.courseMaterialsFolder), findsOneWidget);
-    },
-  );
-  testWidgets('compact shelf wraps and keeps actions tappable at 360dp', (
-    t,
-  ) async {
+    app.api.reject = true;
+    await move();
+    expect(find.text(l10n.shelfMoveConflict), findsOneWidget);
+    expect(find.textContaining('/private/'), findsNothing);
+    expect(find.text('paper.pdf'), findsOneWidget);
+    app.api.reject = false;
+    await move();
+    expect(app.api.change, {'action': 'moveMaterial', 'path': 'paper.pdf', 'confirm': false});
+    expect(find.text('paper.pdf'), findsNothing);
+    expect(find.text('Scratchpad'), findsOneWidget);
+    await move();
+    expect(app.api.change, {'action': 'moveCanvas', 'canvasId': 'nb:paper', 'confirm': false});
+    expect(find.text(l10n.shelfUnfiled), findsNothing);
+    await t.tap(find.byType(CourseCard));
+    await t.pumpAndSettle();
+    expect(t.widget<CoursePage>(find.byType(CoursePage)).courseId, 'os');
+    expect(find.text('Scratchpad'), findsOneWidget);
+    expect(find.text(l10n.courseMaterialsFolder), findsOneWidget);
+  });
+  testWidgets('compact shelf wraps and keeps actions tappable at 360dp', (t) async {
     t.view.physicalSize = const Size(360, 1050);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -354,31 +291,28 @@ void main() {
     expect(app.api.requests, 2);
     expect(find.text(l10n.shelfUnfiled), findsNothing);
   });
-  testWidgets(
-    'zero setup keeps storage and automations reachable and imports without a course',
-    (t) async {
-      t.view.physicalSize = const Size(360, 800);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final app = await _landing(t);
-      app.courses = [];
-      app.api.hasCourse = false;
-      app.connect();
-      await t.pumpAndSettle();
-      noFilters();
-      expect(find.text(l10n.coursesEmptyBody), findsOneWidget);
-      expect(find.text(l10n.spaceImport), findsOneWidget);
-      expect(find.text(l10n.localCourseCreate), findsOneWidget);
-      expect(more, findsOneWidget);
-      target(t, add);
-      target(t, create);
-      target(t, more);
-      await t.tap(add);
-      await t.pumpAndSettle();
-      expect(app.api.owner, 'space:personal');
-      expect(t.takeException(), isNull);
-    },
-  );
+  testWidgets('zero setup keeps storage and automations reachable and imports without a course', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = await _landing(t);
+    app.courses = [];
+    app.api.hasCourse = false;
+    app.connect();
+    await t.pumpAndSettle();
+    noFilters();
+    expect(find.text(l10n.coursesEmptyBody), findsOneWidget);
+    expect(find.text(l10n.spaceImport), findsOneWidget);
+    expect(find.text(l10n.localCourseCreate), findsOneWidget);
+    expect(more, findsOneWidget);
+    target(t, add);
+    target(t, create);
+    target(t, more);
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(app.api.owner, 'space:personal');
+    expect(t.takeException(), isNull);
+  });
   testWidgets('search presents the actual filename', (t) async {
     final api = _Api()
       ..searchHits = [

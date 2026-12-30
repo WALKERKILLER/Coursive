@@ -59,14 +59,8 @@ mixin StudySelectionTools on EditingBase {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.commonSave),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.commonSave)),
           ],
         ),
       ),
@@ -83,23 +77,16 @@ mixin StudySelectionTools on EditingBase {
       canvasScope.input.cursor.value++;
     });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      'study.selection.kinds',
-      chosen.map((k) => k.name).toList(),
-    );
+    await prefs.setStringList('study.selection.kinds', chosen.map((k) => k.name).toList());
   }
 
   @override
   bool get canDuplicateSelection =>
-      detail.strokeIds.isNotEmpty ||
-      document!.cardsById(selection).any((c) => c.duplicable);
+      detail.strokeIds.isNotEmpty || document!.cardsById(selection).any((c) => c.duplicable);
 
   @override
   Future<void> setSelectionWidth() async {
-    final w = await showDialog<double>(
-      context: context,
-      builder: (_) => const SelectionWidthDialog(),
-    );
+    final w = await showDialog<double>(context: context, builder: (_) => const SelectionWidthDialog());
     if (!mounted || w == null || selectionBounds == null) return;
     final r = selectionBounds!;
     styleInk(r, width: w);
@@ -135,17 +122,11 @@ mixin StudySelectionTools on EditingBase {
     if (!mounted) return [];
     query['revision'] = document!.revision;
     final context = await widget.api.studyContext(widget.apiWorkspace, query);
-    return [
-      for (final s in context['sources'] as List? ?? [])
-        StudyAnchor.fromJson(s['anchor'] as Map),
-    ];
+    return [for (final s in context['sources'] as List? ?? []) StudyAnchor.fromJson(s['anchor'] as Map)];
   }
 
   @override
-  Future<Uint8List> regionImage(
-    Rect region, {
-    List<Offset> polygon = const [],
-  }) async {
+  Future<Uint8List> regionImage(Rect region, {List<Offset> polygon = const []}) async {
     update(() => canvasScope.viewport.visibility.capture = region);
     try {
       return await _paintRegion(region, polygon);
@@ -154,17 +135,11 @@ mixin StudySelectionTools on EditingBase {
     }
   }
 
-  Future<Uint8List> _paintRegion(
-    Rect region,
-    List<Offset> polygon, {
-    double edge = 1600,
-  }) async {
+  Future<Uint8List> _paintRegion(Rect region, List<Offset> polygon, {double edge = 1600}) async {
     final d = document!;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) throw UserFacingError(l10n.studySelectionChanged);
-    final boundary =
-        canvasScope.scene.capture.currentContext?.findRenderObject()
-            as RenderRepaintBoundary?;
+    final boundary = canvasScope.scene.capture.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) throw UserFacingError(l10n.studyCaptureOutside);
     final screen = Rect.fromLTWH(
       region.left * d.zoom + d.camera.dx,
@@ -175,22 +150,14 @@ mixin StudySelectionTools on EditingBase {
     if (screen.width < 2 ||
         screen.height < 2 ||
         !(Offset.zero & boundary.size).inflate(.5).contains(screen.topLeft) ||
-        !(Offset.zero & boundary.size)
-            .inflate(.5)
-            .contains(screen.bottomRight)) {
+        !(Offset.zero & boundary.size).inflate(.5).contains(screen.bottomRight)) {
       throw UserFacingError(l10n.studyCaptureOutside);
     }
     final ratio = selectionRasterRatio(boundary.size);
     final full = await boundary.toImage(pixelRatio: ratio);
     try {
-      final scale = math.min(
-        ratio,
-        edge / math.max(screen.width, screen.height),
-      );
-      final size = Size(
-        (screen.width * scale).roundToDouble(),
-        (screen.height * scale).roundToDouble(),
-      );
+      final scale = math.min(ratio, edge / math.max(screen.width, screen.height));
+      final size = Size((screen.width * scale).roundToDouble(), (screen.height * scale).roundToDouble());
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       if (polygon.length >= 3) {
@@ -210,24 +177,14 @@ mixin StudySelectionTools on EditingBase {
       }
       canvas.drawImageRect(
         full,
-        Rect.fromLTWH(
-          screen.left * ratio,
-          screen.top * ratio,
-          screen.width * ratio,
-          screen.height * ratio,
-        ),
+        Rect.fromLTWH(screen.left * ratio, screen.top * ratio, screen.width * ratio, screen.height * ratio),
         Offset.zero & size,
         Paint()..filterQuality = FilterQuality.medium,
       );
       final picture = recorder.endRecording();
-      final cropped = await picture.toImage(
-        size.width.toInt(),
-        size.height.toInt(),
-      );
+      final cropped = await picture.toImage(size.width.toInt(), size.height.toInt());
       try {
-        return (await cropped.toByteData(format: ui.ImageByteFormat.png))!
-            .buffer
-            .asUint8List();
+        return (await cropped.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
       } finally {
         cropped.dispose();
         picture.dispose();
@@ -253,9 +210,7 @@ mixin StudySelectionTools on EditingBase {
       bytes.length,
     );
     checkSelectionEdit(d, edit);
-    final card = StudyCard.fromJson(
-      (imported['objects'] as List).single as Map,
-    );
+    final card = StudyCard.fromJson((imported['objects'] as List).single as Map);
     card
       ..layer = d.activeLayer
       ..title = l10n.studyCaptureCard
@@ -272,9 +227,7 @@ mixin StudySelectionTools on EditingBase {
         ..clear()
         ..add(card.id);
     });
-    await canvasScope.evidence.focusSource(
-      StudyAnchor(id: studyId(), objectId: card.id, kind: 'image'),
-    );
+    await canvasScope.evidence.focusSource(StudyAnchor(id: studyId(), objectId: card.id, kind: 'image'));
     if (mounted) await canvasScope.mount.flush();
   });
 
@@ -305,9 +258,7 @@ mixin StudySelectionTools on EditingBase {
           final layer = d.cardById(point.card)?.layer ?? s?.layer;
           if (layer == null ||
               !d.editable(layer) ||
-              point.strokeIds.any(
-                (id) => !d.editable(d.strokeById(id)?.layer ?? ''),
-              )) {
+              point.strokeIds.any((id) => !d.editable(d.strokeById(id)?.layer ?? ''))) {
             throw UserFacingError(l10n.studyLocked);
           }
           return Locator.read({...point.json(), 'canvas_id': ''})!;
@@ -322,13 +273,7 @@ mixin StudySelectionTools on EditingBase {
             from.card,
             to.card,
             l10n.studyLinkTitle,
-            anchorLink: AnchorLink(
-              id,
-              from,
-              to,
-              AnchorRelation.compare,
-              l10n.studyLinkTitle,
-            ),
+            anchorLink: AnchorLink(id, from, to, AnchorRelation.compare, l10n.studyLinkTitle),
           ),
         );
       }
@@ -351,11 +296,7 @@ mixin StudySelectionTools on EditingBase {
     }
     final bounds = boundsOfSelection();
     if (bounds == null) return;
-    d.rotateSelection(
-      Set.of(selection),
-      Set.of(detail.strokeIds),
-      bounds.center,
-    );
+    d.rotateSelection(Set.of(selection), Set.of(detail.strokeIds), bounds.center);
     update(() {
       selectionPolygon = [];
       selectionBounds = regionSelection = boundsOfSelection();
@@ -394,27 +335,17 @@ mixin StudySelectionTools on EditingBase {
         .map(d.worldStroke)
         .toList();
     if (ink.isEmpty) throw UserFacingError(l10n.studySelectionEmpty);
-    final bounds = ink
-        .map((s) => s.bounds)
-        .reduce((a, b) => a.expandToInclude(b))
-        .inflate(8);
+    final bounds = ink.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(8);
     final panel = canvasScope.drawer.panelKey.currentState;
     if (panel == null) throw UserFacingError(l10n.studySelectionChanged);
-    await panel.fairCopySelection(
-      InkCluster(ink.map((s) => s.id).toSet(), bounds, ink.last.bounds.center),
-    );
+    await panel.fairCopySelection(InkCluster(ink.map((s) => s.id).toSet(), bounds, ink.last.bounds.center));
   }
 
   @override
   Future<void> editSelectedShape() async {
     final d = document!, edit = d.edit;
-    final ink = d.strokes
-        .where((s) => detail.strokeIds.contains(s.id))
-        .map(d.worldStroke)
-        .toList();
-    if (ink.isEmpty ||
-        ink.map((s) => s.gesture).toSet().length != 1 ||
-        ink.any((s) => !d.editable(s.layer))) {
+    final ink = d.strokes.where((s) => detail.strokeIds.contains(s.id)).map(d.worldStroke).toList();
+    if (ink.isEmpty || ink.map((s) => s.gesture).toSet().length != 1 || ink.any((s) => !d.editable(s.layer))) {
       throw UserFacingError(l10n.studyShapeUnavailable);
     }
     if (d.strokes
@@ -448,9 +379,7 @@ mixin StudySelectionTools on EditingBase {
       brush: original.brush,
       width: original.width,
       color: original.color,
-      points: [
-        for (final p in changed) InkPoint(p, original.points.first.pressure),
-      ],
+      points: [for (final p in changed) InkPoint(p, original.points.first.pressure)],
     );
     d.checkpoint();
     d.strokes.removeWhere((s) => s.gesture == original.gesture);
@@ -478,14 +407,10 @@ mixin StudySelectionTools on EditingBase {
     final source = d.strokes.where((s) {
       if (s.marker || !d.editable(s.layer) || !isLiveInk(d, s)) return false;
       if (card != null) {
-        return s.anchor ==
-                (card.pdfColumn.isEmpty ? card.id : card.pdfColumn) &&
-            (s.page == 0 || s.page == card.page);
+        return s.anchor == (card.pdfColumn.isEmpty ? card.id : card.pdfColumn) && (s.page == 0 || s.page == card.page);
       }
       if (!visible && selected.isNotEmpty) return selected.contains(s.id);
-      return (visible ? viewport : area ?? viewport).overlaps(
-        d.worldStroke(s).bounds,
-      );
+      return (visible ? viewport : area ?? viewport).overlaps(d.worldStroke(s).bounds);
     }).toList();
     if (source.isEmpty) {
       toast(l10n.inkBeautyEmpty);
@@ -506,16 +431,12 @@ mixin StudySelectionTools on EditingBase {
       toast(l10n.inkBeautyEmpty);
       return;
     }
-    final request = InkReviewRequest(
-      source,
-      source.map(d.worldStroke).toList(),
-    );
+    final request = InkReviewRequest(source, source.map(d.worldStroke).toList());
     final assistant = context.read<AssistantController?>();
     final localOnly =
         assistant != null &&
         assistant.models?['vision_ready'] != true &&
-        (!assistant.ready ||
-            assistant.models != null && assistant.selected?['vision'] != true);
+        (!assistant.ready || assistant.models != null && assistant.selected?['vision'] != true);
     final online = localOnly
         ? false
         : await showDialog<bool>(
@@ -524,18 +445,9 @@ mixin StudySelectionTools on EditingBase {
               title: Text(l10n.inkBeauty),
               content: Text(l10n.inkBeautyConsent),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.commonCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(l10n.inkBeautyLocal),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(l10n.studyRecognizeStart),
-                ),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.inkBeautyLocal)),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.studyRecognizeStart)),
               ],
             ),
           );
@@ -561,36 +473,21 @@ mixin StudySelectionTools on EditingBase {
       if (online) {
         toast(l10n.inkBeautyBusy);
         final bounds = request.bounds;
-        final region = bounds
-            .inflate(math.max(120, bounds.longestSide * .4))
-            .intersect(viewport);
+        final region = bounds.inflate(math.max(120, bounds.longestSide * .4)).intersect(viewport);
         if (region.isEmpty) throw UserFacingError(l10n.studyCaptureOutside);
         final hints = [
           widget.title ?? '',
           ...d.cards
-              .where(
-                (c) =>
-                    c.onCanvas &&
-                    d.visible(c.layer) &&
-                    !c.collapsed &&
-                    c.visualBounds.overlaps(region),
-              )
+              .where((c) => c.onCanvas && d.visible(c.layer) && !c.collapsed && c.visualBounds.overlaps(region))
               .take(6)
-              .map(
-                (c) =>
-                    '${c.title} ${String.fromCharCodes(c.text.runes.take(110))}',
-              ),
+              .map((c) => '${c.title} ${String.fromCharCodes(c.text.runes.take(110))}'),
         ].where((v) => v.isNotEmpty).join('\n');
         if (!await canvasScope.mount.flush() || !active()) {
           throw UserFacingError(l10n.studySelectionChanged);
         }
         final requestRevision = d.revision;
         final requestEdit = d.edit;
-        final crop = await _inkRaster(
-          request.projected,
-          bounds,
-          beautify: true,
-        );
+        final crop = await _inkRaster(request.projected, bounds, beautify: true);
         if (!active()) return;
         Uint8List? surroundings;
         update(() => canvasScope.viewport.visibility.capture = region);
@@ -628,16 +525,8 @@ mixin StudySelectionTools on EditingBase {
           'keywords': String.fromCharCodes(hints.runes.take(480)),
           'allow_images': true,
           'visuals': [
-            {
-              'source_id': 'selected-ink',
-              'mime_type': 'image/png',
-              'data': base64Encode(crop),
-            },
-            {
-              'source_id': 'ink-context',
-              'mime_type': 'image/png',
-              'data': base64Encode(surroundings),
-            },
+            {'source_id': 'selected-ink', 'mime_type': 'image/png', 'data': base64Encode(crop)},
+            {'source_id': 'ink-context', 'mime_type': 'image/png', 'data': base64Encode(surroundings)},
           ],
         });
         run = out['id'] as String;
@@ -652,8 +541,7 @@ mixin StudySelectionTools on EditingBase {
             blocks = result['blocks'] as List;
             break;
           }
-          if (result['state'] == 'cancelled' ||
-              result['error_code'] == 'cancelled') {
+          if (result['state'] == 'cancelled' || result['error_code'] == 'cancelled') {
             toast(l10n.inkCancelled);
             return;
           }
@@ -712,20 +600,10 @@ mixin StudySelectionTools on EditingBase {
     }
   }
 
-  Future<Uint8List> _inkRaster(
-    List<StudyStroke> ink,
-    Rect bounds, {
-    bool beautify = false,
-  }) async {
+  Future<Uint8List> _inkRaster(List<StudyStroke> ink, Rect bounds, {bool beautify = false}) async {
     Uint8List? bytes;
-    for (final edge
-        in beautify
-            ? const [4096.0, 3328.0, 2688.0, 2048.0, 1600.0]
-            : const [1000.0, 720.0, 480.0]) {
-      final scale = math.min(
-        beautify ? 5.0 : 1.0,
-        edge / math.max(bounds.width, bounds.height),
-      );
+    for (final edge in beautify ? const [4096.0, 3328.0, 2688.0, 2048.0, 1600.0] : const [1000.0, 720.0, 480.0]) {
+      final scale = math.min(beautify ? 5.0 : 1.0, edge / math.max(bounds.width, bounds.height));
       // Reject unreadable large selections before compressing away radicals.
       if (beautify && inkLineHeight(ink) * scale < 18) {
         throw UserFacingError(l10n.inkTooWide);
@@ -740,9 +618,7 @@ mixin StudySelectionTools on EditingBase {
         paintInk(
           c,
           stroke.points,
-          beautify && Color(stroke.color).computeLuminance() < .86
-              ? stroke.color
-              : 0xff111111,
+          beautify && Color(stroke.color).computeLuminance() < .86 ? stroke.color : 0xff111111,
           stroke.width,
           stroke.tool,
           brush: stroke.brush,
@@ -754,8 +630,7 @@ mixin StudySelectionTools on EditingBase {
         math.max(1, (bounds.height * scale).ceil()),
       );
       try {
-        bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
-            .asUint8List();
+        bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
       } finally {
         image.dispose();
         picture.dispose();
@@ -788,14 +663,8 @@ mixin StudySelectionTools on EditingBase {
         title: Text(l10n.studyRecognizeInk),
         content: Text(l10n.studyRecognizeConsent),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.studyRecognizeStart),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.studyRecognizeStart)),
         ],
       ),
     );
@@ -803,10 +672,7 @@ mixin StudySelectionTools on EditingBase {
     checkSelectionEdit(d, edit);
     final sources = await selectionSources(query);
     checkSelectionEdit(d, edit);
-    final bounds = ink
-        .map((s) => s.bounds)
-        .reduce((a, b) => a.expandToInclude(b))
-        .inflate(8);
+    final bounds = ink.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(8);
     final bytes = await _inkRaster(ink, bounds);
     checkSelectionEdit(d, edit);
     if (!context.mounted) return;
@@ -821,11 +687,7 @@ mixin StudySelectionTools on EditingBase {
           'selection': query,
           'allow_images': true,
           'visuals': [
-            {
-              'source_id': 'selected-ink',
-              'mime_type': 'image/png',
-              'data': base64Encode(bytes),
-            },
+            {'source_id': 'selected-ink', 'mime_type': 'image/png', 'data': base64Encode(bytes)},
           ],
         },
       ),

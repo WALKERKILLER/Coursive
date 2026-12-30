@@ -22,11 +22,7 @@ const ZERO_COST = Object.freeze({
 	total: 0,
 });
 
-export async function installedAgy({
-	env = process.env,
-	home = homedir(),
-	platform = process.platform,
-} = {}) {
+export async function installedAgy({ env = process.env, home = homedir(), platform = process.platform } = {}) {
 	const windows = platform === "win32";
 	const names = windows ? ["agy.exe"] : ["agy"];
 	const pathDirs = (env.PATH ?? "").split(delimiter).filter(Boolean);
@@ -129,7 +125,14 @@ async function readCachedModels(path) {
 	}
 }
 
-export async function discoverAgyModels(binary, /** @type {{cachePath?: string | null, env?: NodeJS.ProcessEnv, timeoutMs?: number}} */ { cachePath, env, timeoutMs = DISCOVER_TIMEOUT_MS } = {}) {
+export async function discoverAgyModels(
+	binary,
+	/** @type {{cachePath?: string | null, env?: NodeJS.ProcessEnv, timeoutMs?: number}} */ {
+		cachePath,
+		env,
+		timeoutMs = DISCOVER_TIMEOUT_MS,
+	} = {},
+) {
 	let listing = "",
 		models = [];
 	try {
@@ -147,9 +150,7 @@ export async function discoverAgyModels(binary, /** @type {{cachePath?: string |
 	}
 	if (cachePath) {
 		// The live listing is usable without its optional offline cache.
-		await replaceFile(cachePath, JSON.stringify({ checkedAt: Date.now(), models }) + "\n", 0o600).catch(
-			() => {},
-		);
+		await replaceFile(cachePath, JSON.stringify({ checkedAt: Date.now(), models }) + "\n", 0o600).catch(() => {});
 	}
 	return models;
 }
@@ -307,15 +308,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 			const content = formatAgyPrompt(context);
 			await runAgy(
 				binary,
-				[
-					...agySessionArgs,
-					"--input-format",
-					"stream-json",
-					"--output-format",
-					"stream-json",
-					"--model",
-					model.id,
-				],
+				[...agySessionArgs, "--input-format", "stream-json", "--output-format", "stream-json", "--model", model.id],
 				{
 					signal,
 					env: options.env,
@@ -364,8 +357,7 @@ export async function registerAntigravityCliProvider(
 			api: AGY_API,
 			apiKey: "antigravity-cli-local",
 			baseUrl: "local://antigravity-cli",
-			streamSimple: (model, context, options) =>
-				streamAntigravityCli(binary, model, context, { ...options, env }),
+			streamSimple: (model, context, options) => streamAntigravityCli(binary, model, context, { ...options, env }),
 			models,
 		});
 		return true;

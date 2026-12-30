@@ -33,13 +33,9 @@ import '../../widgets/states.dart';
 /// What `POST /api/plugin-web/sessions` answered.
 class PluginWebOpening {
   PluginWebOpening.fromJson(Map<String, dynamic> json)
-    : admission = PluginWebAdmission.fromCode(
-        _map(json['admission'])?['status'],
-      ),
+    : admission = PluginWebAdmission.fromCode(_map(json['admission'])?['status']),
       preview = json['preview'] == true,
-      fallback = json['fallback'] == null
-          ? null
-          : PluginWebFallbackReason.fromCode(_map(json['fallback'])?['reason']),
+      fallback = json['fallback'] == null ? null : PluginWebFallbackReason.fromCode(_map(json['fallback'])?['reason']),
       detail = '${_map(json['fallback'])?['detail'] ?? ''}',
       sessionId = '${_map(json['session'])?['id'] ?? ''}',
       baseUrl = '${_map(json['session'])?['baseUrl'] ?? ''}',
@@ -53,8 +49,7 @@ class PluginWebOpening {
   final String detail;
   final String sessionId, baseUrl, html;
 
-  bool get renders =>
-      fallback == null && sessionId.isNotEmpty && html.isNotEmpty;
+  bool get renders => fallback == null && sessionId.isNotEmpty && html.isNotEmpty;
 }
 
 /// The daemon's answer to a navigation the page asked for.
@@ -85,16 +80,8 @@ class PluginWebSession {
 
   static const _base = '/api/plugin-web/sessions';
 
-  Future<PluginWebOpening> open({
-    required String pluginId,
-    required String pageId,
-    required String platform,
-  }) async {
-    final raw = await call('POST', _base, {
-      'pluginId': pluginId,
-      'pageId': pageId,
-      'platform': platform,
-    });
+  Future<PluginWebOpening> open({required String pluginId, required String pageId, required String platform}) async {
+    final raw = await call('POST', _base, {'pluginId': pluginId, 'pageId': pageId, 'platform': platform});
     final opening = PluginWebOpening.fromJson(_map(raw) ?? const {});
     _id = opening.sessionId;
     return opening;
@@ -106,10 +93,7 @@ class PluginWebSession {
   /// rejected with nothing written) under its own request id.
   Future<String> relay(String message, String frameUrl) async {
     final raw = _map(
-      await call('POST', '$_base/${Uri.encodeComponent(_id)}/messages', {
-        'frameUrl': frameUrl,
-        'message': message,
-      }),
+      await call('POST', '$_base/${Uri.encodeComponent(_id)}/messages', {'frameUrl': frameUrl, 'message': message}),
     );
     var answer = raw ?? const <String, dynamic>{};
     final proposal = PluginActionOutcome.fromJson(answer).proposal;
@@ -128,11 +112,7 @@ class PluginWebSession {
 
   /// What to do with a URL the page asked to open.
   Future<PluginWebNavigation> navigate(String url) async {
-    final raw = _map(
-      await call('POST', '$_base/${Uri.encodeComponent(_id)}/navigate', {
-        'url': url,
-      }),
-    );
+    final raw = _map(await call('POST', '$_base/${Uri.encodeComponent(_id)}/navigate', {'url': url}));
     return switch (raw?['decision']) {
       'same-origin' => PluginWebNavigation.sameOrigin,
       'external' => PluginWebNavigation.external,
@@ -161,13 +141,7 @@ typedef PluginWebRendererBuilder = Widget Function(
 /// platform and draws the page, or the native fallback with the daemon's reason
 /// when the platform, the plugin or its resources are not ready.
 class PluginWebPage extends StatefulWidget {
-  const PluginWebPage({
-    super.key,
-    required this.page,
-    this.call,
-    this.platform,
-    this.renderer,
-  });
+  const PluginWebPage({super.key, required this.page, this.call, this.platform, this.renderer});
 
   final PluginPageContribution page;
 
@@ -190,10 +164,7 @@ class _PluginWebPageState extends State<PluginWebPage> {
   @override
   void initState() {
     super.initState();
-    _session = PluginWebSession(
-      call: widget.call ?? context.read<AppState>().api.call,
-      confirm: _confirm,
-    );
+    _session = PluginWebSession(call: widget.call ?? context.read<AppState>().api.call, confirm: _confirm);
     _open();
   }
 
@@ -224,14 +195,8 @@ class _PluginWebPageState extends State<PluginWebPage> {
         title: Text(l10n.pluginProposalTitle(proposal.summary)),
         content: Text(l10n.pluginProposalBody(widget.page.title)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.pluginProposalReject),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.pluginProposalApply),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.pluginProposalReject)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.pluginProposalApply)),
         ],
       ),
     );
@@ -240,11 +205,7 @@ class _PluginWebPageState extends State<PluginWebPage> {
 
   /// The native fallback; a page that declares a `document` offers it as its
   /// native page.
-  Widget _fallback(
-    PluginWebAdmission admission,
-    PluginWebFallbackReason reason,
-    String detail,
-  ) {
+  Widget _fallback(PluginWebAdmission admission, PluginWebFallbackReason reason, String detail) {
     final document = widget.page.view['document'];
     return PluginWebFallbackPage(
       pluginTitle: widget.page.title,
@@ -282,18 +243,11 @@ class _PluginWebPageState extends State<PluginWebPage> {
     if (opening == null) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.page.title)),
-        body: Center(
-          key: const ValueKey('plugin-web-loading'),
-          child: Text(l10n.pluginWebLoading),
-        ),
+        body: Center(key: const ValueKey('plugin-web-loading'), child: Text(l10n.pluginWebLoading)),
       );
     }
     if (!opening.renders) {
-      return _fallback(
-        opening.admission,
-        opening.fallback ?? PluginWebFallbackReason.resourcesMissing,
-        opening.detail,
-      );
+      return _fallback(opening.admission, opening.fallback ?? PluginWebFallbackReason.resourcesMissing, opening.detail);
     }
     final renderer = widget.renderer ?? _systemWebView;
     return Scaffold(
@@ -308,11 +262,8 @@ class _PluginWebPageState extends State<PluginWebPage> {
   }
 }
 
-Widget _systemWebView(
-  BuildContext context,
-  PluginWebSession session,
-  PluginWebOpening opening,
-) => PluginSystemWebView(session: session, opening: opening);
+Widget _systemWebView(BuildContext context, PluginWebSession session, PluginWebOpening opening) =>
+    PluginSystemWebView(session: session, opening: opening);
 
 class _PreviewNotice extends StatelessWidget {
   const _PreviewNotice();
@@ -324,14 +275,10 @@ class _PreviewNotice extends StatelessWidget {
       key: const ValueKey('plugin-web-preview'),
       width: double.infinity,
       color: cs.tertiaryContainer,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.lg,
-        vertical: Space.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
       child: Text(
         l10n.pluginWebPreview,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: cs.onTertiaryContainer),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onTertiaryContainer),
       ),
     );
   }
@@ -349,11 +296,7 @@ class _PreviewNotice extends StatelessWidget {
 /// reports a page loaded from a string as `about:blank`, which therefore counts
 /// as the loaded page.
 class PluginSystemWebView extends StatefulWidget {
-  const PluginSystemWebView({
-    super.key,
-    required this.session,
-    required this.opening,
-  });
+  const PluginSystemWebView({super.key, required this.session, required this.opening});
 
   final PluginWebSession session;
   final PluginWebOpening opening;
@@ -371,9 +314,7 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
   void initState() {
     super.initState();
     final base = widget.opening.baseUrl;
-    _controller = WebViewController(
-      onPermissionRequest: (request) => request.deny(),
-    );
+    _controller = WebViewController(onPermissionRequest: (request) => request.deny());
     final platform = _controller.platform;
     if (platform is AndroidWebViewController) {
       unawaited(platform.setAllowFileAccess(false));
@@ -383,10 +324,7 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
     }
     unawaited(_controller.setJavaScriptMode(JavaScriptMode.unrestricted));
     unawaited(
-      _controller.addJavaScriptChannel(
-        'CoursiveBridge',
-        onMessageReceived: (message) => _relay(message.message),
-      ),
+      _controller.addJavaScriptChannel('CoursiveBridge', onMessageReceived: (message) => _relay(message.message)),
     );
     unawaited(
       _controller.setNavigationDelegate(
@@ -416,9 +354,7 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
       });
     }
     // jsonEncode of the JSON text is a JavaScript string literal.
-    await _controller.runJavaScript(
-      'window.__coursiveReceive(${jsonEncode(answer)})',
-    );
+    await _controller.runJavaScript('window.__coursiveReceive(${jsonEncode(answer)})');
   }
 
   Future<NavigationDecision> _navigate(NavigationRequest request) async {
@@ -427,9 +363,7 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
     if (!_loaded && (request.url == 'about:blank' || target == base)) {
       return NavigationDecision.navigate;
     }
-    final decision = await widget.session
-        .navigate(request.url)
-        .catchError((_) => PluginWebNavigation.deny);
+    final decision = await widget.session.navigate(request.url).catchError((_) => PluginWebNavigation.deny);
     switch (decision) {
       case PluginWebNavigation.sameOrigin:
         // The page is one document: a fragment change stays, a load does not.
@@ -443,11 +377,7 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
         break;
     }
     if (mounted) {
-      showToast(
-        context,
-        l10n.pluginWebNavigationBlocked(request.url),
-        kind: ToastKind.warning,
-      );
+      showToast(context, l10n.pluginWebNavigationBlocked(request.url), kind: ToastKind.warning);
     }
     return NavigationDecision.prevent;
   }
@@ -459,14 +389,8 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
         title: Text(l10n.pluginWebExternalTitle(target.host)),
         content: Text(l10n.pluginWebExternalBody(target.toString())),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.pluginWebExternalOpen),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.pluginWebExternalOpen)),
         ],
       ),
     );
@@ -481,10 +405,6 @@ class _PluginSystemWebViewState extends State<PluginSystemWebView> {
 
 /// The page builder for a `web-ui` contribution: the system WebView where the
 /// daemon admits this platform, the native fallback everywhere else.
-Widget pluginWebPageBuilder(
-  BuildContext context,
-  PluginPageContribution page,
-) => PluginWebPage(page: page);
+Widget pluginWebPageBuilder(BuildContext context, PluginPageContribution page) => PluginWebPage(page: page);
 
-Map<String, dynamic>? _map(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : null;
+Map<String, dynamic>? _map(Object? v) => v is Map ? v.cast<String, dynamic>() : null;

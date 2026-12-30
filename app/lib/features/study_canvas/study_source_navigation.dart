@@ -33,9 +33,7 @@ mixin StudySourceNavigation on EvidenceBase {
         .firstOrNull;
     final lesson = isCurrent ? available.where((c) => c.type == 'lecture').firstOrNull : null;
     final online = videos
-        .where(
-          (c) => c.generation == 'desk-lecture' && canvasScope.media.lectureLinks.recordingId(c) == lecture,
-        )
+        .where((c) => c.generation == 'desk-lecture' && canvasScope.media.lectureLinks.recordingId(c) == lecture)
         .firstOrNull;
     final card = local ?? lesson ?? online;
     if (card == null) return false;
@@ -69,10 +67,13 @@ mixin StudySourceNavigation on EvidenceBase {
   bool followCanvasReference(CoursiveRef ref, String lecture) {
     if (ref is CanvasRef && ref.canvasId == widget.canvasId) {
       final card = document?.cardById(ref.cardId);
-      if(ref.locator case final point?){
-        final anchor=anchorAt(point,studyId());
-        if(anchor!=null){unawaited(focusSource(anchor));return true;}
-        toast(l10n.studyEvidenceStale, kind:ToastKind.warning);
+      if (ref.locator case final point?) {
+        final anchor = anchorAt(point, studyId());
+        if (anchor != null) {
+          unawaited(focusSource(anchor));
+          return true;
+        }
+        toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
         return true;
       }
       if (!ref.ink && card != null && card.onCanvas && document!.visible(card.layer)) {
@@ -89,10 +90,7 @@ mixin StudySourceNavigation on EvidenceBase {
       return canvasScope.transfer.showExportTarget(ref.targetId);
     }
     if (ref is TimeRef && ref.quote == null) {
-      return showCanvasRecording(
-        ref.lectureId.isEmpty ? lecture : ref.lectureId,
-        ref.startMs ?? ref.seconds * 1000,
-      );
+      return showCanvasRecording(ref.lectureId.isEmpty ? lecture : ref.lectureId, ref.startMs ?? ref.seconds * 1000);
     }
     if (ref is LectureRef) return showCanvasRecording(ref.lectureId, null);
     final d = document!;
@@ -124,12 +122,7 @@ mixin StudySourceNavigation on EvidenceBase {
     }
     unawaited(
       focusSource(
-        StudyAnchor(
-          id: studyId(),
-          objectId: card.id,
-          kind: time == null ? 'source' : 'video',
-          timeStartMs: time ?? 0,
-        ),
+        StudyAnchor(id: studyId(), objectId: card.id, kind: time == null ? 'source' : 'video', timeStartMs: time ?? 0),
       ),
     );
   }
@@ -152,9 +145,7 @@ mixin StudySourceNavigation on EvidenceBase {
   Future<void> _resolveCourseEvidence(Map evidence, Map<String, dynamic> cited) async {
     final d = document!;
     try {
-      final source = Map<String, dynamic>.from(
-        await widget.api.resolveStudySource(widget.canvasId, cited) as Map,
-      );
+      final source = Map<String, dynamic>.from(await widget.api.resolveStudySource(widget.canvasId, cited) as Map);
       if (!mounted || document != d) return;
       final text = '${source['text'] ?? ''}';
       if (source['offset_unit'] != null &&

@@ -35,11 +35,7 @@ void main() {
     for (final paper in [Colors.white, const Color(0xfffff6dd), const Color(0xff191b1f)]) {
       for (final tone in [Colors.amber, Colors.lightGreen, Colors.black, Colors.white, Colors.blueGrey]) {
         final background = Color.alphaBlend(tone.withValues(alpha: .08), paper);
-        final foreground = sectionTitleColor(
-          tone,
-          background,
-          paper == Colors.white ? Colors.black : Colors.white,
-        );
+        final foreground = sectionTitleColor(tone, background, paper == Colors.white ? Colors.black : Colors.white);
         final a = background.computeLuminance(), b = foreground.computeLuminance();
         expect((math.max(a, b) + .05) / (math.min(a, b) + .05), greaterThanOrEqualTo(4.5));
       }
@@ -129,13 +125,16 @@ void main() {
   });
 
   testWidgets('header menu keeps its compact icon and platform hit area', (t) async {
-    final d = sheet()..cards.add(StudyCard(
-      id: 'header',
-      type: 'text',
-      layer: 'main',
-      title: 'A note',
-      rect: const Rect.fromLTWH(240, 240, 400, 300),
-    ));
+    final d = sheet()
+      ..cards.add(
+        StudyCard(
+          id: 'header',
+          type: 'text',
+          layer: 'main',
+          title: 'A note',
+          rect: const Rect.fromLTWH(240, 240, 400, 300),
+        ),
+      );
     addTearDown(d.dispose);
     await fixture.open(t, fixture.FixtureApi(d.json()));
     final menu = find.byTooltip(l10n.studyCardMore);
@@ -153,8 +152,9 @@ void main() {
     expect((dock.scale, dock.thickness), (1.15, 42));
     final swatches = find.descendant(
       of: byKey('dock-pens'),
-      matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('study-pen-color-')),
+      matching: find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('study-pen-color-'),
+      ),
     );
     expect(swatches, findsNWidgets(10));
     final grid = find.ancestor(of: swatches.first, matching: find.byType(Wrap)).first;
@@ -187,9 +187,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final singlePage in [true, false]) {
-    testWidgets('PDF save failure keeps working ink and offers a safe retry (single page: $singlePage)', (
-      t,
-    ) async {
+    testWidgets('PDF save failure keeps working ink and offers a safe retry (single page: $singlePage)', (t) async {
       final pdf = _Pdf()..strokes.add(StudyStroke.pdf(1, [const Offset(.3, .2)]));
       addTearDown(pdf.close);
       final key = GlobalKey<PDFDockState>();

@@ -33,7 +33,6 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
 
   @override
   /// The screenshot previewed in the quick composer once 「看图」 is on.
-
   /// Views left by following citations, newest last; see [goBack].
   final bookmarks = <EvidenceReturnPoint>[];
 
@@ -67,9 +66,9 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
   }
 
   void _showVideoFrame(String id, int ms) {
-    final video=document?.cardById(id);
-    if(video!=null && video.mediaRef!=null){
-      unawaited(canvasScope.reader.openVideo(video,expanded:false,at:ms,paused:true));
+    final video = document?.cardById(id);
+    if (video != null && video.mediaRef != null) {
+      unawaited(canvasScope.reader.openVideo(video, expanded: false, at: ms, paused: true));
       return;
     }
     final focus = PlaybackFocus.instance;
@@ -83,9 +82,8 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
     });
   }
 
-  StudyCard? _evidenceCard(StudyAnchor a) => document!.cards
-      .where((c) => c.id == a.objectId || (a.objectId == 'lecture' && c.type == 'lecture'))
-      .firstOrNull;
+  StudyCard? _evidenceCard(StudyAnchor a) =>
+      document!.cards.where((c) => c.id == a.objectId || (a.objectId == 'lecture' && c.type == 'lecture')).firstOrNull;
 
   bool _samePdfSource(StudyCard card, StudyAnchor a) =>
       (card.pageCount <= 0 || a.page <= card.pageCount) &&
@@ -149,9 +147,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
       final text = card.type == 'pdfdoc' ? card.text : card.contentText;
-      if (a.start < 0 ||
-          a.end > text.length ||
-          (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
+      if (a.start < 0 || a.end > text.length || (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         return EvidenceView.invalid(l10n.studyEvidenceStale);
       }
       if (card.type == 'pdfdoc' && upright) {
@@ -162,12 +158,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
     if (a.region != null && upright && card.type != 'lecture') {
       final b = sourceBounds(card), r = a.region!;
       return EvidenceView(card, [
-        Rect.fromLTWH(
-          b.left + r.left * b.width,
-          b.top + r.top * b.height,
-          r.width * b.width,
-          r.height * b.height,
-        ),
+        Rect.fromLTWH(b.left + r.left * b.width, b.top + r.top * b.height, r.width * b.width, r.height * b.height),
       ]);
     }
     return EvidenceView(card, const []);
@@ -189,9 +180,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
       );
       final last = lines.lastOrNull;
       // Words on one baseline read as one highlighted line.
-      if (last != null &&
-          (r.center.dy - last.center.dy).abs() < last.height * .5 &&
-          r.left >= last.left - 1) {
+      if (last != null && (r.center.dy - last.center.dy).abs() < last.height * .5 && r.left >= last.left - 1) {
         lines.last = last.expandToInclude(r);
       } else {
         lines.add(r);
@@ -275,10 +264,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
                                       height: r.height * size.maxHeight,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                          border: Border.all(
-                                            color: Theme.of(context).colorScheme.primary,
-                                            width: 2,
-                                          ),
+                                          border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2),
                                           color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
                                         ),
                                       ),
@@ -347,9 +333,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
       final text = '${page['text']}';
       final count = page['count'];
       if (!_samePdfSource(card, a) ||
-          (count is int &&
-              count > 0 &&
-              (a.page > count || (card.pageCount > 0 && count != card.pageCount))) ||
+          (count is int && count > 0 && (a.page > count || (card.pageCount > 0 && count != card.pageCount))) ||
           (a.end > a.start &&
               a.fingerprint.isNotEmpty &&
               sha256.convert(utf8.encode(text)).toString() != a.fingerprint) ||
@@ -367,7 +351,12 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
       zoom: d.zoom,
       selection: {...canvasScope.edits.selection},
       reading: {
-        for (final id in {...canvasScope.edits.selection, ?origin?.objectId, ?card?.id, ?canvasScope.reader.focusedMaterial?.id})
+        for (final id in {
+          ...canvasScope.edits.selection,
+          ?origin?.objectId,
+          ?card?.id,
+          ?canvasScope.reader.focusedMaterial?.id,
+        })
           if (canvasScope.reader.markdownScroll[id] case final controller?)
             id: controller.readingOffset
           else if (id == card?.id && markdownPassage)
@@ -399,13 +388,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
       mark
         ..card = card.id
         ..shownPage = view.page
-        ..page = (
-          page: card.page,
-          path: card.path,
-          text: card.text,
-          boxes: card.textBoxes,
-          aspect: card.pageAspect,
-        );
+        ..page = (page: card.page, path: card.path, text: card.text, boxes: card.textBoxes, aspect: card.pageAspect);
       // Reading state, like the camera: no undo entry and no edit.
       card
         ..pageAspect = (page['width'] as num) / (page['height'] as num)
@@ -444,8 +427,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
         ? markdownReaderSectionOffset(a.id)
         : null;
     final openReaderSection =
-        readerSec != null &&
-        PassageRevision(card!.text).source(a.quote, (start: 0, end: 0), a.fingerprint) == null;
+        readerSec != null && PassageRevision(card!.text).source(a.quote, (start: 0, end: 0), a.fingerprint) == null;
     update(() {
       canvasScope.reader.focusedMaterial = openReaderSection ? card : null;
       if (markdownPassage) canvasScope.tools.activeTool = StudyTool.select;
@@ -644,8 +626,7 @@ class _CitationMarkState extends State<CanvasCitationMark> {
     open ? _portal.show() : _portal.hide();
     if (open) {
       owner.evidence.previewEvidence(widget.evidence);
-    } else if (owner.evidence.evidenceFocus.value == widget.evidence &&
-        !owner.evidence.evidenceLanding.isAnimating) {
+    } else if (owner.evidence.evidenceFocus.value == widget.evidence && !owner.evidence.evidenceLanding.isAnimating) {
       owner.evidence.previewEvidence(null);
     }
     setState(() {});
@@ -674,8 +655,7 @@ class _CitationMarkState extends State<CanvasCitationMark> {
 
   @override
   void dispose() {
-    if (owner.evidence.evidenceFocus.value == widget.evidence &&
-        !owner.evidence.evidenceLanding.isAnimating) {
+    if (owner.evidence.evidenceFocus.value == widget.evidence && !owner.evidence.evidenceLanding.isAnimating) {
       owner.evidence.evidenceFocus.value = null;
     }
     super.dispose();
@@ -777,10 +757,7 @@ class _CitationMarkState extends State<CanvasCitationMark> {
                 },
                 child: Semantics(
                   button: true,
-                  label: l10n.studyEvidenceSemantics(
-                    widget.number,
-                    owner.evidence.evidenceLocator(widget.evidence),
-                  ),
+                  label: l10n.studyEvidenceSemantics(widget.number, owner.evidence.evidenceLocator(widget.evidence)),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {

@@ -13,8 +13,11 @@ export class Sessions {
 
 	async list() {
 		const rows = await this.store.list();
-		return rows.map(({ conversationId, modified, ...row }) =>
-			({ ...row, id: conversationId, modified: new Date(modified) }));
+		return rows.map(({ conversationId, modified, ...row }) => ({
+			...row,
+			id: conversationId,
+			modified: new Date(modified),
+		}));
 	}
 
 	async find(id) {
@@ -36,7 +39,10 @@ export class Sessions {
 	}
 
 	open(row) {
-		const entries = row.log.split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+		const entries = row.log
+			.split("\n")
+			.filter((line) => line.trim())
+			.map((line) => JSON.parse(line));
 		if (entries[0]?.type !== "session" || entries[0].id !== row.conversationId) {
 			throw new Error("会话标识不匹配");
 		}

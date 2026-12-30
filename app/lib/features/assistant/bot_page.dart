@@ -123,137 +123,165 @@ class _BotPageState extends State<BotPage> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(padding: pad.copyWith(bottom: Space.xxl), children: [
-            _hero(context, a),
-            _Section(l10n.botSectionLook),
-            TextField(
-              controller: _name,
-              maxLength: 12,
-              decoration: InputDecoration(labelText: l10n.botName, border: OutlineInputBorder()),
-              onSubmitted: (v) => _patch({'name': v}),
-              onTapOutside: (_) {
-                if (_name.text.trim() != a.botName && _name.text.trim().isNotEmpty) _patch({'name': _name.text});
-              },
-            ),
-            const SizedBox(height: Space.sm),
-            Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-              for (final e in kBotShapes.entries)
-                _ShapeOption(
-                  shape: e.key,
-                  label: e.value.$2,
-                  color: a.botColor,
-                  selected: a.botShape == e.key,
-                  onTap: () => _patch({'shape': e.key}),
-                ),
-            ]),
-            const SizedBox(height: Space.lg),
-            Text(l10n.commonColor, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-            const SizedBox(height: Space.sm),
-            Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-              for (final k in kBotColorKeys)
-                ChoiceChip(
-                  avatar: CircleAvatar(backgroundColor: botColors(cs, k).$1, radius: 8),
-                  label: Text(botColorLabel(k)),
-                  selected: a.botColor == k,
-                  onSelected: (_) => _patch({'color': k}),
-                ),
-            ]),
-            _Section(l10n.botSectionPersona),
-            TextField(
-              controller: _persona,
-              maxLength: 500,
-              minLines: 2,
-              maxLines: 5,
-              decoration: InputDecoration(
-                hintText: l10n.botPersonaHint,
-                border: OutlineInputBorder(),
+          child: ListView(
+            padding: pad.copyWith(bottom: Space.xxl),
+            children: [
+              _hero(context, a),
+              _Section(l10n.botSectionLook),
+              TextField(
+                controller: _name,
+                maxLength: 12,
+                decoration: InputDecoration(labelText: l10n.botName, border: OutlineInputBorder()),
+                onSubmitted: (v) => _patch({'name': v}),
+                onTapOutside: (_) {
+                  if (_name.text.trim() != a.botName && _name.text.trim().isNotEmpty) _patch({'name': _name.text});
+                },
               ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ListenableBuilder(
-                listenable: _persona,
-                builder: (context, _) => FilledButton.tonal(
-                  onPressed: _persona.text.trim() == '${a.bot['persona'] ?? ''}' ? null : () => _patch({'persona': _persona.text}),
-                  child: Text(l10n.commonSave),
-                ),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (final e in kBotShapes.entries)
+                    _ShapeOption(
+                      shape: e.key,
+                      label: e.value.$2,
+                      color: a.botColor,
+                      selected: a.botShape == e.key,
+                      onTap: () => _patch({'shape': e.key}),
+                    ),
+                ],
               ),
-            ),
-            _Section(l10n.botSectionMemory, trailing: [
-              IconButton(tooltip: l10n.memoryAdd, onPressed: () => _edit(null), icon: const Icon(Icons.add_rounded)),
-              const SizedBox(width: Space.xs),
-              FilledButton.tonalIcon(
-                onPressed: a.consolidating
-                    ? null
-                    : () async {
-                        try {
-                          await a.consolidateNow();
-                        } catch (e) {
-                          if (context.mounted) showToast(context, errorText(e), kind: ToastKind.error);
-                        }
-                      },
-                icon: a.consolidating
-                    ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.bedtime_outlined, size: 18),
-                label: Text(a.consolidating ? l10n.memoryConsolidating : l10n.memoryConsolidateNow),
+              const SizedBox(height: Space.lg),
+              Text(l10n.commonColor, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (final k in kBotColorKeys)
+                    ChoiceChip(
+                      avatar: CircleAvatar(backgroundColor: botColors(cs, k).$1, radius: 8),
+                      label: Text(botColorLabel(k)),
+                      selected: a.botColor == k,
+                      onSelected: (_) => _patch({'color': k}),
+                    ),
+                ],
               ),
-            ]),
-            Text(l10n.memoryIntro(a.botName),
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
-            const SizedBox(height: Space.md),
-            if (_loading)
-              const Padding(padding: EdgeInsets.all(Space.xl), child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              Text(l10n.memoryReadFailed(_error is ApiError ? (_error as ApiError).message : _error!), style: tt.bodySmall?.copyWith(color: cs.error))
-            else if (_files.isEmpty)
-              _EmptyMemory(name: a.botName)
-            else
-              _memoryList(context),
-            _Section(l10n.memoryRuns),
-            if (_runs.isEmpty)
-              Text(l10n.memoryRunsEmpty, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))
-            else
-              for (final r in _runs.take(20)) _RunTile(run: r),
-            _Section(l10n.pluginCategoryTutor),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.memoryAuto),
-              subtitle: Text(l10n.memoryAutoHint),
-              value: memory['auto'] != false,
-              onChanged: (v) => _patch({'memory': {'auto': v}}),
-            ),
-            SwitchListTile(
-              title: Text(l10n.drawerLearn),
-              value: memory['canvas_signals'] == true,
-              onChanged: (v) => _patch({'memory': {'canvas_signals': v}}),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.memoryFromCourses),
-              subtitle: Text(l10n.memoryFromCoursesHint),
-              value: memory['learn_from_courses'] == true,
-              onChanged: (v) => _patch({'memory': {'learn_from_courses': v}}),
-            ),
-            const SizedBox(height: Space.lg),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(l10n.botRestartTitle),
-                    content: Text(l10n.botRestartBody(a.botName)),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
-                      FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.botRestart)),
-                    ],
+              _Section(l10n.botSectionPersona),
+              TextField(
+                controller: _persona,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 5,
+                decoration: InputDecoration(hintText: l10n.botPersonaHint, border: OutlineInputBorder()),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ListenableBuilder(
+                  listenable: _persona,
+                  builder: (context, _) => FilledButton.tonal(
+                    onPressed: _persona.text.trim() == '${a.bot['persona'] ?? ''}'
+                        ? null
+                        : () => _patch({'persona': _persona.text}),
+                    child: Text(l10n.commonSave),
                   ),
-                );
-                if (ok == true) await a.resetBot();
-              },
-              icon: const Icon(Icons.restart_alt_rounded),
-              label: Text(l10n.botRestartChat),
-            ),
-          ]),
+                ),
+              ),
+              _Section(
+                l10n.botSectionMemory,
+                trailing: [
+                  IconButton(
+                    tooltip: l10n.memoryAdd,
+                    onPressed: () => _edit(null),
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                  const SizedBox(width: Space.xs),
+                  FilledButton.tonalIcon(
+                    onPressed: a.consolidating
+                        ? null
+                        : () async {
+                            try {
+                              await a.consolidateNow();
+                            } catch (e) {
+                              if (context.mounted) showToast(context, errorText(e), kind: ToastKind.error);
+                            }
+                          },
+                    icon: a.consolidating
+                        ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.bedtime_outlined, size: 18),
+                    label: Text(a.consolidating ? l10n.memoryConsolidating : l10n.memoryConsolidateNow),
+                  ),
+                ],
+              ),
+              Text(l10n.memoryIntro(a.botName), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
+              const SizedBox(height: Space.md),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(Space.xl),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                Text(
+                  l10n.memoryReadFailed(_error is ApiError ? (_error as ApiError).message : _error!),
+                  style: tt.bodySmall?.copyWith(color: cs.error),
+                )
+              else if (_files.isEmpty)
+                _EmptyMemory(name: a.botName)
+              else
+                _memoryList(context),
+              _Section(l10n.memoryRuns),
+              if (_runs.isEmpty)
+                Text(l10n.memoryRunsEmpty, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))
+              else
+                for (final r in _runs.take(20)) _RunTile(run: r),
+              _Section(l10n.pluginCategoryTutor),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.memoryAuto),
+                subtitle: Text(l10n.memoryAutoHint),
+                value: memory['auto'] != false,
+                onChanged: (v) => _patch({
+                  'memory': {'auto': v},
+                }),
+              ),
+              SwitchListTile(
+                title: Text(l10n.drawerLearn),
+                value: memory['canvas_signals'] == true,
+                onChanged: (v) => _patch({
+                  'memory': {'canvas_signals': v},
+                }),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.memoryFromCourses),
+                subtitle: Text(l10n.memoryFromCoursesHint),
+                value: memory['learn_from_courses'] == true,
+                onChanged: (v) => _patch({
+                  'memory': {'learn_from_courses': v},
+                }),
+              ),
+              const SizedBox(height: Space.lg),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(l10n.botRestartTitle),
+                      content: Text(l10n.botRestartBody(a.botName)),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+                        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.botRestart)),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await a.resetBot();
+                },
+                icon: const Icon(Icons.restart_alt_rounded),
+                label: Text(l10n.botRestartChat),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -268,28 +296,36 @@ class _BotPageState extends State<BotPage> {
       padding: const EdgeInsets.only(top: Space.lg),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: Space.xl, horizontal: Space.lg),
-        decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.xlIncreased)),
-        child: Column(children: [
-          Semantics(
-            button: true,
-            label: l10n.botMoodLabel(a.botName, kBotMoodLabels[mood]!),
-            child: GestureDetector(
-              onTap: () => _flash(BotMood.happy),
-              onLongPress: () => _flash(BotMood.confused),
-              child: BotAvatar(size: 132, shape: a.botShape, color: a.botColor, mood: mood),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(Corners.xlIncreased),
+        ),
+        child: Column(
+          children: [
+            Semantics(
+              button: true,
+              label: l10n.botMoodLabel(a.botName, kBotMoodLabels[mood]!),
+              child: GestureDetector(
+                onTap: () => _flash(BotMood.happy),
+                onLongPress: () => _flash(BotMood.confused),
+                child: BotAvatar(size: 132, shape: a.botShape, color: a.botColor, mood: mood),
+              ),
             ),
-          ),
-          const SizedBox(height: Space.md),
-          Text(a.botName, style: tt.headlineSmall),
-          const SizedBox(height: Space.xs),
-          Text(
-            [
-              _files.isEmpty ? l10n.memoryEmptyShort : l10n.memoryCount(_files.length),
-              if (a.consolidating) l10n.memoryWorking else if (last != null) l10n.memoryLastRun(fmtRelative(DateTime.fromMillisecondsSinceEpoch(last.toInt()))),
-            ].join(' · '),
-            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ]),
+            const SizedBox(height: Space.md),
+            Text(a.botName, style: tt.headlineSmall),
+            const SizedBox(height: Space.xs),
+            Text(
+              [
+                _files.isEmpty ? l10n.memoryEmptyShort : l10n.memoryCount(_files.length),
+                if (a.consolidating)
+                  l10n.memoryWorking
+                else if (last != null)
+                  l10n.memoryLastRun(fmtRelative(DateTime.fromMillisecondsSinceEpoch(last.toInt()))),
+              ].join(' · '),
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -300,22 +336,30 @@ class _BotPageState extends State<BotPage> {
     for (final f in _files) {
       groups.putIfAbsent(_kindOf('${f['path']}').$1, () => []).add(f);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final g in groups.entries) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
-          child: Text(g.key, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
-        ),
-        for (final f in g.value) _memoryTile(context, f, app),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final g in groups.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
+            child: Text(
+              g.key,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
+          for (final f in g.value) _memoryTile(context, f, app),
+        ],
       ],
-    ]);
+    );
   }
 
   Widget _memoryTile(BuildContext context, Map<String, dynamic> f, AppState app) {
     final cs = Theme.of(context).colorScheme;
     final path = '${f['path']}';
     var title = '${f['title'] ?? ''}';
-    if (title.isEmpty && path.startsWith('courses/')) title = app.course(path.substring(8).replaceAll('.md', ''))?.title ?? '';
+    if (title.isEmpty && path.startsWith('courses/')) {
+      title = app.course(path.substring(8).replaceAll('.md', ''))?.title ?? '';
+    }
     if (title.isEmpty) title = path;
     final desc = '${f['description'] ?? ''}';
     final when = '${f['when'] ?? ''}';
@@ -326,8 +370,16 @@ class _BotPageState extends State<BotPage> {
       child: ListTile(
         leading: Icon(_kindOf(path).$2, color: cs.onSurfaceVariant),
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text([if (desc.isNotEmpty) desc, if (when.isNotEmpty) l10n.memoryWhen(when), fmtRelative(updated)].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: IconButton(tooltip: l10n.commonDelete, icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _delete(path, title)),
+        subtitle: Text(
+          [if (desc.isNotEmpty) desc, if (when.isNotEmpty) l10n.memoryWhen(when), fmtRelative(updated)].join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: IconButton(
+          tooltip: l10n.commonDelete,
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: () => _delete(path, title),
+        ),
         onTap: () => _edit(path),
       ),
     );
@@ -385,16 +437,24 @@ class _Section extends StatelessWidget {
   final List<Widget> trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: Space.xl, bottom: Space.sm),
-        child: Row(children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-          ...trailing,
-        ]),
-      );
+    padding: const EdgeInsets.only(top: Space.xl, bottom: Space.sm),
+    child: Row(
+      children: [
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+        ...trailing,
+      ],
+    ),
+  );
 }
 
 class _ShapeOption extends StatelessWidget {
-  const _ShapeOption({required this.shape, required this.label, required this.color, required this.selected, required this.onTap});
+  const _ShapeOption({
+    required this.shape,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
   final String shape, label, color;
   final bool selected;
   final VoidCallback onTap;
@@ -418,11 +478,16 @@ class _ShapeOption extends StatelessWidget {
             color: selected ? cs.secondaryContainer : cs.surfaceContainer,
             borderRadius: BorderRadius.circular(selected ? Corners.xl : Corners.lg),
           ),
-          child: Column(children: [
-            BotAvatar(size: 48, shape: shape, color: color, animate: selected, followPointer: false),
-            const SizedBox(height: Space.xs),
-            Text(label, style: tt.labelMedium?.copyWith(color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant)),
-          ]),
+          child: Column(
+            children: [
+              BotAvatar(size: 48, shape: shape, color: color, animate: selected, followPointer: false),
+              const SizedBox(height: Space.xs),
+              Text(
+                label,
+                style: tt.labelMedium?.copyWith(color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -464,21 +529,37 @@ class _RunTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: color),
       title: Text(title),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text([fmtRelative(at), l10n.memoryRunScope((run['sessions'] ?? 0) as Object, (run['turns'] ?? 0) as Object), if (cost > 0) fmtUsd(cost)].join(' · ')),
-        if ('${run['summary'] ?? ''}'.isNotEmpty) Text('${run['summary']}', style: tt.bodySmall, maxLines: 3, overflow: TextOverflow.ellipsis),
-        if (changes.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs),
-            child: Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
-              for (final c in changes)
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text('${{'created': l10n.commonNew, 'updated': l10n.memoryUpdated, 'appended': l10n.memoryAppended}[c['action']] ?? c['action']} ${c['path']}'),
-                ),
-            ]),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              fmtRelative(at),
+              l10n.memoryRunScope((run['sessions'] ?? 0) as Object, (run['turns'] ?? 0) as Object),
+              if (cost > 0) fmtUsd(cost),
+            ].join(' · '),
           ),
-      ]),
+          if ('${run['summary'] ?? ''}'.isNotEmpty)
+            Text('${run['summary']}', style: tt.bodySmall, maxLines: 3, overflow: TextOverflow.ellipsis),
+          if (changes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Wrap(
+                spacing: Space.xs,
+                runSpacing: Space.xs,
+                children: [
+                  for (final c in changes)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        '${{'created': l10n.commonNew, 'updated': l10n.memoryUpdated, 'appended': l10n.memoryAppended}[c['action']] ?? c['action']} ${c['path']}',
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -543,47 +624,64 @@ class _MemoryEditorState extends State<MemoryEditor> {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.lg + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.path == null ? l10n.memoryAdd : widget.path!, style: tt.titleMedium),
-        const SizedBox(height: Space.md),
-        if (widget.path == null) ...[
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [for (final (k, label, icon) in _memoryKinds) ButtonSegment(value: k, label: Text(label), icon: Icon(icon, size: 18))],
-            selected: {_kind},
-            onSelectionChanged: (s) => setState(() => _kind = s.first),
-          ),
-          if (_kind.endsWith('/')) ...[
-            const SizedBox(height: Space.md),
-            TextField(
-              controller: _slug,
-              decoration: InputDecoration(labelText: l10n.memoryFileName, prefixText: _kind, suffixText: '.md', border: const OutlineInputBorder()),
-            ),
-          ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.path == null ? l10n.memoryAdd : widget.path!, style: tt.titleMedium),
           const SizedBox(height: Space.md),
-        ],
-        Flexible(
-          child: TextField(
-            controller: _text,
-            minLines: 8,
-            maxLines: 18,
-            style: tt.bodyMedium?.copyWith(fontFamily: 'monospace', height: 1.5),
-            decoration: InputDecoration(
-              hintText: l10n.memoryFileHint,
-              border: OutlineInputBorder(),
+          if (widget.path == null) ...[
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                for (final (k, label, icon) in _memoryKinds)
+                  ButtonSegment(value: k, label: Text(label), icon: Icon(icon, size: 18)),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
+            if (_kind.endsWith('/')) ...[
+              const SizedBox(height: Space.md),
+              TextField(
+                controller: _slug,
+                decoration: InputDecoration(
+                  labelText: l10n.memoryFileName,
+                  prefixText: _kind,
+                  suffixText: '.md',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: Space.md),
+          ],
+          Flexible(
+            child: TextField(
+              controller: _text,
+              minLines: 8,
+              maxLines: 18,
+              style: tt.bodyMedium?.copyWith(fontFamily: 'monospace', height: 1.5),
+              decoration: InputDecoration(hintText: l10n.memoryFileHint, border: OutlineInputBorder()),
             ),
           ),
-        ),
-        if (_error != null)
-          Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text(_error!, style: tt.bodySmall?.copyWith(color: cs.error))),
-        const SizedBox(height: Space.md),
-        Row(children: [
-          const Spacer(),
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
-          const SizedBox(width: Space.sm),
-          FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? l10n.commonSaving : l10n.commonSave)),
-        ]),
-      ]),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Text(_error!, style: tt.bodySmall?.copyWith(color: cs.error)),
+            ),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              const Spacer(),
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
+              const SizedBox(width: Space.sm),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? l10n.commonSaving : l10n.commonSave),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

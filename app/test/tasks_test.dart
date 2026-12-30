@@ -5,8 +5,22 @@ import 'package:coursive/features/assistant/tasks_page.dart';
 void main() {
   test('schedule and time wording', () {
     expect(fmtSchedule({'type': 'daily', 'time': '21:30'}), '每天 21:30');
-    expect(fmtSchedule({'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '08:00'}), '工作日 08:00');
-    expect(fmtSchedule({'type': 'weekly', 'days': [1, 5], 'time': '08:00'}), '每周一、五 08:00');
+    expect(
+      fmtSchedule({
+        'type': 'weekly',
+        'days': [1, 2, 3, 4, 5],
+        'time': '08:00',
+      }),
+      '工作日 08:00',
+    );
+    expect(
+      fmtSchedule({
+        'type': 'weekly',
+        'days': [1, 5],
+        'time': '08:00',
+      }),
+      '每周一、五 08:00',
+    );
     expect(fmtSchedule({'type': 'once', 'at': '2026-10-15T07:00'}), '10月15日 07:00（一次）');
     final now = DateTime(2026, 10, 14, 10); // Wednesday
     expect(fmtWhen(DateTime(2026, 10, 14, 21, 30), now), '今天 21:30');
@@ -20,35 +34,67 @@ void main() {
   final yesterday = DateTime(2026, 10, 13, 21, 30);
 
   Map<String, dynamic> nightly() => {
-        'id': 't1',
-        'name': '每晚复盘',
-        'prompt': '复盘今天的课',
-        'schedule': {'type': 'daily', 'time': '21:30'},
-        'enabled': true,
-        'state': 'idle',
-        'budget_usd': 0.2,
-        'catch_up': true,
-        'next_run': ms(DateTime(2026, 10, 14, 21, 30)),
-        'last_run': {'status': 'budget', 'started': ms(yesterday), 'cost': 0.21},
-      };
+    'id': 't1',
+    'name': '每晚复盘',
+    'prompt': '复盘今天的课',
+    'schedule': {'type': 'daily', 'time': '21:30'},
+    'enabled': true,
+    'state': 'idle',
+    'budget_usd': 0.2,
+    'catch_up': true,
+    'next_run': ms(DateTime(2026, 10, 14, 21, 30)),
+    'last_run': {'status': 'budget', 'started': ms(yesterday), 'cost': 0.21},
+  };
   Map<String, dynamic> morning() => {
-        'id': 't2',
-        'name': '早间截止',
-        'writes': ['notes'],
-        'prompt': '汇总截止',
-        'schedule': {'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '08:00'},
-        'enabled': false,
-        'state': 'idle',
-        'next_run': null,
-        'last_run': null,
-      };
+    'id': 't2',
+    'name': '早间截止',
+    'writes': ['notes'],
+    'prompt': '汇总截止',
+    'schedule': {
+      'type': 'weekly',
+      'days': [1, 2, 3, 4, 5],
+      'time': '08:00',
+    },
+    'enabled': false,
+    'state': 'idle',
+    'next_run': null,
+    'last_run': null,
+  };
   List<Map<String, dynamic>> history() => [
-        {'task_id': 't2', 'name': '早间截止', 'status': 'skipped', 'started': ms(DateTime(2026, 10, 14, 9)), 'finished': ms(DateTime(2026, 10, 14, 9)), 'summary': '错过了 10-14 08:00 的运行（应用当时未运行）'},
-        {'task_id': 't1', 'name': '每晚复盘', 'status': 'budget', 'started': ms(yesterday), 'finished': ms(yesterday) + 40000, 'cost': 0.21, 'summary': '超出预算'},
-        {'task_id': 'gone', 'name': '旧任务', 'deleted': true, 'status': 'ok', 'started': ms(DateTime(2026, 10, 13, 8)), 'finished': ms(DateTime(2026, 10, 13, 8, 1)), 'cost': 0.01},
-      ];
+    {
+      'task_id': 't2',
+      'name': '早间截止',
+      'status': 'skipped',
+      'started': ms(DateTime(2026, 10, 14, 9)),
+      'finished': ms(DateTime(2026, 10, 14, 9)),
+      'summary': '错过了 10-14 08:00 的运行（应用当时未运行）',
+    },
+    {
+      'task_id': 't1',
+      'name': '每晚复盘',
+      'status': 'budget',
+      'started': ms(yesterday),
+      'finished': ms(yesterday) + 40000,
+      'cost': 0.21,
+      'summary': '超出预算',
+    },
+    {
+      'task_id': 'gone',
+      'name': '旧任务',
+      'deleted': true,
+      'status': 'ok',
+      'started': ms(DateTime(2026, 10, 13, 8)),
+      'finished': ms(DateTime(2026, 10, 13, 8, 1)),
+      'cost': 0.01,
+    },
+  ];
 
-  Future<List<(String, String, Object?)>> pumpPage(WidgetTester tester, Size size, List<Map<String, dynamic>> tasks, List<Map<String, dynamic>> runs) async {
+  Future<List<(String, String, Object?)>> pumpPage(
+    WidgetTester tester,
+    Size size,
+    List<Map<String, dynamic>> tasks,
+    List<Map<String, dynamic>> runs,
+  ) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final calls = <(String, String, Object?)>[];
@@ -61,7 +107,11 @@ void main() {
       return tasks;
     }
 
-    await tester.pumpWidget(MaterialApp(home: TasksPage(api: api, now: () => now)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TasksPage(api: api, now: () => now),
+      ),
+    );
     await tester.pumpAndSettle();
     return calls;
   }
@@ -111,7 +161,9 @@ void main() {
     await tester.tap(find.byTooltip('暂停'));
     await tester.pumpAndSettle();
     // Only the enabled task changes; picking ends.
-    expect(calls.where((c) => c.$1 != 'GET').map((c) => '${c.$1} ${c.$2} ${c.$3}'), ['PUT /agent/tasks/t1 {enabled: false}']);
+    expect(calls.where((c) => c.$1 != 'GET').map((c) => '${c.$1} ${c.$2} ${c.$3}'), [
+      'PUT /agent/tasks/t1 {enabled: false}',
+    ]);
     expect(find.text('已选 2 项'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.checklist_rounded));
@@ -153,7 +205,11 @@ void main() {
     await tester.pumpAndSettle();
     var body = calls.where((c) => c.$1 == 'POST').single.$3 as Map;
     expect(body['name'], '每周一出一组复习题');
-    expect(body['schedule'], {'type': 'weekly', 'days': [1, 5], 'time': '08:00'});
+    expect(body['schedule'], {
+      'type': 'weekly',
+      'days': [1, 5],
+      'time': '08:00',
+    });
     expect(body['catch_up'], true);
     expect(body['writes'], isEmpty);
     expect(find.text('新建定时任务'), findsNothing); // dialog closed
@@ -168,7 +224,11 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     body = calls.where((c) => c.$1 == 'POST').last.$3 as Map;
-    expect(body['schedule'], {'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '21:30'});
+    expect(body['schedule'], {
+      'type': 'weekly',
+      'days': [1, 2, 3, 4, 5],
+      'time': '21:30',
+    });
     expect(body['writes'], isEmpty);
   });
 }

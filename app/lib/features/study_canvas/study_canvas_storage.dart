@@ -99,7 +99,13 @@ class DocumentRepository extends DocumentRepositoryBase {
   }
 
   @override
-  Future<void> loadDocument({Map? synced, bool targeted = false, int? replacingSeed, bool adoptingRemote = false, bool preserveHistory = false}) async {
+  Future<void> loadDocument({
+    Map? synced,
+    bool targeted = false,
+    int? replacingSeed,
+    bool adoptingRemote = false,
+    bool preserveHistory = false,
+  }) async {
     try {
       final rawDraft = !adoptingRemote && synced == null && document == null
           ? await persistence.recoveryDraft.read()
@@ -144,7 +150,10 @@ class DocumentRepository extends DocumentRepositoryBase {
       }
       final previous = document;
       if (previous != null) {
-        d.inheritUndo(previous, keepSnapshots: preserveHistory || canvasScope.desk.changingDraft != null && !adoptingRemote);
+        d.inheritUndo(
+          previous,
+          keepSnapshots: preserveHistory || canvasScope.desk.changingDraft != null && !adoptingRemote,
+        );
         previous.dispose();
       }
       canvasScope.viewport.motion.interrupt();
@@ -181,11 +190,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       persistence.savedEdit = restoring ? 0 : d.edit;
       initialMaterialsEdit = null;
       if (!restoring) unawaited(canvasScope.drawer.refreshLinkedNotes(d));
-      if (!restoring &&
-          widget.seedLessonMaterials &&
-          synced == null &&
-          d.revision == 0 &&
-          d.baseHash.isEmpty) {
+      if (!restoring && widget.seedLessonMaterials && synced == null && d.revision == 0 && d.baseHash.isEmpty) {
         unawaited(canvasScope.transfer.seedLessonMaterials(d));
       }
       if (!restoring && !_initialFilesImported && widget.initialFiles.isNotEmpty) {
@@ -351,9 +356,9 @@ class DocumentRepository extends DocumentRepositoryBase {
   @override
   void changed() {
     if (disposed) return;
-    if(document?.refreshingReview==true){
+    if (document?.refreshingReview == true) {
       canvasScope.scene.invalidateScene();
-      update((){});
+      update(() {});
       return;
     }
     // Undo and canvas operations may replace card instances while preserving IDs.
@@ -368,8 +373,7 @@ class DocumentRepository extends DocumentRepositoryBase {
     if (canvasScope.edits.selectionReady) {
       canvasScope.edits.detail.strokeIds.removeWhere((id) => document!.strokeById(id) == null);
       canvasScope.edits.selection.removeWhere((id) => document!.cardById(id) == null);
-      canvasScope.edits.selectionBounds =
-          canvasScope.edits.regionSelection ?? canvasScope.edits.boundsOfSelection();
+      canvasScope.edits.selectionBounds = canvasScope.edits.regionSelection ?? canvasScope.edits.boundsOfSelection();
       if (canvasScope.edits.selectionBounds == null && canvasScope.edits.detail.objectId == null) {
         canvasScope.edits.selectionReady = false;
       }
@@ -476,7 +480,7 @@ class DocumentRepository extends DocumentRepositoryBase {
     if (!_isOpenDocument(d)) return;
     d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
     d.revision = (out['revision'] as num).toInt();
-    d.localSave = (d.revision,edit);
+    d.localSave = (d.revision, edit);
     d.baseHash = out['base_hash'] as String? ?? '';
     persistence.savedEdit = edit;
   }

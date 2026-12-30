@@ -19,11 +19,7 @@ class WorkspaceSetupPage extends StatefulWidget {
 class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
   String _mirror = workspaceMirrors.first.id;
 
-  static final _steps = [
-    l10n.workspaceStepDownload,
-    l10n.workspaceStepUnpack,
-    l10n.workspaceStepConfigure,
-  ];
+  static final _steps = [l10n.workspaceStepDownload, l10n.workspaceStepUnpack, l10n.workspaceStepConfigure];
 
   Future<void> _start(DaemonService daemon, Workspace ws) async {
     try {
@@ -62,27 +58,15 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                           height: 64,
                           decoration: BoxDecoration(
                             color: cs.primaryContainer,
-                            borderRadius: BorderRadius.circular(
-                              Corners.lgIncreased,
-                            ),
+                            borderRadius: BorderRadius.circular(Corners.lgIncreased),
                           ),
-                          child: Icon(
-                            Icons.terminal_rounded,
-                            size: 32,
-                            color: cs.onPrimaryContainer,
-                          ),
+                          child: Icon(Icons.terminal_rounded, size: 32, color: cs.onPrimaryContainer),
                         ),
                       ),
                       const SizedBox(height: Space.xl),
                       Text(l10n.workspaceTitle, style: tt.headlineMedium),
                       const SizedBox(height: Space.md),
-                      Text(
-                        l10n.workspaceBody,
-                        style: tt.bodyLarge?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          height: 1.5,
-                        ),
-                      ),
+                      Text(l10n.workspaceBody, style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
                       const SizedBox(height: Space.xl),
                       Text(l10n.commonMirror, style: tt.titleSmall),
                       const SizedBox(height: Space.sm),
@@ -92,27 +76,18 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                           for (final m in workspaceMirrors)
                             ButtonSegment(
                               value: m.id,
-                              label: Text(
-                                m.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              label: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
                         ],
                         selected: {_mirror},
-                        onSelectionChanged: ws.busy
-                            ? null
-                            : (s) => setState(() => _mirror = s.first),
+                        onSelectionChanged: ws.busy ? null : (s) => setState(() => _mirror = s.first),
                       ),
                       const SizedBox(height: Space.xl),
                       Material(
                         color: cs.surfaceContainer,
                         borderRadius: BorderRadius.circular(Corners.xl),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.lg,
-                            vertical: Space.md,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
                           child: Column(
                             children: [
                               for (final (i, s) in _steps.indexed)
@@ -137,19 +112,10 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.error_outline_rounded,
-                                      color: cs.error,
-                                      size: 20,
-                                    ),
+                                    Icon(Icons.error_outline_rounded, color: cs.error, size: 20),
                                     const SizedBox(width: Space.sm),
                                     Expanded(
-                                      child: Text(
-                                        ws.error!,
-                                        style: tt.bodyMedium?.copyWith(
-                                          color: cs.error,
-                                        ),
-                                      ),
+                                      child: Text(ws.error!, style: tt.bodyMedium?.copyWith(color: cs.error)),
                                     ),
                                   ],
                                 ),
@@ -157,38 +123,22 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                       ),
                       const SizedBox(height: Space.xl),
                       FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                         onPressed: ws.busy ? null : () => _start(daemon, ws),
                         icon: ws.busy
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : Icon(
-                                ws.error == null
-                                    ? Icons.download_rounded
-                                    : Icons.refresh_rounded,
-                              ),
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                            : Icon(ws.error == null ? Icons.download_rounded : Icons.refresh_rounded),
                         label: Text(
                           ws.busy
                               ? l10n.workspacePreparing
-                              : (ws.error == null
-                                    ? l10n.workspaceStart
-                                    : l10n.commonRetry),
+                              : (ws.error == null ? l10n.workspaceStart : l10n.commonRetry),
                         ),
                       ),
                       const SizedBox(height: Space.md),
                       Text(
                         l10n.workspaceUninstallNote,
                         textAlign: TextAlign.center,
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -203,13 +153,7 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
 }
 
 class _Step extends StatelessWidget {
-  const _Step({
-    required this.label,
-    required this.index,
-    required this.current,
-    required this.busy,
-    this.progress,
-  });
+  const _Step({required this.label, required this.index, required this.current, required this.busy, this.progress});
   final String label;
   final int index, current;
   final bool busy;
@@ -237,23 +181,15 @@ class _Step extends StatelessWidget {
                     : active
                     ? Padding(
                         padding: const EdgeInsets.all(3),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          value: p?.fraction,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2.5, value: p?.fraction),
                       )
-                    : Icon(
-                        Icons.radio_button_unchecked_rounded,
-                        color: cs.outline,
-                      ),
+                    : Icon(Icons.radio_button_unchecked_rounded, color: cs.outline),
               ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Text(
                   label,
-                  style: tt.bodyLarge?.copyWith(
-                    color: active || done ? cs.onSurface : cs.onSurfaceVariant,
-                  ),
+                  style: tt.bodyLarge?.copyWith(color: active || done ? cs.onSurface : cs.onSurfaceVariant),
                 ),
               ),
               if (active && p != null && p.total > 0)
@@ -266,10 +202,7 @@ class _Step extends StatelessWidget {
           if (active && p?.fraction != null)
             Padding(
               padding: const EdgeInsets.only(left: 36, top: Space.sm),
-              child: LinearProgressIndicator(
-                value: p!.fraction,
-                borderRadius: BorderRadius.circular(Corners.full),
-              ),
+              child: LinearProgressIndicator(value: p!.fraction, borderRadius: BorderRadius.circular(Corners.full)),
             ),
         ],
       ),
@@ -279,39 +212,25 @@ class _Step extends StatelessWidget {
 
 /// Installs ffmpeg in the workspace from settings, showing apt's output.
 class WorkspaceFFmpegButton extends StatelessWidget {
-  const WorkspaceFFmpegButton({
-    super.key,
-    required this.workspace,
-    required this.onDone,
-  });
+  const WorkspaceFFmpegButton({super.key, required this.workspace, required this.onDone});
   final Workspace workspace;
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context) =>
-      _WorkspacePackageButton(workspace: workspace, onDone: onDone);
+  Widget build(BuildContext context) => _WorkspacePackageButton(workspace: workspace, onDone: onDone);
 }
 
 class WorkspacePDFButton extends StatelessWidget {
-  const WorkspacePDFButton({
-    super.key,
-    required this.workspace,
-    required this.onDone,
-  });
+  const WorkspacePDFButton({super.key, required this.workspace, required this.onDone});
   final Workspace workspace;
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context) =>
-      _WorkspacePackageButton(workspace: workspace, onDone: onDone, pdf: true);
+  Widget build(BuildContext context) => _WorkspacePackageButton(workspace: workspace, onDone: onDone, pdf: true);
 }
 
 class _WorkspacePackageButton extends StatelessWidget {
-  const _WorkspacePackageButton({
-    required this.workspace,
-    required this.onDone,
-    this.pdf = false,
-  });
+  const _WorkspacePackageButton({required this.workspace, required this.onDone, this.pdf = false});
   final Workspace workspace;
   final VoidCallback onDone;
   final bool pdf;
@@ -346,38 +265,22 @@ class _WorkspacePackageButton extends StatelessWidget {
             builder: (_, d, _) => d == null
                 ? const Padding(
                     padding: EdgeInsets.all(Space.sm),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    ),
+                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
                   )
-                : FilledButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: Text(l10n.commonClose),
-                  ),
+                : FilledButton(onPressed: () => Navigator.pop(c), child: Text(l10n.commonClose)),
           ),
         ],
       ),
     );
     try {
-      void onLine(String l) => lines.value = [
-        ...lines.value.length > 400 ? lines.value.sublist(200) : lines.value,
-        l,
-      ];
+      void onLine(String l) => lines.value = [...lines.value.length > 400 ? lines.value.sublist(200) : lines.value, l];
       if (pdf) {
         await workspace.installPDF(onLine: onLine);
       } else {
         await workspace.installFFmpeg(onLine: onLine);
       }
       done.value = 'ok';
-      lines.value = [
-        ...lines.value,
-        '',
-        pdf
-            ? 'PDF 组件已安装，可以导入文档。扫描件无文字时需使用视觉模型。'
-            : l10n.workspaceFfmpegInstalled,
-      ];
+      lines.value = [...lines.value, '', pdf ? 'PDF 组件已安装，可以导入文档。扫描件无文字时需使用视觉模型。' : l10n.workspaceFfmpegInstalled];
       onDone();
     } catch (e) {
       done.value = 'error';

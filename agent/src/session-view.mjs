@@ -54,14 +54,18 @@ export function messageView(m) {
 			id: m.toolCallId,
 			name: m.toolName,
 			error: !!m.isError,
-			text: (m.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("").slice(0, 4000),
+			text: (m.content ?? [])
+				.filter((c) => c.type === "text")
+				.map((c) => c.text)
+				.join("")
+				.slice(0, 4000),
 			details: m.details,
 		};
 	}
 	return null;
 }
 
-export function branchState(session){
- const {path,activeLeafId}=conversationTree(session.sessionManager);
- return {path,activeLeafId};
+export function branchState(session) {
+	const { path, activeLeafId } = conversationTree(session.sessionManager);
+	return { path, activeLeafId };
 }

@@ -20,8 +20,10 @@ void main() {
     });
     final api = Api('http://127.0.0.1:${server.port}', 'fixture', providerSettingsKey: 'settings-fixture');
     for (final status in statuses) {
-      await expectLater(api.post('/agent/providers/custom/test', {'model': 'chat-lite'}),
-        throwsA(isA<ApiError>().having((e) => e.status, 'status', status)));
+      await expectLater(
+        api.post('/agent/providers/custom/test', {'model': 'chat-lite'}),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', status)),
+      );
     }
     expect(calls, List.filled(statuses.length, {'model': 'chat-lite'}));
   });

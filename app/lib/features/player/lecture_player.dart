@@ -15,12 +15,7 @@ import 'playback_focus.dart';
 
 /// One video source: a remote stream or the downloaded file.
 class Source {
-  Source({
-    required this.label,
-    required this.uri,
-    this.local = false,
-    this.headers = const {},
-  });
+  Source({required this.label, required this.uri, this.local = false, this.headers = const {}});
   final String label;
   final String uri;
   final bool local;
@@ -28,19 +23,12 @@ class Source {
 }
 
 /// Decide the initial media offset before opening the native player.
-int playbackStartMs({
-  int? requested,
-  required int saved,
-  required int duration,
-  required bool autoResume,
-}) {
+int playbackStartMs({int? requested, required int saved, required int duration, required bool autoResume}) {
   if (requested != null) {
     if (requested < 0) return 0;
     return duration > 0 && requested > duration ? duration : requested;
   }
-  return autoResume && saved > 10000 && (duration == 0 || saved < duration - 30000)
-      ? saved
-      : 0;
+  return autoResume && saved > 10000 && (duration == 0 || saved < duration - 30000) ? saved : 0;
 }
 
 Player _createRecordingPlayer() => Player(
@@ -48,8 +36,13 @@ Player _createRecordingPlayer() => Player(
 );
 
 typedef LinkedRecording = ({
-  String lectureId, Set<String> paths, int duration, int position,
-  bool hasCaptions, List<Chapter> chapters, List<Bookmark> bookmarks,
+  String lectureId,
+  Set<String> paths,
+  int duration,
+  int position,
+  bool hasCaptions,
+  List<Chapter> chapters,
+  List<Bookmark> bookmarks,
 });
 
 /// Metadata and playhead survive eviction of the shared native decoder.
@@ -66,24 +59,24 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     this.createDecoder = _createRecordingPlayer,
     this.attachVideo = VideoController.new,
   }) {
-   _detachLibrary=api.leases.register(release:releaseForLibrarySwitch);
+    _detachLibrary = api.leases.register(release: releaseForLibrarySwitch);
   }
   late final void Function() _detachLibrary;
   Future<void>? _releasing;
-  bool _switching=false;
-  Future<void> releaseForLibrarySwitch()=>_releasing??=_drainLibrary();
-  Future<void> _drainLibrary()async{
-   _switching=true;
-   _focus.cancel(_ticket);
-   _saver?.cancel();
-   _watch?.stop();
-   // Silence playback before waiting for a slow progress write. Keep the
-   // library lease until the final position has been acknowledged or failed.
-   try {
-     await _focus.stop(this,_releaseDecoder);
-   } finally {
-     await save();
-   }
+  bool _switching = false;
+  Future<void> releaseForLibrarySwitch() => _releasing ??= _drainLibrary();
+  Future<void> _drainLibrary() async {
+    _switching = true;
+    _focus.cancel(_ticket);
+    _saver?.cancel();
+    _watch?.stop();
+    // Silence playback before waiting for a slow progress write. Keep the
+    // library lease until the final position has been acknowledged or failed.
+    try {
+      await _focus.stop(this, _releaseDecoder);
+    } finally {
+      await save();
+    }
   }
 
   void _bindMedia(Player player) {
@@ -156,10 +149,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   final int? initialPositionMs;
   final bool opensInCanvas;
 
-  late final _watch = lectureId.isEmpty ? null : ActivityTracker.forApi(api)?.clock(
-    'watch',
-    lectureId: lectureId,
-  );
+  late final _watch = lectureId.isEmpty ? null : ActivityTracker.forApi(api)?.clock('watch', lectureId: lectureId);
 
   final Player Function() createDecoder;
   final VideoController? Function(Player) attachVideo;
@@ -196,10 +186,11 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Lecture? lecture;
   String get canvasId {
-    final id=lecture?.canvasId;
-    if(id==null || id.isEmpty) throw StateError('课次没有关联画布');
+    final id = lecture?.canvasId;
+    if (id == null || id.isEmpty) throw StateError('课次没有关联画布');
     return id;
   }
+
   Course? course;
   LectureMedia? media;
   List<Source> sources = [];
@@ -238,21 +229,14 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     mediaLoading = true;
     notifyListeners();
     try {
-      final d = (await api.get('/api/lectures/$lectureId') as Map)
-          .cast<String, dynamic>();
+      final d = (await api.get('/api/lectures/$lectureId') as Map).cast<String, dynamic>();
       lecture = Lecture((d['lecture'] as Map).cast<String, dynamic>());
       if (d['course'] is Map) {
         course = Course((d['course'] as Map).cast<String, dynamic>());
       }
-      bookmarks = jsonList(d['bookmarks'])
-          .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
-          .toList();
-      notes = jsonList(d['notes'])
-          .map((e) => Note((e as Map).cast<String, dynamic>()))
-          .toList();
-      chapters = jsonList(d['timeline'])
-          .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
+      bookmarks = jsonList(d['bookmarks']).map((e) => Bookmark((e as Map).cast<String, dynamic>())).toList();
+      notes = jsonList(d['notes']).map((e) => Note((e as Map).cast<String, dynamic>())).toList();
+      chapters = jsonList(d['timeline']).map((e) => Chapter((e as Map).cast<String, dynamic>())).toList();
       var localLabel = '';
       for (final a in jsonList(d['assets'])) {
         if (a is Map && a['kind'] == 'video') {
@@ -295,17 +279,12 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   }
 
   Future<void> _loadMedia(String localLabel, int resumeMs, int? ticket) async {
-    media = LectureMedia(
-      (await api.get('/api/lectures/$lectureId/media') as Map)
-          .cast<String, dynamic>(),
-    );
+    media = LectureMedia((await api.get('/api/lectures/$lectureId/media') as Map).cast<String, dynamic>());
     sources = [
       for (final s in media!.streams)
         Source(
           label: s.label,
-          uri: media!.relayed
-              ? api.uri(s.url, {'token': api.token}).toString()
-              : s.url,
+          uri: media!.relayed ? api.uri(s.url, {'token': api.token}).toString() : s.url,
           headers: media!.headers,
         ),
     ];
@@ -326,12 +305,14 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     loading = false;
     notifyListeners();
 
-    final start = !canSeek ? 0 : playbackStartMs(
-      requested: initialPositionMs,
-      saved: resumeMs,
-      duration: duration.inMilliseconds,
-      autoResume: prefs.autoResume,
-    );
+    final start = !canSeek
+        ? 0
+        : playbackStartMs(
+            requested: initialPositionMs,
+            saved: resumeMs,
+            duration: duration.inMilliseconds,
+            autoResume: prefs.autoResume,
+          );
     resumedFrom = initialPositionMs == null ? start : 0;
     position.value = Duration(milliseconds: start);
     rate = prefs.defaultSpeed;
@@ -341,8 +322,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> _loadSide() async {
     try {
       final sl = jsonList(await api.get('/api/lectures/$lectureId/slides'));
-      slides = sl.map((e) => Slide((e as Map).cast<String, dynamic>())).toList()
-        ..sort((a, b) => a.tSec - b.tSec);
+      slides = sl.map((e) => Slide((e as Map).cast<String, dynamic>())).toList()..sort((a, b) => a.tSec - b.tSec);
       notifyListeners();
     } catch (_) {
       // Slides are optional. Continue loading the transcript and courseware independently.
@@ -354,9 +334,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> reloadTimeline() async {
     try {
       final r = jsonList(await api.get('/api/lectures/$lectureId/timeline'));
-      chapters = r
-          .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
+      chapters = r.map((e) => Chapter((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
     } catch (_) {
       // Keep the last timeline when a background update fails.
@@ -366,9 +344,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> reloadCourseware() async {
     try {
       final r = jsonList(await api.get('/api/lectures/$lectureId/courseware'));
-      courseware = r
-          .map((e) => CoursewareFile((e as Map).cast<String, dynamic>()))
-          .toList();
+      courseware = r.map((e) => CoursewareFile((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
     } catch (_) {
       // Preserve the last file list until the next refresh.
@@ -386,9 +362,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
         'detail': detailed ? 'detailed' : 'concise',
         'base': [for (final chapter in chapters) chapter.j],
       }, const Duration(minutes: 4)) as Map).cast<String, dynamic>();
-      final saved = jsonList(r['chapters'])
-          .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
+      final saved = jsonList(r['chapters']).map((e) => Chapter((e as Map).cast<String, dynamic>())).toList();
       chapters = saved;
       return saved;
     } catch (e) {
@@ -403,10 +377,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     }
   }
 
-  Future<void> restoreOutline(
-    List<Chapter> previous,
-    List<Chapter> expected,
-  ) async {
+  Future<void> restoreOutline(List<Chapter> previous, List<Chapter> expected) async {
     try {
       await api.put('/api/lectures/$lectureId/timeline/confirmed', {
         'base': [for (final chapter in expected) chapter.j],
@@ -433,9 +404,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> reloadTranscript() async {
     try {
       final sg = jsonList(await api.get('/api/lectures/$lectureId/transcript'));
-      segments = sg
-          .map((e) => Segment((e as Map).cast<String, dynamic>()))
-          .toList();
+      segments = sg.map((e) => Segment((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
     } catch (_) {
       // Do not erase the current transcript on a failed read.
@@ -444,9 +413,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Future<void> reloadNotes() async {
     try {
-      final ns = jsonList(
-        await api.get('/api/notes', {'lecture_id': lectureId}),
-      );
+      final ns = jsonList(await api.get('/api/notes', {'lecture_id': lectureId}));
       notes = ns.map((e) => Note((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
     } catch (_) {
@@ -470,8 +437,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       if (!hasVideo && !hasAudio) return false;
       final videoWidth = hasVideo ? await native.getProperty('video-dec-params/w') : '';
       final sampleRate = hasAudio ? await native.getProperty('audio-params/samplerate') : '';
-      return (!hasVideo || (int.tryParse(videoWidth) ?? 0) > 0) &&
-          (!hasAudio || (int.tryParse(sampleRate) ?? 0) > 0);
+      return (!hasVideo || (int.tryParse(videoWidth) ?? 0) > 0) && (!hasAudio || (int.tryParse(sampleRate) ?? 0) > 0);
     } catch (_) {
       return false;
     }
@@ -512,8 +478,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Future<void> _openSource(Source next) async {
     final start = position.value, speed = rate, level = volume;
-    if(_switching||_disposed)return;
- final player = _nativePlayer ??= createDecoder();
+    if (_switching || _disposed) return;
+    final player = _nativePlayer ??= createDecoder();
     _bindMedia(player);
     video ??= attachVideo(player);
     _codecCheck?.cancel();
@@ -524,8 +490,10 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     notifyListeners();
     await video?.platform.future;
     if (_disposed) return;
-    await player.open(Media(next.uri, httpHeaders: next.headers,
-        start: canSeek && start > Duration.zero ? start : null), play: false);
+    await player.open(
+      Media(next.uri, httpHeaders: next.headers, start: canSeek && start > Duration.zero ? start : null),
+      play: false,
+    );
     await player.setRate(speed);
     await player.setVolume(level);
     _openedSource = next;
@@ -555,28 +523,36 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     }
     if (_disposed || index < 0 || index >= sources.length || index == sourceIdx) return;
     final ticket = _ticket = _focus.request();
-    await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
-      if (_disposed || index == pipIdx) return;
-      await _closePip();
-      if (_openedSource != source) await _openSource(source!);
-      if (_disposed || _switching || !_focus.current(ticket)) return;
-      final companion = createDecoder();
-      try {
-        await companion.setVolume(0);
-        final output = attachVideo(companion);
-        await output?.platform.future;
-        final angle = sources[index];
-        await companion.open(Media(angle.uri, httpHeaders: angle.headers, start: position.value), play: playing);
-        await companion.setRate(rate);
-        pip = companion;
-        pipVideo = output;
-        pipIdx = index;
-        notifyListeners();
-      } catch (_) {
-        await companion.dispose();
-        rethrow;
-      }
-    });
+    await _focus.start(
+      ticket,
+      this,
+      release: _releaseDecoder,
+      play: () async {
+        if (_disposed || index == pipIdx) return;
+        await _closePip();
+        if (_openedSource != source) await _openSource(source!);
+        if (_disposed || _switching || !_focus.current(ticket)) return;
+        final companion = createDecoder();
+        try {
+          await companion.setVolume(0);
+          final output = attachVideo(companion);
+          await output?.platform.future;
+          final angle = sources[index];
+          await companion.open(
+            Media(angle.uri, httpHeaders: angle.headers, start: position.value),
+            play: playing,
+          );
+          await companion.setRate(rate);
+          pip = companion;
+          pipVideo = output;
+          pipIdx = index;
+          notifyListeners();
+        } catch (_) {
+          await companion.dispose();
+          rethrow;
+        }
+      },
+    );
   }
 
   Future<void> _closePip() async {
@@ -660,37 +636,40 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     return _focus.withOwner(this, () async => _nativePlayer?.pause());
   }
 
-  Future<void> togglePlayback() =>
-      playing || (_starting != null && _focus.current(_starting!)) ? pause() : play();
+  Future<void> togglePlayback() => playing || (_starting != null && _focus.current(_starting!)) ? pause() : play();
 
   Future<void> play({int? ticket}) => _start(ticket ?? _focus.request());
   Future<void> playFrom(int ms, {int? ticket}) => _start(ticket ?? _focus.request(), at: ms);
 
-  Future<void> showFrameAt(int ms, {int? ticket}) =>
-      _start(ticket ?? _focus.request(), at: ms, autoplay: false);
+  Future<void> showFrameAt(int ms, {int? ticket}) => _start(ticket ?? _focus.request(), at: ms, autoplay: false);
 
   Future<void> _start(int ticket, {int? at, bool reopen = false, bool autoplay = true}) async {
     if (_disposed || _switching || !_focus.current(ticket) || source == null) return;
     if (!canSeek) at = null;
     _ticket = _starting = ticket;
     try {
-      await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
-        if (_disposed) return;
-        final next = source!;
-        if (at != null) _setPosition(at);
-        if (_openedSource != next || reopen) {
-          await _openSource(next);
-        } else if (at != null) {
-          await _nativePlayer!.seek(position.value);
-        }
-        if (!_disposed && _focus.current(ticket)) {
-          if (autoplay) {
-            await _nativePlayer!.play();
-          } else {
-            await _nativePlayer!.pause();
+      await _focus.start(
+        ticket,
+        this,
+        release: _releaseDecoder,
+        play: () async {
+          if (_disposed) return;
+          final next = source!;
+          if (at != null) _setPosition(at);
+          if (_openedSource != next || reopen) {
+            await _openSource(next);
+          } else if (at != null) {
+            await _nativePlayer!.seek(position.value);
           }
-        }
-      });
+          if (!_disposed && _focus.current(ticket)) {
+            if (autoplay) {
+              await _nativePlayer!.play();
+            } else {
+              await _nativePlayer!.pause();
+            }
+          }
+        },
+      );
     } catch (e) {
       if (!_disposed && _focus.current(ticket)) {
         error = e.toString();
@@ -704,9 +683,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Duration _setPosition(int ms) {
     final requested = ms < 0 ? 0 : ms;
-    final next = Duration(milliseconds: requested.clamp(
-      0, duration.inMilliseconds > 0 ? duration.inMilliseconds : requested,
-    ));
+    final next = Duration(
+      milliseconds: requested.clamp(0, duration.inMilliseconds > 0 ? duration.inMilliseconds : requested),
+    );
     position.value = next;
     seekEvents.value++;
     return next;
@@ -785,10 +764,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   String slideUrl(Slide s) => switch (s) {
     _ when s.path.isNotEmpty => api.fileUrl(s.path),
     // daemon fetches remote slides with any headers the source needs.
-    _ => api.uri(
-      '/api/lectures/$lectureId/slides/${s.idx}/image',
-      {'token': api.token},
-    ).toString(),
+    _ => api.uri('/api/lectures/$lectureId/slides/${s.idx}/image', {'token': api.token}).toString(),
   };
 
   // ---- persistence ----
@@ -828,15 +804,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     try {
       final d = await api.get('/api/lectures/$lectureId') as Map;
       if (_disposed) return;
-      bookmarks = jsonList(d['bookmarks'])
-          .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
-          .toList();
+      bookmarks = jsonList(d['bookmarks']).map((e) => Bookmark((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
-      await Future.wait([
-        reloadNotes(),
-        reloadTranscript(),
-        reloadCourseware(),
-      ]);
+      await Future.wait([reloadNotes(), reloadTranscript(), reloadCourseware()]);
     } catch (_) {
       // Keep the prior snapshot on a failed sync refresh. No local writes depend on it.
     }
@@ -844,7 +814,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   static Future<Bookmark> bookmarkAt(Api api, String lectureId, int positionMs, [String label = '']) async {
     final row = await api.post('/api/lectures/${Uri.encodeComponent(lectureId)}/bookmarks', {
-      't_ms': positionMs, 'label': label,
+      't_ms': positionMs,
+      'label': label,
     });
     return Bookmark((row as Map).cast<String, dynamic>());
   }
@@ -875,7 +846,11 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> close() async {
     if (_disposed) return;
     _disposed = true;
-    try{await releaseForLibrarySwitch();}finally{_detachLibrary();}
+    try {
+      await releaseForLibrarySwitch();
+    } finally {
+      _detachLibrary();
+    }
     panelTab.dispose();
     seekEvents.dispose();
     position.dispose();

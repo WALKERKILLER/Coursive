@@ -16,9 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The product of every fade above [text]: what the eye sees of that page.
 double _opacity(WidgetTester tester, String text) {
   var opacity = 1.0;
-  tester.element(find.text(text, skipOffstage: false)).visitAncestorElements((
-    a,
-  ) {
+  tester.element(find.text(text, skipOffstage: false)).visitAncestorElements((a) {
     final w = a.widget;
     if (w is FadeTransition) opacity *= w.opacity.value;
     return true;
@@ -27,12 +25,9 @@ double _opacity(WidgetTester tester, String text) {
 }
 
 void main() {
-  testWidgets('read-only home reconnects in place, retaining the shell', (
-    tester,
-  ) async {
+  testWidgets('read-only home reconnects in place, retaining the shell', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final cache = HomeSnapshot(await SharedPreferences.getInstance())
-      ..activate('demo');
+    final cache = HomeSnapshot(await SharedPreferences.getInstance())..activate('demo');
     await cache.save(
       rows: [
         {'id': 'a', 'title': 'Saved title', 'pinned': true},
@@ -78,9 +73,7 @@ void main() {
         home: const Text('first'),
       ),
     );
-    nav.currentState!.push(
-      MaterialPageRoute<void>(builder: (_) => const Text('second')),
-    );
+    nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Text('second')));
     await tester.pump();
     for (var ms = 0; ms <= 400; ms += 20) {
       final first = _opacity(tester, 'first');

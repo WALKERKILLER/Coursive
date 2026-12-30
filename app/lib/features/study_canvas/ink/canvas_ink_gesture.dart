@@ -27,8 +27,7 @@ class _Samples extends ListBase<InkPoint> {
   }
 
   @override
-  void operator []=(int index, InkPoint point) =>
-      throw UnsupportedError('read only');
+  void operator []=(int index, InkPoint point) => throw UnsupportedError('read only');
 }
 
 /// Owns the active samples and the pen settings captured at contact-down.
@@ -67,9 +66,7 @@ class CanvasInkGesture {
     color = argb;
     tool = highlighter ? 'highlighter' : 'pen';
     final remaining = 499900 - d.inkPointCount;
-    _budget = highlighter
-        ? remaining
-        : math.min(remaining * 64 ~/ 65, (29999 - d.strokes.length) * 64);
+    _budget = highlighter ? remaining : math.min(remaining * 64 ~/ 65, (29999 - d.strokes.length) * 64);
     _curve.reset();
     motion.reset(first.p, time);
     points = [first];
@@ -79,9 +76,7 @@ class CanvasInkGesture {
   StudyStroke stroke(StudyDocument d, [List<InkPoint>? samples]) {
     // If the surface disappeared mid-contact, keep the real world samples
     // as free ink. A dangling anchor would invalidate the entire save.
-    final target = anchor.isNotEmpty && d.cardById(anchor) == null
-        ? ''
-        : anchor;
+    final target = anchor.isNotEmpty && d.cardById(anchor) == null ? '' : anchor;
     return StudyStroke(
       id: studyId(),
       layer: d.activeLayer,
@@ -95,21 +90,12 @@ class CanvasInkGesture {
     );
   }
 
-  void append(
-    StudyDocument d,
-    Offset p,
-    double pressure, {
-    bool lift = false,
-    Duration time = Duration.zero,
-  }) {
+  void append(StudyDocument d, Offset p, double pressure, {bool lift = false, Duration time = Duration.zero}) {
     if (!p.isFinite || points.isEmpty) return;
     final previous = points.last;
-    final response = lift
-        ? 1.0
-        : motion.response(p, time, d.zoom, brush.smoothing);
+    final response = lift ? 1.0 : motion.response(p, time, d.zoom, brush.smoothing);
     final delta = (p - previous.p) * response;
-    if (delta.distance < (lift ? .001 : .4) / d.zoom ||
-        points.length >= _budget) {
+    if (delta.distance < (lift ? .001 : .4) / d.zoom || points.length >= _budget) {
       return;
     }
     if (tool == 'pen' && !lift) {
@@ -120,12 +106,7 @@ class CanvasInkGesture {
       previous.p + delta,
       d.zoom,
       (position, t) {
-        points.add(
-          InkPoint(
-            position,
-            previous.pressure + (pressure - previous.pressure) * t,
-          ),
-        );
+        points.add(InkPoint(position, previous.pressure + (pressure - previous.pressure) * t));
       },
       limit: _budget - points.length,
       maxStep: lift || tool == 'highlighter' ? double.infinity : 4,
@@ -139,8 +120,7 @@ class CanvasInkGesture {
     if (old != _prefixEnd) prefixRevision.value++;
   }
 
-  List<InkPoint> tail(List<InkPoint> forecast) =>
-      _Samples(points, _prefixEnd, points.length - _prefixEnd, forecast);
+  List<InkPoint> tail(List<InkPoint> forecast) => _Samples(points, _prefixEnd, points.length - _prefixEnd, forecast);
 
   /// Translucent ink must composite once. Extend only the real prefix, then
   /// append prediction to a temporary path so corrections leave no dark joins.

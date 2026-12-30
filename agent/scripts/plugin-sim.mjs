@@ -57,8 +57,13 @@ export function parseArgs(argv) {
 /** Whether `actual` holds everything `expected` names (arrays match by length and position). */
 export function matches(actual, expected) {
 	if (expected === null || typeof expected !== "object") return Object.is(actual, expected);
-	if (Array.isArray(expected)) return Array.isArray(actual) && actual.length === expected.length && expected.every((e, i) => matches(actual[i], e));
-	return actual !== null && typeof actual === "object" && Object.entries(expected).every(([k, v]) => matches(actual[k], v));
+	if (Array.isArray(expected))
+		return (
+			Array.isArray(actual) && actual.length === expected.length && expected.every((e, i) => matches(actual[i], e))
+		);
+	return (
+		actual !== null && typeof actual === "object" && Object.entries(expected).every(([k, v]) => matches(actual[k], v))
+	);
 }
 
 /**
@@ -68,7 +73,12 @@ export function matches(actual, expected) {
 export async function simulate(target, { cases: casesPath = "", pack = "" } = {}) {
 	const dir = resolve(target);
 	const report = await validate(dir, { files: true });
-	const out = { ok: false, plugin: report.plugin, problems: report.problems.map((p) => `${p.path} [${p.code}] ${p.message}`), cases: [] };
+	const out = {
+		ok: false,
+		plugin: report.plugin,
+		problems: report.problems.map((p) => `${p.path} [${p.code}] ${p.message}`),
+		cases: [],
+	};
 	if (!report.ok) return out;
 
 	const script = await readCases(casesPath ? resolve(casesPath) : join(dir, "sim", "cases.json"));
@@ -100,7 +110,10 @@ export async function simulate(target, { cases: casesPath = "", pack = "" } = {}
 		const rec = host.loaded.get(id);
 		if (view.state !== "enabled" || rec?.error) out.problems.push(`load: ${rec?.error ?? view.error ?? view.state}`);
 		for (const a of view.contributes?.actions ?? []) {
-			if (!rec?.actions.has(a.action)) out.problems.push(`contributes.actions: 「${a.id}」 names action ${a.action}, which activate() never registers`);
+			if (!rec?.actions.has(a.action))
+				out.problems.push(
+					`contributes.actions: 「${a.id}」 names action ${a.action}, which activate() never registers`,
+				);
 		}
 		if (out.problems.length) return out;
 
@@ -113,12 +126,18 @@ export async function simulate(target, { cases: casesPath = "", pack = "" } = {}
 			try {
 				const result = await runCase(host, id, c, { tools, states, proposal: () => `sim-proposal-${++proposals}` });
 				const made = calls.slice(before).map((x) => x.call);
-				if (c.expectError !== undefined) throw new Error(`expected an error matching ${c.expectError}, got ${JSON.stringify(result)}`);
-				if (c.expect !== undefined && !matches(result, c.expect)) throw new Error(`result ${JSON.stringify(result)} does not match ${JSON.stringify(c.expect)}`);
-				if (c.calls !== undefined && !matches(made, c.calls)) throw new Error(`daemon calls ${JSON.stringify(made)}, expected ${JSON.stringify(c.calls)}`);
+				if (c.expectError !== undefined)
+					throw new Error(`expected an error matching ${c.expectError}, got ${JSON.stringify(result)}`);
+				if (c.expect !== undefined && !matches(result, c.expect))
+					throw new Error(`result ${JSON.stringify(result)} does not match ${JSON.stringify(c.expect)}`);
+				if (c.calls !== undefined && !matches(made, c.calls))
+					throw new Error(`daemon calls ${JSON.stringify(made)}, expected ${JSON.stringify(c.calls)}`);
 				out.cases.push({ name, ok: true, result });
 			} catch (e) {
-				const expected = c.expectError !== undefined && new RegExp(c.expectError).test(e.message) && !e.message.startsWith("expected an error");
+				const expected =
+					c.expectError !== undefined &&
+					new RegExp(c.expectError).test(e.message) &&
+					!e.message.startsWith("expected an error");
 				out.cases.push(expected ? { name, ok: true, error: e.message } : { name, ok: false, error: e.message });
 			}
 		}
@@ -146,7 +165,16 @@ async function readCases(path) {
 
 /** The plugin's Pi tools as the assistant loads them. */
 async function loadTools(host, root) {
-	const loader = new DefaultResourceLoader({ cwd: root, agentDir: root, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, extensionFactories: host.extensionFactories() });
+	const loader = new DefaultResourceLoader({
+		cwd: root,
+		agentDir: root,
+		noExtensions: true,
+		noSkills: true,
+		noPromptTemplates: true,
+		noThemes: true,
+		noContextFiles: true,
+		extensionFactories: host.extensionFactories(),
+	});
 	await loader.reload();
 	const tools = new Map();
 	for (const ext of loader.getExtensions().extensions) for (const [name, t] of ext.tools) tools.set(name, t.definition);
@@ -163,14 +191,22 @@ async function runCase(host, id, c, { tools, states, proposal }) {
 	if (c.tool) {
 		const tool = tools.get(`${id}__${c.tool}`);
 		if (!tool) throw new Error(`no tool ${c.tool}; registered: ${[...tools.keys()].join(", ") || "none"}`);
-		const r = await tool.execute("sim", c.params ?? {}, undefined, undefined, { sessionManager: { getSessionId: () => "sim" } });
+		const r = await tool.execute("sim", c.params ?? {}, undefined, undefined, {
+			sessionManager: { getSessionId: () => "sim" },
+		});
 		return { text: (r.content ?? []).map((x) => x.text ?? "").join(""), details: r.details };
 	}
 	const view = c.view ?? "";
 	const declared = host.loaded.get(id).manifest.contributes.actions.find((a) => a.id === c.action);
-	if (declared?.write && !c.approve) return { proposal: { actionId: c.action, args: c.args ?? {}, summary: declared.title } };
+	if (declared?.write && !c.approve)
+		return { proposal: { actionId: c.action, args: c.args ?? {}, summary: declared.title } };
 	const state = c.state ?? states[view] ?? {};
-	const r = await host.bridgeAction(id, c.action, { args: c.args ?? {}, state, viewId: view, ...(c.approve ? { approved: proposal() } : {}) });
+	const r = await host.bridgeAction(id, c.action, {
+		args: c.args ?? {},
+		state,
+		viewId: view,
+		...(c.approve ? { approved: proposal() } : {}),
+	});
 	if (r.statePatch) {
 		const next = { ...state };
 		for (const [k, v] of Object.entries(r.statePatch.patch ?? {})) v === null ? delete next[k] : (next[k] = v);
@@ -184,13 +220,19 @@ async function packPackage(dir, dest, report) {
 	const outDir = isAbsolute(dest) ? dest : resolve(dest);
 	await mkdir(outDir, { recursive: true });
 	try {
-		const { stdout } = await promisify(execFile)("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", outDir], { cwd: dir });
+		const { stdout } = await promisify(execFile)(
+			"npm",
+			["pack", "--ignore-scripts", "--json", "--pack-destination", outDir],
+			{ cwd: dir },
+		);
 		// npm 10 and 11 print an array, npm 12 an object keyed by package name.
 		const parsed = JSON.parse(stdout);
 		const info = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
 		const files = new Set(info.files.map((f) => f.path));
 		const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
-		const entries = (pkg.coursive?.runtime ?? []).filter((r) => !r.optional).map((r) => String(r.entry).replace(/^\.\//, ""));
+		const entries = (pkg.coursive?.runtime ?? [])
+			.filter((r) => !r.optional)
+			.map((r) => String(r.entry).replace(/^\.\//, ""));
 		const missing = entries.filter((e) => !files.has(e));
 		if (missing.length) return { error: `${info.filename} is missing ${missing.join(", ")}; add them to "files"` };
 		return { file: join(outDir, info.filename), files: [...files].sort(), plugin: report.plugin.id };

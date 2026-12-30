@@ -12,8 +12,23 @@ export const PERMISSIONS = {
 	network: "访问网络",
 	folder: "读写你选择的文件夹",
 };
-export const CATEGORIES = { notes: "笔记", visualize: "可视化", review: "复习", programming: "编程", connector: "连接器", tutor: "学习方式", assignment: "作业" };
-export const SURFACES = ["note.toolbar", "lecture.menu", "course.menu", "schedule.item", "assignment.actions", "composer.plus"];
+export const CATEGORIES = {
+	notes: "笔记",
+	visualize: "可视化",
+	review: "复习",
+	programming: "编程",
+	connector: "连接器",
+	tutor: "学习方式",
+	assignment: "作业",
+};
+export const SURFACES = [
+	"note.toolbar",
+	"lecture.menu",
+	"course.menu",
+	"schedule.item",
+	"assignment.actions",
+	"composer.plus",
+];
 export const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 export const PRIVATE = 0o600;
 export const ID = /^[a-z][a-z0-9-]{1,31}$/;

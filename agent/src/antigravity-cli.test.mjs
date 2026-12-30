@@ -135,9 +135,7 @@ test("registerAntigravityCliProvider integrates with ModelRuntime for streaming,
 
 	// 2. Friendly Chinese auth error mapping
 	const errRes = await runtime.completeSimple(model, {
-		messages: [
-			{ role: "user", content: [{ type: "text", text: "TRIGGER_AUTH_ERROR" }], timestamp: Date.now() },
-		],
+		messages: [{ role: "user", content: [{ type: "text", text: "TRIGGER_AUTH_ERROR" }], timestamp: Date.now() }],
 	});
 	assert.equal(errRes.stopReason, "error");
 	assert.match(errRes.errorMessage, /尚未登录/);
@@ -210,15 +208,7 @@ test("the child receives sandbox and deny rules with only provider environment",
 	const probe = JSON.parse(await readFile(cli + ".probe", "utf8"));
 	for (const flag of ["--sandbox", "--disable-slash-commands"]) assert.ok(probe.args.includes(flag));
 	const config = JSON.parse(probe.args[probe.args.indexOf("--settings") + 1]);
-	for (const action of [
-		"read_file",
-		"write_file",
-		"read_url",
-		"execute_url",
-		"command",
-		"unsandboxed",
-		"mcp",
-	])
+	for (const action of ["read_file", "write_file", "read_url", "execute_url", "command", "unsandboxed", "mcp"])
 		assert.ok(config.permissions.deny.includes(action + "(*)"));
 	for (const key of ["DBUS_SESSION_BUS_ADDRESS", "XDG_DATA_HOME", "COURSIVE_TOKEN", "AGY_PATH"])
 		assert.ok(!probe.env.includes(key));
@@ -231,10 +221,7 @@ test("the child receives sandbox and deny rules with only provider environment",
 });
 
 test("an immediate abort never starts the CLI", async (t) => {
-	const { turn, cli } = await fixture(
-		t,
-		'require("node:fs").writeFileSync(process.argv[1]+".started","yes")',
-	);
+	const { turn, cli } = await fixture(t, 'require("node:fs").writeFileSync(process.argv[1]+".started","yes")');
 	const control = new AbortController();
 	const done = turn({ signal: control.signal });
 	control.abort();
@@ -316,9 +303,7 @@ test("cold discovery returns before the model probe and validates and expires th
 		saved = JSON.parse(await readFile(cache, "utf8"));
 	await writeFile(
 		cli,
-		"#!" +
-			process.execPath +
-			'\nrequire("node:fs").appendFileSync(process.argv[1]+".calls","x");process.exitCode=1',
+		"#!" + process.execPath + '\nrequire("node:fs").appendFileSync(process.argv[1]+".calls","x");process.exitCode=1',
 	);
 	for (const patch of [{ name: 7 }, { cost: { input: "free" } }, { contextWindow: -1 }]) {
 		await writeFile(cache, JSON.stringify({ ...saved, models: [{ ...saved.models[0], ...patch }] }));
@@ -333,20 +318,27 @@ test("cold discovery returns before the model probe and validates and expires th
 	assert.equal(await readFile(cli + ".calls", "utf8"), calls);
 });
 
-test("a disappearing Darwin process group cannot mask a completed CLI auth error", {
-	skip: process.platform !== "darwin",
-}, async t => {
-	const { turn } = await fixture(t, `
+test(
+	"a disappearing Darwin process group cannot mask a completed CLI auth error",
+	{
+		skip: process.platform !== "darwin",
+	},
+	async (t) => {
+		const { turn } = await fixture(
+			t,
+			`
 		console.log(JSON.stringify({event:"result",result:{status:"ERROR",error:"authentication required"}}));
 		process.exitCode=1;
-	`);
-	// Simulate a group in its exit window. A non-destructive probe sees it gone.
-	const kill = process.kill.bind(process);
-	t.mock.method(process, "kill", (pid, signal) => {
-		if (pid < 0 && signal === "SIGTERM") throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
-		return kill(pid, signal);
-	});
-	const result = await turn();
-	assert.equal(result.stopReason, "error");
-	assert.match(result.errorMessage, /尚未登录/);
-});
+	`,
+		);
+		// Simulate a group in its exit window. A non-destructive probe sees it gone.
+		const kill = process.kill.bind(process);
+		t.mock.method(process, "kill", (pid, signal) => {
+			if (pid < 0 && signal === "SIGTERM") throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+			return kill(pid, signal);
+		});
+		const result = await turn();
+		assert.equal(result.stopReason, "error");
+		assert.match(result.errorMessage, /尚未登录/);
+	},
+);

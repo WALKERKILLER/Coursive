@@ -7,11 +7,7 @@ import '../theme/tokens.dart';
 
 /// One destination in the [GlassNavDock].
 class GlassNavItem {
-  const GlassNavItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-  });
+  const GlassNavItem({required this.icon, required this.selectedIcon, required this.label});
   final Widget icon, selectedIcon;
   final String label;
 }
@@ -78,24 +74,13 @@ class GlassNavDock extends StatelessWidget {
                   opacity: a,
                   child: ScaleTransition(
                     scale: Tween(begin: .92, end: 1.0).animate(a),
-                    alignment: AlignmentDirectional.centerStart.resolve(
-                      Directionality.of(context),
-                    ),
+                    alignment: AlignmentDirectional.centerStart.resolve(Directionality.of(context)),
                     child: child,
                   ),
                 ),
                 child: minimized && current != null
-                    ? _Collapsed(
-                        key: const ValueKey('dock-min'),
-                        item: current,
-                        onTap: onExpand,
-                      )
-                    : _Bar(
-                        key: const ValueKey('dock-bar'),
-                        items: items,
-                        selected: selected,
-                        onSelected: onSelected,
-                      ),
+                    ? _Collapsed(key: const ValueKey('dock-min'), item: current, onTap: onExpand)
+                    : _Bar(key: const ValueKey('dock-bar'), items: items, selected: selected, onSelected: onSelected),
               ),
             ),
           ),
@@ -132,9 +117,7 @@ class _Collapsed extends StatelessWidget {
             child: DecoratedBox(
               decoration: ShapeDecoration(
                 color: cs.secondaryContainer,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(GlassNavDock.lensRadius),
-                ),
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(GlassNavDock.lensRadius)),
               ),
               child: SizedBox(
                 height: GlassNavDock.height - 2 * GlassNavDock.inset,
@@ -144,10 +127,7 @@ class _Collapsed extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconTheme.merge(
-                        data: IconThemeData(
-                          color: cs.onSecondaryContainer,
-                          size: 24,
-                        ),
+                        data: IconThemeData(color: cs.onSecondaryContainer, size: 24),
                         child: item.selectedIcon,
                       ),
                       const SizedBox(width: Space.sm),
@@ -155,8 +135,7 @@ class _Collapsed extends StatelessWidget {
                         maxScaleFactor: 1.3,
                         child: Text(
                           item.label,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(color: cs.onSecondaryContainer),
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onSecondaryContainer),
                         ),
                       ),
                     ],
@@ -172,12 +151,7 @@ class _Collapsed extends StatelessWidget {
 }
 
 class _Bar extends StatefulWidget {
-  const _Bar({
-    super.key,
-    required this.items,
-    required this.selected,
-    required this.onSelected,
-  });
+  const _Bar({super.key, required this.items, required this.selected, required this.onSelected});
   final List<GlassNavItem> items;
   final int selected;
   final ValueChanged<int> onSelected;
@@ -188,15 +162,8 @@ class _Bar extends StatefulWidget {
 
 class _BarState extends State<_Bar> with TickerProviderStateMixin {
   // The lens's move between destinations, and its swell while held.
-  late final _move = AnimationController(
-    vsync: this,
-    duration: Motion.medium4,
-    value: 1,
-  );
-  late final _lift = AnimationController(
-    vsync: this,
-    duration: Motion.short4,
-  );
+  late final _move = AnimationController(vsync: this, duration: Motion.medium4, value: 1);
+  late final _lift = AnimationController(vsync: this, duration: Motion.short4);
 
   double _slot = 0, _width = 0;
 
@@ -225,9 +192,7 @@ class _BarState extends State<_Bar> with TickerProviderStateMixin {
   void _glide(double from, int to) {
     _from = from;
     _to = to;
-    MediaQuery.disableAnimationsOf(context)
-        ? _move.value = 1
-        : _move.forward(from: 0);
+    MediaQuery.disableAnimationsOf(context) ? _move.value = 1 : _move.forward(from: 0);
   }
 
   /// The lens's start and end edges, measured from the start of the row.
@@ -242,18 +207,12 @@ class _BarState extends State<_Bar> with TickerProviderStateMixin {
     // The leading edge runs ahead; the trailing one follows.
     final lead = Motion.emphasizedDecelerate.transform(_move.value);
     final trail = Motion.emphasized.transform(_move.value);
-    return b >= a
-        ? (a + (b - a) * trail, a + (b - a) * lead + w)
-        : (a + (b - a) * lead, a + (b - a) * trail + w);
+    return b >= a ? (a + (b - a) * trail, a + (b - a) * lead + w) : (a + (b - a) * lead, a + (b - a) * trail + w);
   }
 
-  double _fromStart(Offset local) =>
-      Directionality.of(context) == TextDirection.rtl
-      ? _width - local.dx
-      : local.dx;
+  double _fromStart(Offset local) => Directionality.of(context) == TextDirection.rtl ? _width - local.dx : local.dx;
 
-  int _slotAt(double x) =>
-      (x / _slot).floor().clamp(0, widget.items.length - 1);
+  int _slotAt(double x) => (x / _slot).floor().clamp(0, widget.items.length - 1);
 
   void _hold(Offset local) {
     if (_slot <= 0) return;
@@ -321,9 +280,7 @@ class _BarState extends State<_Bar> with TickerProviderStateMixin {
                         animation: Listenable.merge([_move, _lift]),
                         builder: (context, _) {
                           final (s, e) = _edges();
-                          final lift = Motion.emphasized.transform(
-                            _lift.value,
-                          );
+                          final lift = Motion.emphasized.transform(_lift.value);
                           return PositionedDirectional(
                             start: s,
                             width: e - s,
@@ -335,20 +292,14 @@ class _BarState extends State<_Bar> with TickerProviderStateMixin {
                                 key: const ValueKey('dock-lens'),
                                 decoration: ShapeDecoration(
                                   // Thinner while held, so what it passes over shows.
-                                  color: cs.secondaryContainer.withValues(
-                                    alpha: 1 - .28 * lift,
-                                  ),
+                                  color: cs.secondaryContainer.withValues(alpha: 1 - .28 * lift),
                                   shape: RoundedSuperellipseBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      GlassNavDock.lensRadius,
-                                    ),
+                                    borderRadius: BorderRadius.circular(GlassNavDock.lensRadius),
                                   ),
                                   shadows: [
                                     if (lift > 0)
                                       BoxShadow(
-                                        color: cs.shadow.withValues(
-                                          alpha: .16 * lift,
-                                        ),
+                                        color: cs.shadow.withValues(alpha: .16 * lift),
                                         blurRadius: 12,
                                         offset: const Offset(0, 2),
                                       ),
@@ -414,9 +365,7 @@ class _Destination extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        customBorder: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(GlassNavDock.lensRadius),
-        ),
+        customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(GlassNavDock.lensRadius)),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

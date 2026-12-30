@@ -62,8 +62,7 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,19 +82,15 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('zh'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('zh')];
 
   /// No description provided for @mdReference.
   ///
@@ -8322,13 +8316,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'{value}  {value2} · 第 {value3} 段 · {value4}音频 · 用时 {value5} 秒'**
-  String asrEventLine(
-    Object value,
-    Object value2,
-    Object value3,
-    Object value4,
-    Object value5,
-  );
+  String asrEventLine(Object value, Object value2, Object value3, Object value4, Object value5);
 
   /// No description provided for @commonConnectionOk.
   ///
@@ -8418,12 +8406,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'今天解析了 {files} 个文件。高优先级额度每天 {daily} 页，超出后排队变慢；单文件上限 {value}、{value2} 页。额度由本机按解析结果统计，以官网为准。'**
-  String mineruQuotaBody(
-    Object files,
-    Object daily,
-    Object value,
-    Object value2,
-  );
+  String mineruQuotaBody(Object files, Object daily, Object value, Object value2);
 
   /// No description provided for @mineruLiteBody.
   ///
@@ -9629,14 +9612,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'{value} {value2}:{value3} 导出{value4} · {value5} 个文件 · {value6}'**
-  String backupPreviewMeta(
-    Object value,
-    Object value2,
-    Object value3,
-    Object value4,
-    Object value5,
-    Object value6,
-  );
+  String backupPreviewMeta(Object value, Object value2, Object value3, Object value4, Object value5, Object value6);
 
   /// No description provided for @restoreNew.
   ///
@@ -11196,12 +11172,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'{year}年{month}月{day}日 周{value}'**
-  String dateYearMonthDayWeek(
-    Object year,
-    Object month,
-    Object day,
-    Object value,
-  );
+  String dateYearMonthDayWeek(Object year, Object month, Object day, Object value);
 
   /// No description provided for @scheduleDueDate.
   ///
@@ -12092,12 +12063,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'请为这节课（lecture_id {lectureId}）出 {count} 道{value}难度的选择题，保存为练习{value2}。'**
-  String promptCreateQuiz(
-    Object lectureId,
-    Object count,
-    Object value,
-    Object value2,
-  );
+  String promptCreateQuiz(Object lectureId, Object count, Object value, Object value2);
 
   /// No description provided for @quizCreateTitle.
   ///
@@ -13015,12 +12981,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'{month}月{day}日 {value}:{value2}'**
-  String dateMonthDayTime(
-    Object month,
-    Object day,
-    Object value,
-    Object value2,
-  );
+  String dateMonthDayTime(Object month, Object day, Object value, Object value2);
 
   /// No description provided for @assignmentGradedScore.
   ///
@@ -14310,12 +14271,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'本机 {files} 个文件（约 {mb} MB），远端 {remote} 个（约 {remoteMb} MB）。'**
-  String folderSyncPreview(
-    Object files,
-    Object mb,
-    Object remote,
-    Object remoteMb,
-  );
+  String folderSyncPreview(Object files, Object mb, Object remote, Object remoteMb);
 
   /// No description provided for @folderSyncVideo.
   ///
@@ -21626,8 +21582,7 @@ abstract class AppLocalizations {
   String get syncAccountRejected;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -21636,8 +21591,7 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

@@ -21,12 +21,9 @@ Widget fabricActions(BuildContext context, FabricBinding view) {
         }
       case 'seek':
         icon = Icons.play_circle_outline_rounded;
-        final clock = RegExp(r'^\[?(\d{1,2}:[0-5]\d(?::[0-5]\d)?)\]?(?:\s|$)')
-            .firstMatch(text);
+        final clock = RegExp(r'^\[?(\d{1,2}:[0-5]\d(?::[0-5]\d)?)\]?(?:\s|$)').firstMatch(text);
         if (clock != null && host.onSeek != null) {
-          final seconds = clock[1]!
-              .split(':')
-              .fold(0, (a, b) => a * 60 + int.parse(b));
+          final seconds = clock[1]!.split(':').fold(0, (a, b) => a * 60 + int.parse(b));
           action = () => host.onSeek!(seconds);
         }
       case 'open_source':
@@ -36,8 +33,7 @@ Widget fabricActions(BuildContext context, FabricBinding view) {
         // The ID is for the host; the reader sees the words after it.
         final rest = text.substring(head.length).trim();
         label = rest.isEmpty ? l10n.fabricOpenSource : rest;
-        if (RegExp(r'^[\w-]{1,12}$').hasMatch(id) &&
-            host.onFollowEvidence != null) {
+        if (RegExp(r'^[\w-]{1,12}$').hasMatch(id) && host.onFollowEvidence != null) {
           action = () => host.onFollowEvidence!(id);
         }
     }
@@ -45,8 +41,7 @@ Widget fabricActions(BuildContext context, FabricBinding view) {
       chips.add(
         ActionChip(
           visualDensity: VisualDensity.compact,
-          backgroundColor: Theme.of(context).colorScheme.onSurface
-              .withValues(alpha: .04),
+          backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: .04),
           avatar: Icon(icon, size: 18),
           label: Text(label, overflow: TextOverflow.ellipsis),
           onPressed: action,

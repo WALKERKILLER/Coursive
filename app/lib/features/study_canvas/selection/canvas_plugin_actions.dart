@@ -11,11 +11,7 @@ import 'canvas_action_registry.dart';
 import '../scope/canvas_ports.dart';
 import '../model/study_document.dart';
 
-void registerPluginActions(
-  CanvasActionRegistry r,
-  StudyCard? card, {
-  StudyPluginObject? object,
-}) {
+void registerPluginActions(CanvasActionRegistry r, StudyCard? card, {StudyPluginObject? object}) {
   final scope = r.scope;
   final slots = scope.context.read<UiSlotRegistry?>();
   final store = scope.context.read<PluginStore?>();
@@ -30,9 +26,7 @@ void registerPluginActions(
         final id = slot.pluginId;
         final overlay = target == 'canvas.overlay';
         final name = store?.byId(id)?['title'] ?? id;
-        bool current() =>
-            slots.current(slot) &&
-            (store == null || store.byId(id)?['state'] == 'enabled');
+        bool current() => slots.current(slot) && (store == null || store.byId(id)?['state'] == 'enabled');
         if (!current()) continue;
         final action = CanvasAction(
           slot.registrationKey,
@@ -69,12 +63,7 @@ void registerPluginActions(
     }
   }
   for (final o in object == null ? d.pluginObjects : [object]) {
-    void entry(
-      String verb,
-      String label,
-      IconData icon,
-      FutureOr<void> Function() run,
-    ) {
+    void entry(String verb, String label, IconData icon, FutureOr<void> Function() run) {
       r.register(
         CanvasAction(
           'canvas/$verb-${Uri.encodeComponent(o.id)}',
@@ -91,52 +80,29 @@ void registerPluginActions(
       'locate',
       l10n.studyCenterCard,
       Icons.center_focus_strong,
-      () => scope.viewport.flyTo(
-        scope.viewport.size.center(Offset.zero) - o.rect.center * d.zoom,
-        d.zoom,
-      ),
+      () => scope.viewport.flyTo(scope.viewport.size.center(Offset.zero) - o.rect.center * d.zoom, d.zoom),
     );
-    entry(
-      'download',
-      l10n.studyPluginObjectExport,
-      Icons.download,
-      () => scope.scene.exportPluginObject(o),
-    );
+    entry('download', l10n.studyPluginObjectExport, Icons.download, () => scope.scene.exportPluginObject(o));
     if (o.mode == 'edit') {
       entry('rename', l10n.commonRename, Icons.edit_outlined, () async {
         final title = await scope.scene.askCardTitle(o.title);
-        if (title != null &&
-            r.selection.matches(scope, d) &&
-            d.pluginById(o.id) == o) {
+        if (title != null && r.selection.matches(scope, d) && d.pluginById(o.id) == o) {
           d.renamePluginObject(o, title);
         }
       });
     }
-    entry(
-      'remove',
-      object == null ? l10n.studyPluginObjectRemove : l10n.studyCardDelete,
-      Icons.delete_outline,
-      () {
-        d.removePluginObject(o.id);
-      },
-    );
+    entry('remove', object == null ? l10n.studyPluginObjectRemove : l10n.studyCardDelete, Icons.delete_outline, () {
+      d.removePluginObject(o.id);
+    });
   }
 }
 
-List<PopupMenuEntry<String>> pluginObjectMenu(
-  CanvasScope scope,
-  StudyPluginObject o,
-) {
+List<PopupMenuEntry<String>> pluginObjectMenu(CanvasScope scope, StudyPluginObject o) {
   final r = CanvasActionRegistry(scope);
   registerPluginActions(r, null, object: o);
   return [
-    for (final a in CanvasActionRegistry.menu(
-      r.actions,
-    ).values.expand((g) => g))
-      PopupMenuItem<String>(
-        onTap: () => unawaited(r.execute(a.id)),
-        child: Text(a.label),
-      ),
+    for (final a in CanvasActionRegistry.menu(r.actions).values.expand((g) => g))
+      PopupMenuItem<String>(onTap: () => unawaited(r.execute(a.id)), child: Text(a.label)),
   ];
 }
 
@@ -187,17 +153,10 @@ Future<void> _open(
   StudyCard? card,
   StudyPluginObject? object,
 ) async {
-  final scope = r.scope,
-      scene = scope.scene,
-      d = r.document,
-      id = slot.pluginId;
+  final scope = r.scope, scene = scope.scene, d = r.document, id = slot.pluginId;
   final revision = d.revision, edit = d.edit;
   bool current() =>
-      scope.mounted &&
-      scope.document == d &&
-      d.edit == edit &&
-      d.revision == revision &&
-      slots.current(slot);
+      scope.mounted && scope.document == d && d.edit == edit && d.revision == revision && slots.current(slot);
   final bounds = card?.rect ?? object?.rect;
   final data = slot.target == 'canvas.card.actions'
       ? <String, dynamic>{
@@ -205,14 +164,10 @@ Future<void> _open(
           'scope': scene.studyScope,
           'type': card?.type ?? object!.type,
           'title': card != null ? scene.cardHeader(card) : object!.title,
-          'text': (card?.contentText ?? object!.text).characters
-              .take(2000)
-              .toString(),
+          'text': (card?.contentText ?? object!.text).characters.take(2000).toString(),
           'edit': edit,
           'srs': (card?.srs ?? object?.srs)?.json(),
-          'sources': card == null
-              ? object!.anchors
-              : [for (final a in card.sources.take(32)) a.json()],
+          'sources': card == null ? object!.anchors : [for (final a in card.sources.take(32)) a.json()],
           'canvas_revision': d.pluginRevision,
         }
       : scene.pluginContext(id);
@@ -231,17 +186,11 @@ Future<void> _open(
               onFailure: () {
                 if (slots.current(slot)) slots.fail(id);
               },
-              inkPreview: bounds == null
-                  ? null
-                  : () => scene.inkPreview(bounds),
+              inkPreview: bounds == null ? null : () => scene.inkPreview(bounds),
               onPatch: (owner, patch) async {
                 if (!ctx.mounted || owner != id || !current()) return;
-                await d.runAction(
-                  () => scene.pluginPatch(owner, patch, current: current),
-                );
-                if (ctx.mounted &&
-                    d.edit != edit &&
-                    ModalRoute.isCurrentOf(ctx) == true) {
+                await d.runAction(() => scene.pluginPatch(owner, patch, current: current));
+                if (ctx.mounted && d.edit != edit && ModalRoute.isCurrentOf(ctx) == true) {
                   Navigator.pop(ctx);
                 }
               },
@@ -261,12 +210,7 @@ Future<void> _open(
           },
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(l10n.commonClose),
-        ),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonClose))],
     ),
   );
 }

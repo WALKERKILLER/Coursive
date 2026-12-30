@@ -17,83 +17,20 @@ Map<String, String> get galleryCategories => {
 };
 
 Map<String, List<String>> get _copy => {
-  'exampleA': [
-    l10n.exampleAName,
-    l10n.exampleAAt,
-    l10n.exampleABefore,
-    l10n.exampleAAfter,
-    l10n.exampleAAccess,
-  ],
-  'exampleB': [
-    l10n.exampleBName,
-    l10n.exampleBAt,
-    l10n.exampleBBefore,
-    l10n.exampleBAfter,
-    l10n.exampleBAccess,
-  ],
-  'exampleC': [
-    l10n.exampleCName,
-    l10n.exampleCAt,
-    l10n.exampleCBefore,
-    l10n.exampleCAfter,
-    l10n.exampleCAccess,
-  ],
-  'exampleD': [
-    l10n.exampleDName,
-    l10n.exampleDAt,
-    l10n.exampleDBefore,
-    l10n.exampleDAfter,
-    l10n.exampleDAccess,
-  ],
-  'exampleE': [
-    l10n.exampleEName,
-    l10n.exampleEAt,
-    l10n.exampleEBefore,
-    l10n.exampleEAfter,
-    l10n.exampleEAccess,
-  ],
-  'exampleF': [
-    l10n.exampleFName,
-    l10n.exampleFAt,
-    l10n.exampleFBefore,
-    l10n.exampleFAfter,
-    l10n.exampleFAccess,
-  ],
-  'exampleG': [
-    l10n.exampleGName,
-    l10n.exampleGAt,
-    l10n.exampleGBefore,
-    l10n.exampleGAfter,
-    l10n.exampleGAccess,
-  ],
-  'exampleH': [
-    l10n.exampleHName,
-    l10n.exampleHAt,
-    l10n.exampleHBefore,
-    l10n.exampleHAfter,
-    l10n.exampleHAccess,
-  ],
-  'exampleI': [
-    l10n.exampleIName,
-    l10n.exampleIAt,
-    l10n.exampleIBefore,
-    l10n.exampleIAfter,
-    l10n.exampleIAccess,
-  ],
-  'exampleJ': [
-    l10n.exampleJName,
-    l10n.exampleJAt,
-    l10n.exampleJBefore,
-    l10n.exampleJAfter,
-    l10n.exampleJAccess,
-  ],
+  'exampleA': [l10n.exampleAName, l10n.exampleAAt, l10n.exampleABefore, l10n.exampleAAfter, l10n.exampleAAccess],
+  'exampleB': [l10n.exampleBName, l10n.exampleBAt, l10n.exampleBBefore, l10n.exampleBAfter, l10n.exampleBAccess],
+  'exampleC': [l10n.exampleCName, l10n.exampleCAt, l10n.exampleCBefore, l10n.exampleCAfter, l10n.exampleCAccess],
+  'exampleD': [l10n.exampleDName, l10n.exampleDAt, l10n.exampleDBefore, l10n.exampleDAfter, l10n.exampleDAccess],
+  'exampleE': [l10n.exampleEName, l10n.exampleEAt, l10n.exampleEBefore, l10n.exampleEAfter, l10n.exampleEAccess],
+  'exampleF': [l10n.exampleFName, l10n.exampleFAt, l10n.exampleFBefore, l10n.exampleFAfter, l10n.exampleFAccess],
+  'exampleG': [l10n.exampleGName, l10n.exampleGAt, l10n.exampleGBefore, l10n.exampleGAfter, l10n.exampleGAccess],
+  'exampleH': [l10n.exampleHName, l10n.exampleHAt, l10n.exampleHBefore, l10n.exampleHAfter, l10n.exampleHAccess],
+  'exampleI': [l10n.exampleIName, l10n.exampleIAt, l10n.exampleIBefore, l10n.exampleIAfter, l10n.exampleIAccess],
+  'exampleJ': [l10n.exampleJName, l10n.exampleJAt, l10n.exampleJBefore, l10n.exampleJAfter, l10n.exampleJAccess],
 };
 
 Future<List<Map>> loadPluginExamples() async {
-  final raw = await rootBundle.loadString(
-    'assets/plugin_previews/index.json',
-    cache: false,
-  );
+  final raw = await rootBundle.loadString('assets/plugin_previews/index.json', cache: false);
   return List<Map>.from(jsonDecode(raw) as Iterable<Object?>);
 }
 
@@ -132,11 +69,8 @@ class _Gallery extends State<PluginGallery> {
     final blocked =
         (source && listing != null && listing['available'] != true) ||
         listing?['available'] == false ||
-        listing == null &&
-            item['native'] == true &&
-            Theme.of(context).platform == TargetPlatform.iOS;
-    final available =
-        listing != null && !blocked && listing["installedOnly"] != true;
+        listing == null && item['native'] == true && Theme.of(context).platform == TargetPlatform.iOS;
+    final available = listing != null && !blocked && listing["installedOnly"] != true;
     final status = installed
         ? l10n.commonInstalled
         : blocked
@@ -148,9 +82,7 @@ class _Gallery extends State<PluginGallery> {
         ? (installed ? l10n.commonInstalled : l10n.galleryOnly)
         : listing['installedOnly'] == true
         ? l10n.galleryAdded
-        : ('${listing['source']}'.startsWith('bundled:')
-              ? l10n.galleryBundle
-              : l10n.galleryVerified);
+        : ('${listing['source']}'.startsWith('bundled:') ? l10n.galleryBundle : l10n.galleryVerified);
     final platform = blocked
         ? l10n.galleryUnsupported
         : available || installed
@@ -167,12 +99,7 @@ class _Gallery extends State<PluginGallery> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: tt.labelLarge?.copyWith(
-                  color: Theme.of(c).colorScheme.primary,
-                ),
-              ),
+              Text(title, style: tt.labelLarge?.copyWith(color: Theme.of(c).colorScheme.primary)),
               SelectableText(value),
             ],
           ),
@@ -192,27 +119,15 @@ class _Gallery extends State<PluginGallery> {
                   field(l10n.galleryBefore, copy[2]),
                   field(l10n.galleryAfter, copy[3]),
                   field(l10n.pluginsPermissions, copy[4]),
-                  field(
-                    l10n.galleryTree,
-                    [
-                      id,
-                      ...(item['files'] as List).map((v) => '  └ $v'),
-                    ].join('\n'),
-                  ),
-                  field(
-                    l10n.galleryConfig,
-                    const JsonEncoder.withIndent('  ').convert(item['config']),
-                  ),
+                  field(l10n.galleryTree, [id, ...(item['files'] as List).map((v) => '  └ $v')].join('\n')),
+                  field(l10n.galleryConfig, const JsonEncoder.withIndent('  ').convert(item['config'])),
                   Text(l10n.galleryLocal, style: tt.bodySmall),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(MaterialLocalizations.of(c).closeButtonLabel),
-            ),
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(MaterialLocalizations.of(c).closeButtonLabel)),
             if (available && !installed)
               FilledButton(
                 onPressed: () {
@@ -229,9 +144,7 @@ class _Gallery extends State<PluginGallery> {
       key: ValueKey('example/$id'),
       onTap: open,
       title: Text(copy.first),
-      subtitle: Text(
-        '${galleryCategories[item["kind"]] ?? l10n.galleryUnknown} · $status',
-      ),
+      subtitle: Text('${galleryCategories[item["kind"]] ?? l10n.galleryUnknown} · $status'),
       trailing: const Icon(Icons.chevron_right),
     );
   }
@@ -254,11 +167,7 @@ class _Gallery extends State<PluginGallery> {
             onChanged: (v) => setState(() => _compare.value = v),
           ),
           for (final item in entries)
-            tile(
-              item,
-              labels[item['copyKey']] ??
-                  ['${item['id']}', ...List.filled(4, l10n.galleryUnknown)],
-            ),
+            tile(item, labels[item['copyKey']] ?? ['${item['id']}', ...List.filled(4, l10n.galleryUnknown)]),
         ],
       );
     },

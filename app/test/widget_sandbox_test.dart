@@ -26,12 +26,13 @@ void main() {
   test('linked HTML and SVG elements survive sanitization with local-only diagnostics', () {
     final page = widgetPage(
       '<span data-focus="v">v</span><svg><circle data-focus="v" r="5"/></svg>',
-      '{}', widgetColors(const ColorScheme.light()),
+      '{}',
+      widgetColors(const ColorScheme.light()),
     );
     expect('data-focus=&quot;v&quot;'.allMatches(page).length, 2);
-    expect(page,contains('window.onerror'));
-    expect(page,contains('scrollWidth'));
-    expect(page,isNot(contains('allow-same-origin')));
+    expect(page, contains('window.onerror'));
+    expect(page, contains('scrollWidth'));
+    expect(page, isNot(contains('allow-same-origin')));
   });
 
   test('offline pages isolate user scripts, state and each activation', () {
@@ -48,10 +49,7 @@ if (saved) coursive.jump('coursive://seek?t=3');
     expect(html, isNot(page()));
     expect(html, contains("default-src 'none'"));
     expect(html, contains("script-src 'nonce-"));
-    expect(
-      html,
-      contains("script-src 'unsafe-inline'; script-src-attr 'none'"),
-    );
+    expect(html, contains("script-src 'unsafe-inline'; script-src-attr 'none'"));
     expect(html, contains('sandbox="allow-scripts"'));
     expect(html, isNot(contains('allow-same-origin')));
     expect(html, contains('transform-origin:0 0'));
@@ -60,17 +58,7 @@ if (saved) coursive.jump('coursive://seek?t=3');
     expect(html, contains('transform:scale(var(--view-scale,1))'));
     expect(html, isNot(contains('http://')));
     expect(html, isNot(contains('https://')));
-    expect(
-      theme.keys,
-      containsAll([
-        '--bg',
-        '--card',
-        '--card-border',
-        '--muted',
-        '--primary-fg',
-        '--chart-6',
-      ]),
-    );
+    expect(theme.keys, containsAll(['--bg', '--card', '--card-border', '--muted', '--primary-fg', '--chart-6']));
     for (final bad in [
       '<script src="https://example.invalid/x"></script>',
       '<script><!--</script>',
@@ -84,23 +72,14 @@ if (saved) coursive.jump('coursive://seek?t=3');
   });
 
   test('native vector output keeps local paint and removes active content', () {
-    final svg = cleanWidgetSvg(
-      '''<svg viewBox="0 0 50 50"><script>private()</script>
+    final svg = cleanWidgetSvg('''<svg viewBox="0 0 50 50"><script>private()</script>
       <foreignObject><p>secret</p></foreignObject>
       <image href="https://example.invalid/image" />
       <path d="M0 0L1 1" fill="url(#ink)" onclick="run()" stroke="url(//example.invalid/x)"/>
-      <text x="1">a &amp; b</text></svg>''',
-    );
+      <text x="1">a &amp; b</text></svg>''');
     expect(svg, contains('url(#ink)'));
     expect(svg, contains('viewBox'));
-    expect(
-      svg,
-      isNot(
-        matches(
-          RegExp('script|onclick|example.invalid|private|secret|foreignObject'),
-        ),
-      ),
-    );
+    expect(svg, isNot(matches(RegExp('script|onclick|example.invalid|private|secret|foreignObject'))));
     expect(() => cleanWidgetSvg('<!DOCTYPE svg><svg/>'), throwsFormatException);
   });
 
@@ -136,14 +115,7 @@ if (saved) coursive.jump('coursive://seek?t=3');
     final limit = jsonEncode({'a': '界' * 5458 + 'xx'});
     expect(utf8.encode(limit), hasLength(16384));
     expect(validWidgetState(limit), isTrue);
-    for (final state in [
-      '[]',
-      'null',
-      '{',
-      '$limit ',
-      '{"a":1e999}',
-      '{"x":${'[' * 40}0${']' * 40}}',
-    ]) {
+    for (final state in ['[]', 'null', '{', '$limit ', '{"a":1e999}', '{"x":${'[' * 40}0${']' * 40}}']) {
       expect(validWidgetState(state), isFalse);
     }
   });

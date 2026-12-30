@@ -42,7 +42,8 @@ test("shared fixtures validate the same way as the daemon", async () => {
 	}
 	const listed = new Set(index.cases.map((c) => c.file));
 	for (const e of await readdir(FIXTURES, { withFileTypes: true })) {
-		if (e.isFile() && e.name !== "cases.json") assert.ok(listed.has(e.name), `testdata/${e.name} is not listed in cases.json`);
+		if (e.isFile() && e.name !== "cases.json")
+			assert.ok(listed.has(e.name), `testdata/${e.name} is not listed in cases.json`);
 	}
 });
 
@@ -58,7 +59,10 @@ test("the schema and this validator agree on the closed sets", async () => {
 });
 
 test("a manifest with an unknown field names the field", async () => {
-	const pkg = { version: "1.0.0", coursive: { id: "demo", title: "演示", summary: "演示插件", api: "^3.0.0", engine: "^1.0.0" } };
+	const pkg = {
+		version: "1.0.0",
+		coursive: { id: "demo", title: "演示", summary: "演示插件", api: "^3.0.0", engine: "^1.0.0" },
+	};
 	const first = firstProblem(pkg);
 	assert.equal(first.code, "field-unknown");
 	assert.equal(first.path, "coursive.engine");
@@ -68,10 +72,21 @@ test("a manifest with an unknown field names the field", async () => {
 test("a v1 manifest is pointed at its v3 homes", () => {
 	const pkg = {
 		version: "1.0.0",
-		coursive: { id: "demo", title: "演示", summary: "演示插件", api: "^3.0.0", agent: "index.mjs", skills: ["skills"], views: ["checklist"] },
+		coursive: {
+			id: "demo",
+			title: "演示",
+			summary: "演示插件",
+			api: "^3.0.0",
+			agent: "index.mjs",
+			skills: ["skills"],
+			views: ["checklist"],
+		},
 	};
 	const hints = problems(pkg).filter((p) => p.code === "field-unknown");
-	assert.deepEqual(hints.map((p) => p.path), ["coursive.agent", "coursive.skills", "coursive.views"]);
+	assert.deepEqual(
+		hints.map((p) => p.path),
+		["coursive.agent", "coursive.skills", "coursive.views"],
+	);
 	for (const p of hints) assert.ok(p.hint.includes(V1_HOMES[p.path.slice("coursive.".length)]), p.hint);
 });
 
@@ -130,7 +145,8 @@ test("the host retains an exact 3.0 pin and refuses future API versions", async 
 
 test("only the original API pin follows compatible 3.x hosts", () => {
 	for (const host of ["3.0.0", "3.1.0", "3.2.0", "3.12.1"]) assert.ok(hostSupportsApi("3.0.0", host));
-	for (const host of ["2.9.9", "4.0.0", "3.02.0", "3.2", "invalid", null]) assert.equal(hostSupportsApi("3.0.0", host), false);
+	for (const host of ["2.9.9", "4.0.0", "3.02.0", "3.2", "invalid", null])
+		assert.equal(hostSupportsApi("3.0.0", host), false);
 	assert.equal(hostSupportsApi("3.1.0", "3.2.0"), false);
 	assert.equal(hostSupportsApi("^3.2.0", "3.1.0"), false);
 	assert.equal(hostSupportsApi("bad", "3.1.0"), false);

@@ -62,8 +62,7 @@ class _DiagnosticsState extends State<Diagnostics> {
     // One unavailable service must not hide the other preparation checks.
     Future<Map?> read(String path) async {
       try {
-        return await app.api.get(path).timeout(const Duration(seconds: 12))
-            as Map;
+        return await app.api.get(path).timeout(const Duration(seconds: 12)) as Map;
       } catch (_) {
         return null;
       }
@@ -81,9 +80,7 @@ class _DiagnosticsState extends State<Diagnostics> {
       _tools = results[0]?['media_tools'] as Map?;
       _pdfBackend = results[0]?['pdf_backend'] as String?;
       _runtime = results[1]?.cast<String, dynamic>();
-      _agentLog = [
-        for (final l in (results[2]?['logs'] as List?) ?? const []) '$l',
-      ];
+      _agentLog = [for (final l in (results[2]?['logs'] as List?) ?? const []) '$l'];
       _models = results[3];
       _asr = results[4];
       _loading = false;
@@ -110,30 +107,13 @@ class _DiagnosticsState extends State<Diagnostics> {
     final agentState = '${agent['state']}';
     final agentError = '${agent['error'] ?? ''}'.trim();
     return [
-      _Check(
-        Icons.dns_outlined,
-        l10n.diagDaemon,
-        switch (daemon.state) {
-          DaemonState.ready => l10n.diagDaemonDetail(
-            (h['version'] ?? '—') as Object,
-            daemon.port,
-          ),
-          DaemonState.failed => daemon.error ?? l10n.diagNotStarted,
-          _ => l10n.commonStarting,
-        },
-        ready
-            ? _Health.ok
-            : (daemon.state == DaemonState.failed
-                  ? _Health.attention
-                  : _Health.pending),
-      ),
+      _Check(Icons.dns_outlined, l10n.diagDaemon, switch (daemon.state) {
+        DaemonState.ready => l10n.diagDaemonDetail((h['version'] ?? '—') as Object, daemon.port),
+        DaemonState.failed => daemon.error ?? l10n.diagNotStarted,
+        _ => l10n.commonStarting,
+      }, ready ? _Health.ok : (daemon.state == DaemonState.failed ? _Health.attention : _Health.pending)),
       if (daemon.workspace != null)
-        _Check(
-          Icons.terminal_rounded,
-          l10n.diagWorkspace,
-          'Ubuntu 24.04 · proot',
-          _Health.ok,
-        ),
+        _Check(Icons.terminal_rounded, l10n.diagWorkspace, 'Ubuntu 24.04 · proot', _Health.ok),
       _mediaCheck(daemon, pdf: false),
       _mediaCheck(daemon, pdf: true),
       _Check(
@@ -144,13 +124,10 @@ class _DiagnosticsState extends State<Diagnostics> {
             : (_models!['selected'] == null
                   ? l10n.setupModelMissing
                   : '${l10n.setupModelConfigured}\n${(_models!['selected']['vision'] == true || _models!['vision_ready'] == true) ? l10n.setupVisionConfigured : l10n.setupVisionMissing}'),
-        _models == null
-            ? _Health.pending
-            : (_models!['selected'] != null ? _Health.ok : _Health.attention),
+        _models == null ? _Health.pending : (_models!['selected'] != null ? _Health.ok : _Health.attention),
         action: FilledButton.tonal(
           onPressed: () async {
-            await Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => const ModelsPage()));
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelsPage()));
             if (mounted) _load();
           },
           child: Text(l10n.setupConfigure),
@@ -159,12 +136,8 @@ class _DiagnosticsState extends State<Diagnostics> {
       _Check(
         Icons.record_voice_over_outlined,
         l10n.setupAsrTitle,
-        _asr == null
-            ? l10n.setupUnknown
-            : (_asrEnabled ? l10n.setupAsrConfigured : l10n.setupAsrMissing),
-        _asr == null
-            ? _Health.pending
-            : (_asrEnabled ? _Health.ok : _Health.attention),
+        _asr == null ? l10n.setupUnknown : (_asrEnabled ? l10n.setupAsrConfigured : l10n.setupAsrMissing),
+        _asr == null ? _Health.pending : (_asrEnabled ? _Health.ok : _Health.attention),
         action: FilledButton.tonal(
           onPressed: () => context.read<SettingsFocus>().value = 'transfer',
           child: Text(l10n.setupConfigure),
@@ -176,15 +149,11 @@ class _DiagnosticsState extends State<Diagnostics> {
         switch (agentState) {
           'ready' when _runtime?['engine'] == 'webkit' => 'WebKit',
           'ready' =>
-            node?['version'] != null
-                ? l10n.diagAgentRunningNode(node!['version'] as Object)
-                : l10n.commonRunning,
+            node?['version'] != null ? l10n.diagAgentRunningNode(node!['version'] as Object) : l10n.commonRunning,
           'starting' => l10n.commonStarting,
           _ => agentError.isNotEmpty ? agentError : l10n.diagAgentNotRunning,
         },
-        !ready || agentState == 'starting'
-            ? _Health.pending
-            : (agentState == 'ready' ? _Health.ok : _Health.attention),
+        !ready || agentState == 'starting' ? _Health.pending : (agentState == 'ready' ? _Health.ok : _Health.attention),
         action: ready && agentState != 'ready' && agentState != 'starting'
             ? FilledButton.tonal(
                 onPressed: () async {
@@ -198,26 +167,15 @@ class _DiagnosticsState extends State<Diagnostics> {
     ];
   }
 
-  bool get _asrEnabled => (_asr?['channels'] as List? ?? const [])
-      .whereType<Map>()
-      .any((c) => c['enabled'] == true);
+  bool get _asrEnabled => (_asr?['channels'] as List? ?? const []).whereType<Map>().any((c) => c['enabled'] == true);
 
   _Check _mediaCheck(DaemonService daemon, {required bool pdf}) {
     if (pdf && _pdfBackend == 'unsupported') {
-      return _Check(
-        Icons.picture_as_pdf_outlined,
-        l10n.setupPdfTitle,
-        l10n.setupPdfUnsupported,
-        _Health.attention,
-      );
+      return _Check(Icons.picture_as_pdf_outlined, l10n.setupPdfTitle, l10n.setupPdfUnsupported, _Health.attention);
     }
     final nativePdf = pdf && const {'pdfkit', 'pdfium'}.contains(_pdfBackend);
-    final names = pdf
-        ? (nativePdf ? ['study_pdf'] : ['pdfinfo', 'pdftoppm', 'pdftotext'])
-        : ['ffmpeg', 'ffprobe'];
-    final known =
-        (!pdf || _pdfBackend != null) &&
-        names.every((name) => _tools?[name] is bool);
+    final names = pdf ? (nativePdf ? ['study_pdf'] : ['pdfinfo', 'pdftoppm', 'pdftotext']) : ['ffmpeg', 'ffprobe'];
+    final known = (!pdf || _pdfBackend != null) && names.every((name) => _tools?[name] is bool);
     final missing = names.where((name) => _tools?[name] != true).toList();
     return _Check(
       pdf ? Icons.picture_as_pdf_outlined : Icons.graphic_eq_rounded,
@@ -238,14 +196,8 @@ class _DiagnosticsState extends State<Diagnostics> {
           ? null
           : daemon.workspace != null
           ? (pdf
-                ? WorkspacePDFButton(
-                    workspace: daemon.workspace!,
-                    onDone: _load,
-                  )
-                : WorkspaceFFmpegButton(
-                    workspace: daemon.workspace!,
-                    onDone: _load,
-                  ))
+                ? WorkspacePDFButton(workspace: daemon.workspace!, onDone: _load)
+                : WorkspaceFFmpegButton(workspace: daemon.workspace!, onDone: _load))
           : TextButton(
               onPressed: () => showMediaToolsHelp(context, pdf: pdf),
               child: Text(l10n.setupInstallHelp),
@@ -256,8 +208,7 @@ class _DiagnosticsState extends State<Diagnostics> {
   String _report(AppState app, DaemonService daemon, List<_Check> checks) => [
     'Coursive ${app.health['version'] ?? ''} · $_platform',
     for (final c in checks) l10n.diagReportLine(c.title, c.detail),
-    if ('${app.health['library'] ?? ''}'.isNotEmpty)
-      l10n.diagReportLibrary(app.health['library'] as Object),
+    if ('${app.health['library'] ?? ''}'.isNotEmpty) l10n.diagReportLibrary(app.health['library'] as Object),
   ].join('\n');
 
   @override
@@ -285,9 +236,7 @@ class _DiagnosticsState extends State<Diagnostics> {
           subtitle:
               'Coursive ${app.health['version'] ?? ''} · $_platform${daemon.workspace != null ? l10n.diagWorkspaceSuffix : ''}',
           onCopy: () {
-            Clipboard.setData(
-              ClipboardData(text: _report(app, daemon, checks)),
-            );
+            Clipboard.setData(ClipboardData(text: _report(app, daemon, checks)));
             showToast(context, l10n.diagCopied, kind: ToastKind.success);
           },
         ),
@@ -302,17 +251,8 @@ class _DiagnosticsState extends State<Diagnostics> {
         _Heading(l10n.diagLogs),
         _Segmented(
           children: [
-            _LogTile(
-              icon: Icons.receipt_long_outlined,
-              title: l10n.diagDaemonLog,
-              lines: daemon.log,
-            ),
-            _LogTile(
-              icon: Icons.smart_toy_outlined,
-              title: l10n.diagAgentLog,
-              lines: _agentLog,
-              onOpen: _load,
-            ),
+            _LogTile(icon: Icons.receipt_long_outlined, title: l10n.diagDaemonLog, lines: daemon.log),
+            _LogTile(icon: Icons.smart_toy_outlined, title: l10n.diagAgentLog, lines: _agentLog, onOpen: _load),
           ],
         ),
         _Heading(l10n.diagMaintenance),
@@ -322,10 +262,7 @@ class _DiagnosticsState extends State<Diagnostics> {
               leading: Icons.restart_alt_rounded,
               title: l10n.diagRestart,
               subtitle: l10n.diagRestartHint,
-              trailing: OutlinedButton(
-                onPressed: daemon.restart,
-                child: Text(l10n.diagRestartAction),
-              ),
+              trailing: OutlinedButton(onPressed: daemon.restart, child: Text(l10n.diagRestartAction)),
             ),
           ],
         ),
@@ -336,12 +273,7 @@ class _DiagnosticsState extends State<Diagnostics> {
 
 /// The overall verdict, in words rather than a dashboard.
 class _Summary extends StatelessWidget {
-  const _Summary({
-    required this.checks,
-    required this.loading,
-    required this.subtitle,
-    required this.onCopy,
-  });
+  const _Summary({required this.checks, required this.loading, required this.subtitle, required this.onCopy});
   final List<_Check> checks;
   final bool loading;
   final String subtitle;
@@ -354,12 +286,7 @@ class _Summary extends StatelessWidget {
     final issues = checks.where((c) => c.health == _Health.attention).length;
     final pending = checks.any((c) => c.health == _Health.pending);
     final (title, icon, bg, fg) = issues > 0
-        ? (
-            l10n.diagIssues(issues),
-            Icons.priority_high_rounded,
-            cs.errorContainer,
-            cs.onErrorContainer,
-          )
+        ? (l10n.diagIssues(issues), Icons.priority_high_rounded, cs.errorContainer, cs.onErrorContainer)
         : pending
         ? (
             loading ? l10n.commonChecking : l10n.setupUnknown,
@@ -367,12 +294,7 @@ class _Summary extends StatelessWidget {
             cs.surfaceContainerHighest,
             cs.onSurfaceVariant,
           )
-        : (
-            l10n.diagAllGood,
-            Icons.check_rounded,
-            cs.primaryContainer,
-            cs.onPrimaryContainer,
-          );
+        : (l10n.diagAllGood, Icons.check_rounded, cs.primaryContainer, cs.onPrimaryContainer);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
       child: Row(
@@ -382,10 +304,7 @@ class _Summary extends StatelessWidget {
             curve: Motion.emphasized,
             width: 56,
             height: 56,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(Corners.lgIncreased),
-            ),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Corners.lgIncreased)),
             child: Icon(icon, color: fg, size: 28),
           ),
           const SizedBox(width: Space.lg),
@@ -395,10 +314,7 @@ class _Summary extends StatelessWidget {
               children: [
                 Text(title, style: tt.headlineSmall),
                 const SizedBox(height: Space.xxs),
-                Text(
-                  subtitle,
-                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                Text(subtitle, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               ],
             ),
           ),
@@ -421,17 +337,8 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.xl,
-        Space.lg,
-        Space.sm,
-      ),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: cs.onSurfaceVariant),
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.sm),
+      child: Text(text, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
     );
   }
 }
@@ -445,8 +352,7 @@ class _Segmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const outer = Radius.circular(Corners.lgIncreased),
-        inner = Radius.circular(Corners.xs);
+    const outer = Radius.circular(Corners.lgIncreased), inner = Radius.circular(Corners.xs);
     return Column(
       children: [
         for (final (i, c) in children.indexed) ...[
@@ -492,10 +398,7 @@ class _Tile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg,
-          vertical: Space.md,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -508,11 +411,7 @@ class _Tile extends StatelessWidget {
                     color: cs.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(Corners.md),
                   ),
-                  child: Icon(
-                    leading,
-                    size: 20,
-                    color: leadingColor ?? cs.onSurfaceVariant,
-                  ),
+                  child: Icon(leading, size: 20, color: leadingColor ?? cs.onSurfaceVariant),
                 ),
                 const SizedBox(width: Space.lg),
                 Expanded(
@@ -522,28 +421,17 @@ class _Tile extends StatelessWidget {
                       Text(title, style: tt.titleSmall),
                       if (subtitle != null && subtitle!.isNotEmpty) ...[
                         const SizedBox(height: Space.xxs),
-                        Text(
-                          subtitle!,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(subtitle!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                       ],
                     ],
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: Space.md),
-                  trailing!,
-                ],
+                if (trailing != null) ...[const SizedBox(width: Space.md), trailing!],
               ],
             ),
             if (below != null)
               Padding(
-                padding: const EdgeInsets.only(
-                  left: 40 + Space.lg,
-                  top: Space.sm,
-                ),
+                padding: const EdgeInsets.only(left: 40 + Space.lg, top: Space.sm),
                 child: below!,
               ),
           ],
@@ -566,12 +454,7 @@ class _CheckTile extends StatelessWidget {
       title: c.title,
       subtitle: c.detail,
       trailing: _StatusPill(c.health),
-      below: c.action == null
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: c.action!,
-            ),
+      below: c.action == null ? null : Align(alignment: AlignmentDirectional.centerStart, child: c.action!),
     );
   }
 }
@@ -599,9 +482,8 @@ class _StatusPill extends StatelessWidget {
         const SizedBox(width: Space.sm),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: health == _Health.attention ? cs.error : cs.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: health == _Health.attention ? cs.error : cs.onSurfaceVariant),
         ),
       ],
     );
@@ -627,11 +509,7 @@ class _PathTile extends StatelessWidget {
             icon: const Icon(Icons.content_copy_outlined, size: 20),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: path));
-              showToast(
-                context,
-                l10n.commonPathCopied,
-                kind: ToastKind.success,
-              );
+              showToast(context, l10n.commonPathCopied, kind: ToastKind.success);
             },
           ),
           if (canOpenFolders)
@@ -648,12 +526,7 @@ class _PathTile extends StatelessWidget {
 
 /// A log's last lines as a preview; opens the whole log.
 class _LogTile extends StatelessWidget {
-  const _LogTile({
-    required this.icon,
-    required this.title,
-    required this.lines,
-    this.onOpen,
-  });
+  const _LogTile({required this.icon, required this.title, required this.lines, this.onOpen});
   final IconData icon;
   final String title;
   final List<String> lines;
@@ -666,9 +539,7 @@ class _LogTile extends StatelessWidget {
     return _Tile(
       leading: icon,
       title: title,
-      subtitle: lines.isEmpty
-          ? l10n.diagLogEmpty
-          : l10n.diagLogLines(lines.length),
+      subtitle: lines.isEmpty ? l10n.diagLogEmpty : l10n.diagLogLines(lines.length),
       trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
       onTap: () {
         onOpen?.call();
@@ -677,10 +548,7 @@ class _LogTile extends StatelessWidget {
       below: tail.isEmpty
           ? null
           : Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.md,
-                vertical: Space.sm,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
               decoration: BoxDecoration(
                 color: cs.surfaceContainerLowest,
                 borderRadius: BorderRadius.circular(Corners.sm),
@@ -688,13 +556,7 @@ class _LogTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final l in tail)
-                    Text(
-                      l,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _mono(context, l),
-                    ),
+                  for (final l in tail) Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: _mono(context, l)),
                 ],
               ),
             ),
@@ -702,10 +564,7 @@ class _LogTile extends StatelessWidget {
   }
 }
 
-bool _isError(String l) => RegExp(
-  r'\b(error|failed|panic|fatal)\b|错误|失败',
-  caseSensitive: false,
-).hasMatch(l);
+bool _isError(String l) => RegExp(r'\b(error|failed|panic|fatal)\b|错误|失败', caseSensitive: false).hasMatch(l);
 
 TextStyle _mono(BuildContext context, String line) {
   final cs = Theme.of(context).colorScheme;
@@ -719,11 +578,7 @@ TextStyle _mono(BuildContext context, String line) {
 
 /// The whole log, newest at the bottom: full screen on phones, a large
 /// dialog elsewhere.
-Future<void> showLogViewer(
-  BuildContext context,
-  String title,
-  List<String> lines,
-) {
+Future<void> showLogViewer(BuildContext context, String title, List<String> lines) {
   Widget body(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -731,12 +586,7 @@ Future<void> showLogViewer(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.xl,
-            Space.lg,
-            Space.sm,
-            Space.sm,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.sm, Space.sm),
           child: Row(
             children: [
               Expanded(
@@ -745,9 +595,7 @@ Future<void> showLogViewer(
                   children: [
                     Text(title, style: tt.titleLarge),
                     Text(
-                      lines.isEmpty
-                          ? l10n.diagLogEmpty
-                          : l10n.diagLogRecent(lines.length),
+                      lines.isEmpty ? l10n.diagLogEmpty : l10n.diagLogRecent(lines.length),
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -759,14 +607,8 @@ Future<void> showLogViewer(
                 onPressed: lines.isEmpty
                     ? null
                     : () {
-                        Clipboard.setData(
-                          ClipboardData(text: lines.join('\n')),
-                        );
-                        showToast(
-                          context,
-                          l10n.diagLogCopied,
-                          kind: ToastKind.success,
-                        );
+                        Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                        showToast(context, l10n.diagLogCopied, kind: ToastKind.success);
                       },
               ),
               IconButton(
@@ -787,12 +629,7 @@ Future<void> showLogViewer(
             clipBehavior: Clip.antiAlias,
             child: lines.isEmpty
                 ? Center(
-                    child: Text(
-                      l10n.diagLogNothing,
-                      style: tt.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
+                    child: Text(l10n.diagLogNothing, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                   )
                 : SelectionArea(
                     contextMenuBuilder: readingSelectionMenu,
@@ -815,21 +652,15 @@ Future<void> showLogViewer(
   if (context.isCompact) {
     return showDialog(
       context: context,
-      builder: (context) =>
-          Dialog.fullscreen(child: SafeArea(child: body(context))),
+      builder: (context) => Dialog.fullscreen(child: SafeArea(child: body(context))),
     );
   }
   return showDialog(
     context: context,
     builder: (context) => Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.xl)),
       clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 600),
-        child: body(context),
-      ),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760, maxHeight: 600), child: body(context)),
     ),
   );
 }

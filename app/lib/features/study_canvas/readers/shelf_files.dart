@@ -4,13 +4,7 @@ import '../../../theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 
 class ShelfFileFan extends StatefulWidget {
-  const ShelfFileFan({
-    super.key,
-    required this.label,
-    required this.files,
-    required this.onOpen,
-    required this.drag,
-  });
+  const ShelfFileFan({super.key, required this.label, required this.files, required this.onOpen, required this.drag});
   final String label;
   final List<Map> files;
   final VoidCallback onOpen;
@@ -33,8 +27,7 @@ class ShelfFileFanState extends State<ShelfFileFan> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      label:
-          '${widget.label} ${l10n.studyShelfFilesCount(widget.files.length)}',
+      label: '${widget.label} ${l10n.studyShelfFilesCount(widget.files.length)}',
       child: MouseRegion(
         onEnter: (_) => setState(() => _open = true),
         onExit: (_) => setState(() {
@@ -75,12 +68,7 @@ class ShelfFileFanState extends State<ShelfFileFan> {
                 ),
               ),
               const SizedBox(height: Space.sm),
-              Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: tt.labelLarge,
-              ),
+              Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelLarge),
               Text(
                 l10n.studyShelfFilesCount(widget.files.length),
                 style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
@@ -105,16 +93,8 @@ class ShelfFileTile extends StatelessWidget {
     final type = '${file['file_type']}'.toLowerCase();
     final (fill, ink) = switch (type) {
       'pdf' => (cs.tertiaryContainer, cs.onTertiaryContainer),
-      'png' ||
-      'jpg' ||
-      'jpeg' ||
-      'gif' ||
-      'webp' => (cs.secondaryContainer, cs.onSecondaryContainer),
-      'mp4' ||
-      'mov' ||
-      'm4v' ||
-      'webm' ||
-      'mkv' => (cs.primaryContainer, cs.onPrimaryContainer),
+      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' => (cs.secondaryContainer, cs.onSecondaryContainer),
+      'mp4' || 'mov' || 'm4v' || 'webm' || 'mkv' => (cs.primaryContainer, cs.onPrimaryContainer),
       _ => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
     };
     final dark = cs.brightness == Brightness.dark;
@@ -138,23 +118,13 @@ class ShelfFileTile extends StatelessWidget {
                   '${file['name']}',
                   maxLines: 3,
                   overflow: TextOverflow.fade,
-                  style: tt.labelSmall?.copyWith(
-                    fontSize: 9,
-                    height: 1.25,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  style: tt.labelSmall?.copyWith(fontSize: 9, height: 1.25, color: cs.onSurfaceVariant),
                 ),
               ),
               DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: fill,
-                  shape: const StadiumBorder(),
-                ),
+                decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   child: Text(
                     type.isEmpty ? '?' : type.toUpperCase(),
                     style: tt.labelSmall?.copyWith(
@@ -175,12 +145,7 @@ class ShelfFileTile extends StatelessWidget {
 }
 
 class _Sheet extends CustomPainter {
-  _Sheet({
-    required this.paper,
-    required this.edge,
-    required this.fold,
-    required this.dark,
-  });
+  _Sheet({required this.paper, required this.edge, required this.fold, required this.dark});
   final Color paper, edge, fold;
   final bool dark;
 
@@ -220,6 +185,5 @@ class _Sheet extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Sheet o) =>
-      o.paper != paper || o.edge != edge || o.fold != fold || o.dark != dark;
+  bool shouldRepaint(_Sheet o) => o.paper != paper || o.edge != edge || o.fold != fold || o.dark != dark;
 }

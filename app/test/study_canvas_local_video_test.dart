@@ -32,8 +32,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<UiPrefs>.value(value: prefs),
           Provider<CanvasVideoPlayerBuilder>.value(
-            value: ({required api, required lectureId, required prefs}) =>
-                _FailingPlayer(),
+            value: ({required api, required lectureId, required prefs}) => _FailingPlayer(),
           ),
         ],
         child: MaterialApp(

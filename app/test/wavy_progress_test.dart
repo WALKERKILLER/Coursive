@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('the wavy bar draws every share, indeterminate and mirrored', (
-    tester,
-  ) async {
+  testWidgets('the wavy bar draws every share, indeterminate and mirrored', (tester) async {
     for (final dir in TextDirection.values) {
       for (final v in [0.0, 0.05, 0.5, 0.97, 1.0, null]) {
         await tester.pumpWidget(

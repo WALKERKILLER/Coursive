@@ -47,7 +47,8 @@ import 'study_image_reader.dart';
 import 'study_pdf_ui.dart';
 import 'selection/study_widget_card.dart';
 
-class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse, StudyVideoReader {
+class MaterialReaderController extends MaterialReaderBase
+    with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse, StudyVideoReader {
   MaterialReaderController(super.canvasScope);
   @override
   StudyCard? focusedMaterial;
@@ -77,10 +78,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
   @override
   bool get inlinePDF =>
       widget.pdfLibraryRoot != null &&
-      (Platform.isMacOS ||
-          Platform.isWindows ||
-          MobilePlatform.mobile ||
-          widget.openCanvasPDF != DockPDF.open);
+      (Platform.isMacOS || Platform.isWindows || MobilePlatform.mobile || widget.openCanvasPDF != DockPDF.open);
   @override
   final pdfBodies = <String, GlobalKey<CanvasPdfState>>{};
   @override
@@ -90,15 +88,23 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
 
   @override
   Widget cardBody(StudyDocument d, StudyCard c) {
-    if(c.portal.isNotEmpty)return PortalCard(scope:canvasScope,card:c);
-    if (c.type=='video' && c.mediaRef!=null){
-      return Stack(fit:StackFit.expand,children:[
-        _cardContent(d,c),
-        Positioned(top:4,right:4,child:IconButton.filledTonal(
-          tooltip:l10n.mediaReconnect,icon:const Icon(Icons.link,size:17),
-          onPressed:()=>MediaReconnect(canvasScope,c).choose(),
-        )),
-      ]);
+    if (c.portal.isNotEmpty) return PortalCard(scope: canvasScope, card: c);
+    if (c.type == 'video' && c.mediaRef != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _cardContent(d, c),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: IconButton.filledTonal(
+              tooltip: l10n.mediaReconnect,
+              icon: const Icon(Icons.link, size: 17),
+              onPressed: () => MediaReconnect(canvasScope, c).choose(),
+            ),
+          ),
+        ],
+      );
     }
     if (c.transcript == null) return _cardContent(d, c);
     if (c.blocks.isEmpty) return canvasScope.transfer.transcriptBody(c);
@@ -234,11 +240,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
                       onPressed: () => showPassageCard(c),
                       child: SizedBox(
                         width: 190,
-                        child: Text(
-                          canvasScope.scene.cardHeader(c),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: Text(canvasScope.scene.cardHeader(c), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                 ],
@@ -246,8 +248,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
               ),
         bookmark: mark,
         onBookmark: save,
-        decorateSection: (text, offset, child) =>
-            markdownPassage(card, text, sectionOffset: offset, rendered: child),
+        decorateSection: (text, offset, child) => markdownPassage(card, text, sectionOffset: offset, rendered: child),
         document: Note({
           'id': card.documentId,
           'title': card.title,
@@ -277,17 +278,14 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       final tableStyle = markdownTheme.styleSheet.table ?? const TableStyle();
       return GptMarkdownTheme(
         gptThemeData: markdownTheme.copyWith(
-          styleSheet: markdownTheme.styleSheet.copyWith(
-            table: tableStyle.copyWith(overflow: TableOverflow.wrap),
-          ),
+          styleSheet: markdownTheme.styleSheet.copyWith(table: tableStyle.copyWith(overflow: TableOverflow.wrap)),
         ),
         key: documentReaders.putIfAbsent(card.id, GlobalKey.new),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 800;
             if (aside != null &&
-                (_positionedReaderAside != aside.id ||
-                    (_readerFollowingPassage && _readerWideLayout != wide))) {
+                (_positionedReaderAside != aside.id || (_readerFollowingPassage && _readerWideLayout != wide))) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && _readerFollowingPassage && readerHostsAside(aside)) {
                   unawaited(_returnToReaderPassage(card, aside, automatic: true));
@@ -490,12 +488,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       final bytes = await canvasScope.transfer.recordingFrame(source, ms, check);
       check();
       final name = 'frame-$ms.png';
-      final result = await widget.api.importStudyAsset(
-        widget.canvasId,
-        name,
-        Stream.value(bytes),
-        bytes.length,
-      );
+      final result = await widget.api.importStudyAsset(widget.canvasId, name, Stream.value(bytes), bytes.length);
       check();
       final card = StudyCard.fromJson((result['objects'] as List).single as Map);
       if (card.type != 'image') {
@@ -566,21 +559,12 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     }
     final start = range.start;
     final section = await focusedMarkdown.revealSourceOffset(start);
-    if (section == null ||
-        !mounted ||
-        document != origin ||
-        !readerHostsAside(aside) ||
-        source.text != body) {
+    if (section == null || !mounted || document != origin || !readerHostsAside(aside) || source.text != body) {
       return;
     }
     readerEvidence.value = {
       'section_offset': section,
-      'anchor': {
-        ...anchor.json(),
-        'start': start,
-        'end': range.end,
-        'fingerprint': 'source-${revision.hash}',
-      },
+      'anchor': {...anchor.json(), 'start': start, 'end': range.end, 'fingerprint': 'source-${revision.hash}'},
     };
     WidgetsBinding.instance.scheduleFrame();
   }
@@ -674,10 +658,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       'video' => videoBody(card),
       'pdfdoc' when inlinePDF && card.nativePdf => _inlinePaper(card),
       'pdfdoc' => CanvasPDFBody(owner: canvasScope, card: card),
-      'pdf' when canvasScope.scene.pdfPageCard(card) => _inlinePaper(
-        card,
-        root: document!.cardById(card.pdfColumn),
-      ),
+      'pdf' when canvasScope.scene.pdfPageCard(card) => _inlinePaper(card, root: document!.cardById(card.pdfColumn)),
       'pdf' => _flatPaper(card),
       _ => _textReadingBody(card),
     },
@@ -737,10 +718,10 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     }
     final reader = readingScroll(card, body, canvas: canvas);
     if (!canvas || !card.markdownReader || card.fitsAsideHeight) return reader;
-    return LayoutBuilder(builder: (_, size) => MarkdownPaperWindow(
-      sheet: (height: size.maxHeight, ratio: card.paperWidth / size.maxWidth),
-      child: reader,
-    ));
+    return LayoutBuilder(
+      builder: (_, size) =>
+          MarkdownPaperWindow(sheet: (height: size.maxHeight, ratio: card.paperWidth / size.maxWidth), child: reader),
+    );
   }
 
   @override
@@ -763,9 +744,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
           key: PageStorageKey('study-reader/${card.id}'),
           controller: scroll,
           primary: false,
-          child: !card.markdownReader || document == null
-              ? child
-              : _annotatedPaper(document!, card, child),
+          child: !card.markdownReader || document == null ? child : _annotatedPaper(document!, card, child),
         ),
       ),
     );

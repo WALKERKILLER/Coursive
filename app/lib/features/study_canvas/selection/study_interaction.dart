@@ -117,7 +117,8 @@ mixin StudyInteraction on EditingBase {
   Rect? boundsOfSelection() {
     final d = document!;
     final bounds = [
-      for (final id in detail.strokeIds) if(d.strokeById(id) case final s?) d.worldStroke(s).bounds,
+      for (final id in detail.strokeIds)
+        if (d.strokeById(id) case final s?) d.worldStroke(s).bounds,
       for (final id in selection) ?d.cardById(id)?.visualBounds,
     ];
     return bounds.isEmpty ? null : bounds.reduce((a, b) => a.expandToInclude(b));
@@ -139,7 +140,7 @@ mixin StudyInteraction on EditingBase {
     final d = document!;
     final bounds = selectionBounds ?? boundsOfSelection();
     if (bounds == null) return;
-    final cards = d.cardsById(sectionGraph(d,selection)).where((c) => c.duplicable).toList();
+    final cards = d.cardsById(sectionGraph(d, selection)).where((c) => c.duplicable).toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
     final ink = d.selectedInk(cardIds.keys.toSet(), detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
@@ -166,9 +167,16 @@ mixin StudyInteraction on EditingBase {
             ? Offset(28 / d.zoom, 28 / d.zoom)
             : canvasScope.viewport.visibleWorld.center - bounds.center);
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
-    final edges=[for(final edge in d.connectionsFor(cardIds.keys))
-      if(cardIds.containsKey(edge.from)&&cardIds.containsKey(edge.to))
-        StudyConnection.fromJson({...edge.json(),'id':studyId(),'from':cardIds[edge.from],'to':cardIds[edge.to]})];
+    final edges = [
+      for (final edge in d.connectionsFor(cardIds.keys))
+        if (cardIds.containsKey(edge.from) && cardIds.containsKey(edge.to))
+          StudyConnection.fromJson({
+            ...edge.json(),
+            'id': studyId(),
+            'from': cardIds[edge.from],
+            'to': cardIds[edge.to],
+          }),
+    ];
     detail.clear();
     selection.clear();
     for (final card in cards) {
@@ -183,7 +191,7 @@ mixin StudyInteraction on EditingBase {
     }
     for (final s in ink) {
       final copy = s.withPoints(
-        s.space==InkSpace.world?s.mappedPoints((p) => p + delta):s.points,
+        s.space == InkSpace.world ? s.mappedPoints((p) => p + delta) : s.points,
         id: studyId(),
         layer: d.activeLayer,
         gesture: gestureIds[s.gesture],
@@ -227,8 +235,8 @@ mixin StudyInteraction on EditingBase {
     if (cards.isEmpty && ink.isEmpty) return;
     d.checkpoint();
     if (cards.contains('lecture')) unawaited(widget.ctl.pause());
-    for(final c in d.cards) {
-      if(cards.contains(c.sectionId))c.sectionId='';
+    for (final c in d.cards) {
+      if (cards.contains(c.sectionId)) c.sectionId = '';
     }
     d.cards.removeWhere((c) => cards.contains(c.id));
     d.strokes.removeWhere((s) => ink.contains(s.id));

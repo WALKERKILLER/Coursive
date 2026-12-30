@@ -13,9 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('bounded prefix and chunk replay preserves raw UTF-16 offsets', () {
-    final cases = jsonDecode(
-      File('../docs/specs/fixtures/ui-fabric/cases.json').readAsStringSync(),
-    ) as List;
+    final cases = jsonDecode(File('../docs/specs/fixtures/ui-fabric/cases.json').readAsStringSync()) as List;
     final rng = Random(20261219);
     for (final text in <String>[
       for (final c in cases) c['markdown'] as String,
@@ -25,10 +23,7 @@ void main() {
       '~~~ui:ref\nkind: plugin\nid: denied\n',
       '~~~ui:steps\n${'🌱' * 1025}\n~~~',
     ]) {
-      final ends = <int>{
-        text.length,
-        for (var i = 0; i <= min(160, text.length); i++) i,
-      };
+      final ends = <int>{text.length, for (var i = 0; i <= min(160, text.length); i++) i};
       for (var i = 0; i < text.length;) {
         i += 1 + rng.nextInt(17);
         ends.add(min(i, text.length));
@@ -71,23 +66,14 @@ void main() {
   test('extreme finite domains and signed zero stay safe', () {
     expect(MathExpression.compile('clamp(1,0,-0)').evaluate(), 0);
     final fn = MathExpression.compile('exp(x)', variables: {'x'});
-    final samples = PlotSamples(
-      [fn],
-      {},
-      '1e307..1.1e307',
-      ['NaN', 'Infinity'],
-    );
+    final samples = PlotSamples([fn], {}, '1e307..1.1e307', ['NaN', 'Infinity']);
     expect(samples.curves.single, hasLength(240));
     expect(samples.curves.single.every((e) => e == null), isTrue);
     expect(samples.markers, isEmpty);
   });
   testWidgets('links in streamed headers wait for a closed fence', (t) async {
     var calls = 0;
-    final host = UiFabricContext(
-      UiFabricSurface.sidebar,
-      scopeId: 'a',
-      store: UiFabricSessionStore(),
-    );
+    final host = UiFabricContext(UiFabricSurface.sidebar, scopeId: 'a', store: UiFabricSessionStore());
     Future<void> show(String close) async {
       await t.pumpWidget(
         MaterialApp(
@@ -111,28 +97,23 @@ void main() {
     expect(calls, 1);
   });
 
-  testWidgets(
-    'unfinished actions never dispatch and a replacement starts clean',
-    (t) async {
-      final asked = <String>[];
-      final host = UiFabricContext(
-        UiFabricSurface.sidebar,
-        scopeId: 'turn',
-        store: UiFabricSessionStore(),
-        onAskFollowup: asked.add,
-      );
-      Widget build(String md) => MaterialApp(
-        home: Scaffold(
-          body: CoursiveMarkdown(md, fabric: host, isStreaming: true),
-        ),
-      );
-      await t.pumpWidget(build('~~~ui:actions\n- ask: partial\n'));
-      expect(find.byType(ActionChip), findsNothing);
-      await t.pumpWidget(build('~~~ui:actions\n- ask: complete\n~~~'));
-      await t.pumpAndSettle();
-      expect(asked, isEmpty);
-      await t.tap(find.text('complete'));
-      expect(asked, ['complete']);
-    },
-  );
+  testWidgets('unfinished actions never dispatch and a replacement starts clean', (t) async {
+    final asked = <String>[];
+    final host = UiFabricContext(
+      UiFabricSurface.sidebar,
+      scopeId: 'turn',
+      store: UiFabricSessionStore(),
+      onAskFollowup: asked.add,
+    );
+    Widget build(String md) => MaterialApp(
+      home: Scaffold(body: CoursiveMarkdown(md, fabric: host, isStreaming: true)),
+    );
+    await t.pumpWidget(build('~~~ui:actions\n- ask: partial\n'));
+    expect(find.byType(ActionChip), findsNothing);
+    await t.pumpWidget(build('~~~ui:actions\n- ask: complete\n~~~'));
+    await t.pumpAndSettle();
+    expect(asked, isEmpty);
+    await t.tap(find.text('complete'));
+    expect(asked, ['complete']);
+  });
 }

@@ -10,8 +10,7 @@ class CanvasCardHit {
   String get id => _card.id;
   late final String _preview = _excerpt(_text ?? _card.contentText, _start);
   String get title => _heading.isEmpty ? _preview : _heading;
-  String get snippet =>
-      _heading.isEmpty || _heading == _preview ? '' : _preview;
+  String get snippet => _heading.isEmpty || _heading == _preview ? '' : _preview;
 }
 
 /// Lives only for the open dialog. Flattened answer blocks and folded text
@@ -21,9 +20,7 @@ class CanvasCardSearch {
   final StudyDocument document;
   final String Function(StudyCard card) header;
   final _folded = Map<String, ({String text, bool complete})>.identity();
-  static final _literalRun = RegExp(
-    r'[0-9\u4e00-\u9fff][0-9\u4e00-\u9fff ._/-]+',
-  );
+  static final _literalRun = RegExp(r'[0-9\u4e00-\u9fff][0-9\u4e00-\u9fff ._/-]+');
   final _joined = Map<StudyCard, String>.identity();
   static const _budget = 4 * 1024 * 1024;
   int _remaining = _budget;
@@ -88,17 +85,13 @@ class CanvasCardSearch {
     for (final card in document.cards.reversed) {
       if (!card.onCanvas || !document.visible(card.layer)) continue;
       final title = header(card).trim();
-      final byTitle =
-          needle.isEmpty ||
-          (fold ? title.toLowerCase() : title).contains(lower);
+      final byTitle = needle.isEmpty || (fold ? title.toLowerCase() : title).contains(lower);
       if (byTitle) {
         titles.add(CanvasCardHit(card, title));
         continue;
       }
       final text = _body(card);
-      final start = fold
-          ? _findFolded(text, lower, literal)
-          : text.indexOf(lower);
+      final start = fold ? _findFolded(text, lower, literal) : text.indexOf(lower);
       if (start >= 0) {
         bodies.add(CanvasCardHit(card, title, text: text, start: start));
       }
@@ -114,8 +107,7 @@ String _excerpt(String text, int match) {
   // into the results list. Keep both halves of a supplementary character.
   var start = (match - 16).clamp(0, text.length);
   var end = (start + 96).clamp(0, text.length);
-  bool lowSurrogate(int at) =>
-      at < text.length && (text.codeUnitAt(at) & 0xfc00) == 0xdc00;
+  bool lowSurrogate(int at) => at < text.length && (text.codeUnitAt(at) & 0xfc00) == 0xdc00;
   if (start > 0 && lowSurrogate(start)) start--;
   if (lowSurrogate(end)) end++;
   final body = text.substring(start, end).replaceAll(_spaces, ' ').trim();

@@ -37,8 +37,7 @@ class CanvasCardFabricStateStore extends UiFabricStateStore {
         utf8.encode(value).length > 512) {
       return;
     }
-    if (!responses.containsKey(id) &&
-        responses.keys.where((k) => k.startsWith('_ui.')).length >= 64) {
+    if (!responses.containsKey(id) && responses.keys.where((k) => k.startsWith('_ui.')).length >= 64) {
       card.pruneFabricState();
       responses = card.responses;
       if (responses.keys.where((k) => k.startsWith('_ui.')).length >= 64) return;
@@ -48,12 +47,7 @@ class CanvasCardFabricStateStore extends UiFabricStateStore {
   }
 }
 
-void migrateFabricState(
-  StudyCard card,
-  UiFabricStateStore? source,
-  String scope, {
-  Map<String, String>? local,
-}) {
+void migrateFabricState(StudyCard card, UiFabricStateStore? source, String scope, {Map<String, String>? local}) {
   final target = CanvasCardFabricStateStore(card, () {});
   for (final b in fabricBlocks(card.text, tier0: true)) {
     final state = local ?? source?.snapshot(scope, b.hash);
@@ -64,14 +58,10 @@ void migrateFabricState(
   }
 }
 
-bool canvasFabricInteractive(
-  StudyTool tool, {
-  required bool pinching,
-  required bool snapshotting,
-}) => tool == StudyTool.select && !pinching && !snapshotting;
+bool canvasFabricInteractive(StudyTool tool, {required bool pinching, required bool snapshotting}) =>
+    tool == StudyTool.select && !pinching && !snapshotting;
 
-double canvasFabricScale(CanvasScope owner, StudyCard card) =>
-    (owner.document?.zoom ?? 1) * card.contentScale;
+double canvasFabricScale(CanvasScope owner, StudyCard card) => (owner.document?.zoom ?? 1) * card.contentScale;
 
 bool canvasFabricEnabled(CanvasScope owner) => canvasFabricInteractive(
   owner.tools.activeTool,
@@ -85,19 +75,13 @@ final _keys = Expando<Map<int, GlobalKey>>();
 /// the card chrome already shows it. Return the exact UTF-16 prefix so a
 /// selection or a timestamp still addresses the original Markdown.
 int pinnedFabricPrefix(StudyCard card) {
-  if (!card.pinnedAnswer ||
-      card.title.isEmpty ||
-      card.headerTitle.isNotEmpty && card.headerTitle != card.title) {
+  if (!card.pinnedAnswer || card.title.isEmpty || card.headerTitle.isNotEmpty && card.headerTitle != card.title) {
     return 0;
   }
   final heading = '# ${card.title}\n\n';
   if (!card.text.startsWith(heading)) return 0;
   final b = fabricBlocks(card.text).firstOrNull;
-  if (b == null ||
-      b.fallback ||
-      !b.closed ||
-      b.start != heading.length ||
-      b.end != card.text.length) {
+  if (b == null || b.fallback || !b.closed || b.start != heading.length || b.end != card.text.length) {
     return 0;
   }
   return heading.length;
@@ -113,9 +97,7 @@ UiFabricContext cardFabric(
   return UiFabricContext(
     reader ? UiFabricSurface.reader : UiFabricSurface.canvas,
     scopeId: card.id,
-    displayedTitle: reader || !card.pinnedAnswer
-        ? null
-        : owner.scene.cardHeader(card),
+    displayedTitle: reader || !card.pinnedAnswer ? null : owner.scene.cardHeader(card),
     resolveRef: (kind, id) => canvasFabricRef(owner, kind, id),
     store: CanvasCardFabricStateStore(
       card,
@@ -127,9 +109,7 @@ UiFabricContext cardFabric(
     scale: reader ? null : () => canvasFabricScale(owner, card),
     blockKey: reader || blockIndex >= 0
         ? null
-        : (b) => b.tier0
-              ? null
-              : (_keys[card] ??= {}).putIfAbsent(b.index, GlobalKey.new),
+        : (b) => b.tier0 ? null : (_keys[card] ??= {}).putIfAbsent(b.index, GlobalKey.new),
     onAskStep: (b, index) {
       final text = card.contentText;
       // A lazy reader section has its own start, but keeps the global index.
@@ -152,11 +132,7 @@ UiFabricContext cardFabric(
         beside: card,
         sourceQuery: {
           'objects': [card.id],
-          'selection': {
-            'object_id': card.id,
-            'start': from,
-            'end': from + step.length,
-          },
+          'selection': {'object_id': card.id, 'start': from, 'end': from + step.length},
         },
       );
     },
@@ -168,30 +144,14 @@ Widget? canvasFabricRef(CanvasScope owner, String kind, String id) {
   if (doc == null) return null;
   if (kind == 'quiz') {
     final practice = doc.cards
-        .where(
-          (c) =>
-              c.type == 'practice' &&
-              c.generation == 'desk-quiz' &&
-              c.documentId == id &&
-              doc.visible(c.layer),
-        )
+        .where((c) => c.type == 'practice' && c.generation == 'desk-quiz' && c.documentId == id && doc.visible(c.layer))
         .firstOrNull;
     if (practice != null) {
-      return QuizCard(
-        quiz: Quiz({
-          'id': id,
-          'title': practice.title,
-          'count': practice.blocks.length,
-        }),
-        dense: true,
-      );
+      return QuizCard(quiz: Quiz({'id': id, 'title': practice.title, 'count': practice.blocks.length}), dense: true);
     }
   }
   final player = owner.widget.player;
-  if (kind == 'timeline' &&
-      player != null &&
-      player.lectureId == id &&
-      player.chapters.isNotEmpty) {
+  if (kind == 'timeline' && player != null && player.lectureId == id && player.chapters.isNotEmpty) {
     return AssistantOutlineCard(
       lectureId: id,
       chapters: [for (final chapter in player.chapters) chapter.j],
@@ -216,10 +176,7 @@ StudyAnchor? selectedFabricAnchor(CanvasScope owner, StudyCard card) {
   for (final block in fabricBlocks(card.text)) {
     final box = keys[block.index]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-    final bounds = MatrixUtils.transformRect(
-      box.getTransformTo(surface),
-      Offset.zero & box.size,
-    );
+    final bounds = MatrixUtils.transformRect(box.getTransformTo(surface), Offset.zero & box.size);
     if (!bounds.overlaps(rect)) continue;
     if (selected != null) return null;
     selected = block;

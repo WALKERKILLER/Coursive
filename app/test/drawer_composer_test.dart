@@ -70,8 +70,7 @@ void main() {
     final api = DrawerApi(board().json())
       ..answer = List.filled(50, '段落').join('\n\n')
       ..evidence = [
-        for (var index = 1; index <= 5; index++)
-          {...citations.evidence('e$index', 'notes'), 'label': 'source $index'},
+        for (var index = 1; index <= 5; index++) {...citations.evidence('e$index', 'notes'), 'label': 'source $index'},
       ];
     await fixture.open(t, api);
     await show(t);

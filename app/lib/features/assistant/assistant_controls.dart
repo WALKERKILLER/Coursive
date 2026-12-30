@@ -19,20 +19,13 @@ import 'assistant_controller.dart';
 import '../../l10n/l10n.dart';
 
 class ApprovalModeChip extends StatelessWidget {
-  const ApprovalModeChip({
-    super.key,
-    required this.mode,
-    required this.onChanged,
-  });
+  const ApprovalModeChip({super.key, required this.mode, required this.onChanged});
 
   /// 'ask' or 'auto'.
   final String mode;
   final ValueChanged<String> onChanged;
 
-  static const _icons = {
-    'ask': Icons.front_hand_outlined,
-    'auto': Icons.motion_photos_auto_outlined,
-  };
+  static const _icons = {'ask': Icons.front_hand_outlined, 'auto': Icons.motion_photos_auto_outlined};
 
   @override
   Widget build(BuildContext context) {
@@ -47,16 +40,8 @@ class ApprovalModeChip extends StatelessWidget {
       menuChildren: [
         for (final m in const ['ask', 'auto'])
           MenuItemButton(
-            leadingIcon: Icon(
-              _icons[m],
-              size: 20,
-              color: m == mode ? cs.primary : cs.onSurfaceVariant,
-            ),
-            trailingIcon: Icon(
-              Icons.check_rounded,
-              size: 18,
-              color: m == mode ? cs.primary : Colors.transparent,
-            ),
+            leadingIcon: Icon(_icons[m], size: 20, color: m == mode ? cs.primary : cs.onSurfaceVariant),
+            trailingIcon: Icon(Icons.check_rounded, size: 18, color: m == mode ? cs.primary : Colors.transparent),
             onPressed: () => onChanged(m),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 168, maxWidth: 220),
@@ -69,9 +54,7 @@ class ApprovalModeChip extends StatelessWidget {
                     Text(name(m), style: tt.labelLarge),
                     const SizedBox(height: Space.xxs),
                     Text(
-                      m == 'ask'
-                          ? l10n.approvalAskDetail
-                          : l10n.approvalAutoDetail,
+                      m == 'ask' ? l10n.approvalAskDetail : l10n.approvalAutoDetail,
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -80,27 +63,18 @@ class ApprovalModeChip extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.xs,
-            Space.lg,
-            Space.sm,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.sm),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 264),
             child: Text(
-              compact
-                  ? l10n.approvalDeleteNote
-                  : '${l10n.approvalDeleteNote} · ${l10n.approvalSwitchHint}',
+              compact ? l10n.approvalDeleteNote : '${l10n.approvalDeleteNote} · ${l10n.approvalSwitchHint}',
               style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
         ),
       ],
       builder: (context, menu, _) => Tooltip(
-        message: compact
-            ? l10n.approvalTooltip
-            : '${l10n.approvalTooltip} · ${l10n.approvalSwitchHint}',
+        message: compact ? l10n.approvalTooltip : '${l10n.approvalTooltip} · ${l10n.approvalSwitchHint}',
         child: Semantics(
           button: true,
           label: '${l10n.approvalTooltip}：${name(mode)}',
@@ -123,17 +97,9 @@ class ApprovalModeChip extends StatelessWidget {
                       switchOutCurve: Motion.emphasizedAccelerate,
                       transitionBuilder: (c, an) => FadeTransition(
                         opacity: an,
-                        child: ScaleTransition(
-                          scale: Tween(begin: 0.25, end: 1.0).animate(an),
-                          child: c,
-                        ),
+                        child: ScaleTransition(scale: Tween(begin: 0.25, end: 1.0).animate(an), child: c),
                       ),
-                      child: Icon(
-                        _icons[mode],
-                        key: ValueKey(mode),
-                        size: 16,
-                        color: fg,
-                      ),
+                      child: Icon(_icons[mode], key: ValueKey(mode), size: 16, color: fg),
                     ),
                     const SizedBox(width: Space.xs),
                     AnimatedDefaultTextStyle(
@@ -142,11 +108,7 @@ class ApprovalModeChip extends StatelessWidget {
                       child: Text(name(mode)),
                     ),
                     const SizedBox(width: Space.xxs),
-                    Icon(
-                      Icons.unfold_more_rounded,
-                      size: 14,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    Icon(Icons.unfold_more_rounded, size: 14, color: cs.onSurfaceVariant),
                   ],
                 ),
               ),
@@ -158,11 +120,7 @@ class ApprovalModeChip extends StatelessWidget {
   }
 }
 
-void assistantSetApproval(
-  BuildContext context,
-  AssistantController a,
-  String mode,
-) {
+void assistantSetApproval(BuildContext context, AssistantController a, String mode) {
   if (mode == a.approval) return;
   a.setApproval(mode).catchError((Object _) {
     if (context.mounted) {
@@ -174,11 +132,7 @@ void assistantSetApproval(
 /// The composer's "+" menu: plugin actions for the chat, and the way to
 /// manage plugins.
 class AssistantPlusMenu extends StatelessWidget {
-  const AssistantPlusMenu({
-    super.key,
-    required this.context_,
-    required this.onPrompt,
-  });
+  const AssistantPlusMenu({super.key, required this.context_, required this.onPrompt});
   final Map<String, dynamic> context_;
   final ValueChanged<String> onPrompt;
 
@@ -194,12 +148,10 @@ class AssistantPlusMenu extends StatelessWidget {
         for (final e in entries)
           MenuItemButton(
             leadingIcon: Icon(pluginIcon(e.icon), size: 20),
-            trailingIcon:
-                (store.byId(e.pluginId)?['status'] as Map?)?['active'] == true
+            trailingIcon: (store.byId(e.pluginId)?['status'] as Map?)?['active'] == true
                 ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
                 : null,
-            onPressed: () =>
-                runPluginEntry(context, e, context_, onPrompt: onPrompt),
+            onPressed: () => runPluginEntry(context, e, context_, onPrompt: onPrompt),
             child: Text(e.title),
           ),
         if (entries.isNotEmpty) const Divider(height: Space.sm),
@@ -210,9 +162,7 @@ class AssistantPlusMenu extends StatelessWidget {
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.extension_outlined, size: 20),
-          onPressed: store.ready
-              ? () => openPlugins(context, installed: true)
-              : null,
+          onPressed: store.ready ? () => openPlugins(context, installed: true) : null,
           child: Text(l10n.pluginsManage, style: tt.bodyMedium),
         ),
       ],
@@ -290,8 +240,7 @@ class AssistantModelChip extends StatelessWidget {
               leadingIcon: const Icon(Icons.psychology_outlined, size: 18),
               trailingIcon: Text(
                 thinkingLabel(a.thinking),
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: cs.primary),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.primary),
               ),
               onPressed: () => showThinkingSheet(context, a),
               child: Text(l10n.thinkingTitle),
@@ -301,25 +250,17 @@ class AssistantModelChip extends StatelessWidget {
               leadingIcon: const Icon(Icons.psychology_outlined, size: 18),
               trailingIcon: Text(
                 thinkingLabel(a.thinking),
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: cs.primary),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.primary),
               ),
               menuChildren: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.lg,
-                    Space.md,
-                    Space.lg,
-                    Space.md,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.md),
                   child: SizedBox(
                     width: 300,
                     child: ListenableBuilder(
                       listenable: a,
-                      builder: (context, _) => ThinkingControl(
-                        value: a.thinking,
-                        onChanged: (k) => a.setPrefs({'thinking': k}),
-                      ),
+                      builder: (context, _) =>
+                          ThinkingControl(value: a.thinking, onChanged: (k) => a.setPrefs({'thinking': k})),
                     ),
                   ),
                 ),
@@ -351,9 +292,7 @@ class AssistantModelChip extends StatelessWidget {
           if (a.models == null) a.loadModels();
           m.isOpen ? m.close() : m.open();
         },
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Corners.full),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.full)),
         side: BorderSide.none,
         backgroundColor: cs.surfaceContainerHigh,
       ),
@@ -372,9 +311,7 @@ class AssistantContextMeter extends StatelessWidget {
     final c = (a.stats!['context'] as Map);
     final window = (c['window'] as num?) ?? 0;
     final used = (c['tokens'] as num?) ?? 0;
-    var pct =
-        (c['percent'] as num?)?.toDouble() ??
-        (window > 0 ? used / window * 100 : 0);
+    var pct = (c['percent'] as num?)?.toDouble() ?? (window > 0 ? used / window * 100 : 0);
     if (pct <= 1 && used > 0 && window > 0 && used / window > 0.01) pct *= 100;
     final frac = (pct / 100).clamp(0.0, 1.0);
     final color = frac > 0.85
@@ -387,46 +324,25 @@ class AssistantContextMeter extends StatelessWidget {
     return MenuAnchor(
       menuChildren: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.md,
-            Space.lg,
-            Space.sm,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.contextUsage(
-                  fmtTokens(used),
-                  fmtTokens(window),
-                  pct.round(),
-                ),
-                style: tt.titleSmall,
-              ),
+              Text(l10n.contextUsage(fmtTokens(used), fmtTokens(window), pct.round()), style: tt.titleSmall),
               const SizedBox(height: 4),
               Text(
                 l10n.contextTokens(
                   fmtTokens((tokens['input'] as num?) ?? 0),
                   fmtTokens((tokens['output'] as num?) ?? 0),
                   ((tokens['cacheRead'] as num?) ?? 0) > 0
-                      ? l10n.contextCacheHit(
-                          fmtTokens(tokens['cacheRead'] as num),
-                        )
+                      ? l10n.contextCacheHit(fmtTokens(tokens['cacheRead'] as num))
                       : '',
                 ),
                 style: tt.bodySmall,
               ),
-              if (cost > 0)
-                Text(
-                  l10n.contextCost(cost.toStringAsFixed(4)),
-                  style: tt.bodySmall,
-                ),
+              if (cost > 0) Text(l10n.contextCost(cost.toStringAsFixed(4)), style: tt.bodySmall),
               const SizedBox(height: 4),
-              Text(
-                l10n.contextCompactHint,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              Text(l10n.contextCompactHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ],
           ),
         ),
@@ -447,10 +363,7 @@ class AssistantContextMeter extends StatelessWidget {
           leadingIcon: const Icon(Icons.schedule_rounded, size: 18),
           onPressed: () {
             // Close the assistant when it covers the window, then show the tab.
-            Navigator.of(
-              context,
-              rootNavigator: true,
-            ).popUntil((r) => r.isFirst);
+            Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
             ShellNav.goTo(Tabs.tasks);
           },
           child: Text(l10n.commonScheduledTasks),
@@ -460,11 +373,7 @@ class AssistantContextMeter extends StatelessWidget {
         tooltip: l10n.contextUsageTooltip(pct.round()),
         onPressed: () => m.isOpen ? m.close() : m.open(),
         icon: a.compacting
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
             : SizedBox(
                 width: 22,
                 height: 22,

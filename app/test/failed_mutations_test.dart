@@ -19,8 +19,7 @@ class _Api extends FakeApi {
   int probes = 0;
 
   @override
-  Future<Object?> put(String path, Object body) async =>
-      throw StateError('offline');
+  Future<Object?> put(String path, Object body) async => throw StateError('offline');
 
   @override
   Future<Object?> post(String path, [Object? body, Duration? timeout]) async {
@@ -40,11 +39,7 @@ class _Api extends FakeApi {
       path == '/api/mineru' ? {'configured': false} : [];
 
   @override
-  Stream<Map<String, dynamic>> sse(
-    String path, {
-    String method = 'GET',
-    Object? body,
-  }) {
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) {
     connected.complete();
     return replies.stream;
   }
@@ -52,9 +47,7 @@ class _Api extends FakeApi {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('failed token save never probes a stale credential', (
-    tester,
-  ) async {
+  testWidgets('failed token save never probes a stale credential', (tester) async {
     final api = _Api();
     final app = FakeApp(api);
     addTearDown(app.dispose);
@@ -76,27 +69,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });
-  test(
-    'bookmark deletion requires acknowledgement and keeps unrelated edits',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final api = _Api();
-      final first = Bookmark({'id': 1});
-      final second = Bookmark({'id': 2});
-      final player = LecturePlayer(
-        api: api,
-        lectureId: 'one',
-        prefs: await UiPrefs.load(),
-      )..bookmarks = [first];
-      addTearDown(api.close);
-      addTearDown(player.close);
-      final pending = player.deleteBookmark(first);
-      player.bookmarks = [...player.bookmarks, second];
-      api.deletion.completeError(StateError('offline'));
-      await expectLater(pending, throwsStateError);
-      expect(player.bookmarks, [first, second]);
-    },
-  );
+  test('bookmark deletion requires acknowledgement and keeps unrelated edits', () async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _Api();
+    final first = Bookmark({'id': 1});
+    final second = Bookmark({'id': 2});
+    final player = LecturePlayer(api: api, lectureId: 'one', prefs: await UiPrefs.load())..bookmarks = [first];
+    addTearDown(api.close);
+    addTearDown(player.close);
+    final pending = player.deleteBookmark(first);
+    player.bookmarks = [...player.bookmarks, second];
+    api.deletion.completeError(StateError('offline'));
+    await expectLater(pending, throwsStateError);
+    expect(player.bookmarks, [first, second]);
+  });
 
   for (final dispose in [false, true]) {
     test('disconnect settles the sending future (dispose: $dispose)', () async {
@@ -121,33 +107,30 @@ void main() {
     });
   }
 
-  testWidgets(
-    'failed mark-all leaves notifications unread and available for retry',
-    (tester) async {
-      final item = {'id': 'one', 'title': 'notice', 'at': 0, 'read': false};
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: NotificationList(
-              onOpen: (_) {},
-              events: const Stream.empty(),
-              api: (method, path, [body]) async {
-                if (method == 'POST') throw StateError('offline');
-                return {
-                  'items': [item],
-                };
-              },
-            ),
+  testWidgets('failed mark-all leaves notifications unread and available for retry', (tester) async {
+    final item = {'id': 'one', 'title': 'notice', 'at': 0, 'read': false};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NotificationList(
+            onOpen: (_) {},
+            events: const Stream.empty(),
+            api: (method, path, [body]) async {
+              if (method == 'POST') throw StateError('offline');
+              return {
+                'items': [item],
+              };
+            },
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.notificationsMarkAllRead));
-      await tester.pump();
-      expect(find.text(l10n.notificationsMarkAllRead), findsOneWidget);
-      expect(item['read'], isFalse);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.notificationsMarkAllRead));
+    await tester.pump();
+    expect(find.text(l10n.notificationsMarkAllRead), findsOneWidget);
+    expect(item['read'], isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 }

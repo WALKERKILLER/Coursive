@@ -11,17 +11,17 @@ import 'package:coursive/features/sources/sources_page.dart';
 import 'package:provider/provider.dart';
 
 Map<String, dynamic> _plugin(String id, {String state = 'enabled', Map<String, dynamic> contributes = const {}}) => {
-      'id': id,
-      'title': id.toUpperCase(),
-      'summary': 's',
-      'icon': 'hub',
-      'state': state,
-      'enabled': state != 'disabled',
-      'contributes': contributes,
-      'tools': [
-        {'name': '${id}__draw', 'label': '画图'},
-      ],
-    };
+  'id': id,
+  'title': id.toUpperCase(),
+  'summary': 's',
+  'icon': 'hub',
+  'state': state,
+  'enabled': state != 'disabled',
+  'contributes': contributes,
+  'tools': [
+    {'name': '${id}__draw', 'label': '画图'},
+  ],
+};
 
 /// A store whose host calls stay in memory.
 class _FakeStore extends PluginStore {
@@ -65,26 +65,34 @@ class _SourcesApp extends AppState {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  PluginStore storeWith(List<Map<String, dynamic>> plugins) => PluginStore(AppState(DaemonService()))..installed = plugins;
+  PluginStore storeWith(List<Map<String, dynamic>> plugins) =>
+      PluginStore(AppState(DaemonService()))..installed = plugins;
 
   test('contributions come from active plugins only', () {
     final store = storeWith([
-      _plugin('mindmap', contributes: {
-        'actions': [
-          {'id': 'a', 'title': '导图', 'action': 'draw', 'surface': 'note.toolbar'},
-          {'id': 'b', 'title': '模式', 'action': 'toggle', 'surface': 'composer.plus'},
-        ],
-        'exporters': [
-          {'id': 'x', 'title': 'Anki', 'action': 'export', 'scope': 'course'},
-        ],
-        'blocks': ['mindmap'],
-      }),
-      _plugin('off', state: 'disabled', contributes: {
-        'actions': [
-          {'id': 'a', 'title': '停用的', 'action': 'x', 'surface': 'note.toolbar'},
-        ],
-        'blocks': ['graph'],
-      }),
+      _plugin(
+        'mindmap',
+        contributes: {
+          'actions': [
+            {'id': 'a', 'title': '导图', 'action': 'draw', 'surface': 'note.toolbar'},
+            {'id': 'b', 'title': '模式', 'action': 'toggle', 'surface': 'composer.plus'},
+          ],
+          'exporters': [
+            {'id': 'x', 'title': 'Anki', 'action': 'export', 'scope': 'course'},
+          ],
+          'blocks': ['mindmap'],
+        },
+      ),
+      _plugin(
+        'off',
+        state: 'disabled',
+        contributes: {
+          'actions': [
+            {'id': 'a', 'title': '停用的', 'action': 'x', 'surface': 'note.toolbar'},
+          ],
+          'blocks': ['graph'],
+        },
+      ),
     ]);
     expect(store.entries('actions', surface: 'note.toolbar').map((e) => e.title), ['导图']);
     expect(store.entries('exporters', scope: 'course').single.pluginId, 'mindmap');
@@ -98,25 +106,36 @@ void main() {
   });
 
   testWidgets('checklist and unknown views', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ListView(children: const [
-          PluginView(view: {
-            'kind': 'checklist',
-            'data': {
-              'title': '作业要求',
-              'items': [
-                {'text': '实现栈', 'done': true},
-                {'text': '写测试', 'note': '覆盖空栈'},
-                {'text': '能编译', 'state': 'done', 'evidence': 'build.log'},
-                {'text': '通过评测', 'state': 'failed'},
-              ],
-            },
-          }),
-          PluginView(view: {'kind': 'graph', 'data': {'nodes': <dynamic>[]}}),
-        ]),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: const [
+              PluginView(
+                view: {
+                  'kind': 'checklist',
+                  'data': {
+                    'title': '作业要求',
+                    'items': [
+                      {'text': '实现栈', 'done': true},
+                      {'text': '写测试', 'note': '覆盖空栈'},
+                      {'text': '能编译', 'state': 'done', 'evidence': 'build.log'},
+                      {'text': '通过评测', 'state': 'failed'},
+                    ],
+                  },
+                },
+              ),
+              PluginView(
+                view: {
+                  'kind': 'graph',
+                  'data': {'nodes': <dynamic>[]},
+                },
+              ),
+            ],
+          ),
+        ),
       ),
-    ));
+    );
     expect(find.text('作业要求'), findsOneWidget);
     expect(find.text('2 / 4'), findsOneWidget);
     expect(find.text('覆盖空栈'), findsOneWidget);
@@ -129,42 +148,60 @@ void main() {
 
   testWidgets('coursive-view blocks render only for declared kinds', (tester) async {
     final store = storeWith([
-      _plugin('demo', contributes: {'blocks': ['checklist']}),
+      _plugin(
+        'demo',
+        contributes: {
+          'blocks': ['checklist'],
+        },
+      ),
     ]);
     Widget? declared, undeclared, broken;
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: store,
-      child: MaterialApp(home: Builder(builder: (context) {
-        declared = coursiveViewBlock(context, 'coursive-view', '{"kind":"checklist","data":{"items":[]}}');
-        undeclared = coursiveViewBlock(context, 'coursive-view', '{"kind":"graph","data":{}}');
-        broken = coursiveViewBlock(context, 'coursive-view', '{not json');
-        return const SizedBox();
-      })),
-    ));
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: store,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) {
+              declared = coursiveViewBlock(context, 'coursive-view', '{"kind":"checklist","data":{"items":[]}}');
+              undeclared = coursiveViewBlock(context, 'coursive-view', '{"kind":"graph","data":{}}');
+              broken = coursiveViewBlock(context, 'coursive-view', '{not json');
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
     expect(declared, isA<PluginView>());
     expect(undeclared, isNull);
     expect(broken, isNull);
   });
 
   testWidgets('consent lists the permissions and flags third-party sources', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: ConsentDialog(preview: {
-        'token': 't',
-        'official': false,
-        'source': 'path:/tmp/cph',
-        'manifest': {
-          'id': 'cph',
-          'title': 'CPH 连接',
-          'version': '1.0.0',
-          'icon': 'code',
-          'permissions': [
-            {'id': 'localhost', 'label': '连接本机程序'},
-            {'id': 'views', 'label': '在对话中显示交互视图'},
-          ],
-        },
-        'update': {'from': '0.9.0', 'added_permissions': ['localhost']},
-      }),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ConsentDialog(
+          preview: {
+            'token': 't',
+            'official': false,
+            'source': 'path:/tmp/cph',
+            'manifest': {
+              'id': 'cph',
+              'title': 'CPH 连接',
+              'version': '1.0.0',
+              'icon': 'code',
+              'permissions': [
+                {'id': 'localhost', 'label': '连接本机程序'},
+                {'id': 'views', 'label': '在对话中显示交互视图'},
+              ],
+            },
+            'update': {
+              'from': '0.9.0',
+              'added_permissions': ['localhost'],
+            },
+          },
+        ),
+      ),
+    );
     expect(find.text('更新「CPH 连接」？'), findsOneWidget);
     expect(find.text('连接本机程序'), findsOneWidget);
     expect(find.text('新增'), findsOneWidget);
@@ -173,24 +210,31 @@ void main() {
 
   testWidgets('settings form checks ranges before saving', (tester) async {
     Map<String, dynamic>? saved;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PluginSettingsForm(
-            schema: const {
-              'type': 'object',
-              'properties': {
-                'port': {'type': 'integer', 'title': '端口', 'minimum': 1, 'maximum': 65535, 'default': 27121},
-                'style': {'type': 'string', 'title': '引导力度', 'enum': ['温和', '严格'], 'default': '温和'},
-                'auto': {'type': 'boolean', 'title': '自动发送'},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PluginSettingsForm(
+              schema: const {
+                'type': 'object',
+                'properties': {
+                  'port': {'type': 'integer', 'title': '端口', 'minimum': 1, 'maximum': 65535, 'default': 27121},
+                  'style': {
+                    'type': 'string',
+                    'title': '引导力度',
+                    'enum': ['温和', '严格'],
+                    'default': '温和',
+                  },
+                  'auto': {'type': 'boolean', 'title': '自动发送'},
+                },
               },
-            },
-            values: const {'port': 27121},
-            onSave: (v) => saved = v,
+              values: const {'port': 27121},
+              onSave: (v) => saved = v,
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.enterText(find.widgetWithText(TextField, '端口'), '70000');
     await tester.tap(find.text('保存设置'));
     await tester.pump();
@@ -207,16 +251,16 @@ void main() {
 
   group('插件 tab', () {
     Map<String, dynamic> listing(String id, String title, {bool official = true}) => {
-          'id': id,
-          'title': title,
-          'summary': '$title 的简介',
-          'icon': 'hub',
-          'categories': ['notes'],
-          'source': 'bundled:$id',
-          'official': official,
-          'catalog': official ? 'official' : '社区目录',
-          'author': official ? null : '某人',
-        };
+      'id': id,
+      'title': title,
+      'summary': '$title 的简介',
+      'icon': 'hub',
+      'categories': ['notes'],
+      'source': 'bundled:$id',
+      'official': official,
+      'catalog': official ? 'official' : '社区目录',
+      'author': official ? null : '某人',
+    };
 
     final campus = SourcePlugin({
       'id': 'mindmap',
@@ -250,10 +294,15 @@ void main() {
         store.installed = [_plugin('mindmap'), _plugin('cards', state: 'needs_consent')];
       }
       pluginsView.value = view;
-      await tester.pumpWidget(MultiProvider(providers: [
-        ChangeNotifierProvider<AppState>.value(value: store.app),
-        ChangeNotifierProvider<PluginStore>.value(value: store),
-      ], child: const MaterialApp(home: PluginsPage())));
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(value: store.app),
+            ChangeNotifierProvider<PluginStore>.value(value: store),
+          ],
+          child: const MaterialApp(home: PluginsPage()),
+        ),
+      );
       await tester.pumpAndSettle();
       return store;
     }
@@ -300,12 +349,7 @@ void main() {
     });
 
     testWidgets('wide: source and assistant plugins with the same ID have separate details', (tester) async {
-      final store = await pumpTab(
-        tester,
-        const Size(1400, 900),
-        view: 1,
-        sources: [campus],
-      );
+      final store = await pumpTab(tester, const Size(1400, 900), view: 1, sources: [campus]);
       expect(find.text('已安装 3'), findsOneWidget);
       expect(find.text('3 个已安装 · 2 个启用 · 1 个需要处理'), findsOneWidget);
       expect(find.text('来源插件 · 1'), findsOneWidget);
@@ -329,20 +373,13 @@ void main() {
     });
 
     testWidgets('narrow: installed sources can be managed without the assistant', (tester) async {
-      await pumpTab(
-        tester,
-        const Size(500, 900),
-        view: 1,
-        agentReady: false,
-        sources: [campus],
-      );
+      await pumpTab(tester, const Size(500, 900), view: 1, agentReady: false, sources: [campus]);
       expect(find.text('已安装 1'), findsOneWidget);
       expect(find.byType(SourcePluginCard), findsOneWidget);
       expect(find.text('校园账号'), findsOneWidget);
-      await tester.tap(find.descendant(
-        of: find.byType(SourcePluginCard),
-        matching: find.byType(PopupMenuButton<String>),
-      ));
+      await tester.tap(
+        find.descendant(of: find.byType(SourcePluginCard), matching: find.byType(PopupMenuButton<String>)),
+      );
       await tester.pumpAndSettle();
       expect(find.text('卸载插件'), findsOneWidget);
     });

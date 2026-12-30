@@ -20,24 +20,18 @@ class StudyRecoveryDraft {
   }
 
   Future<void> checkpoint(StudyDocument document) {
-    final stamp = (
-      document,
-      document.edit,
-      document.revision,
-      document.baseHash,
-    );
+    final stamp = (document, document.edit, document.revision, document.baseHash);
     final previous = _checkpoint;
     if (previous != null && previous.stamp == stamp) {
       return previous.write;
     }
     final snapshot = document.saveSnapshot();
-    final write = _replace(snapshot)
-        .catchError((Object error, StackTrace stack) {
-          if (_checkpoint?.stamp == stamp) {
-            _checkpoint = null;
-          }
-          Error.throwWithStackTrace(error, stack);
-        });
+    final write = _replace(snapshot).catchError((Object error, StackTrace stack) {
+      if (_checkpoint?.stamp == stamp) {
+        _checkpoint = null;
+      }
+      Error.throwWithStackTrace(error, stack);
+    });
     _checkpoint = (stamp: stamp, write: write);
     return write;
   }
@@ -51,15 +45,10 @@ class StudyRecoveryDraft {
     final write = (_pending[key] ?? Future<void>.value()).then((_) async {
       final prefs = await SharedPreferences.getInstance();
       if (snapshot == null && !prefs.containsKey(key)) return;
-      final ok = snapshot == null
-          ? await prefs.remove(key)
-          : await prefs.setString(key, await encode(snapshot));
+      final ok = snapshot == null ? await prefs.remove(key) : await prefs.setString(key, await encode(snapshot));
       if (!ok) throw StateError('Local canvas draft update failed');
     });
-    final settled = write.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace _) {},
-    );
+    final settled = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     _pending[key] = settled;
     settled.then((_) {
       if (identical(_pending[key], settled)) _pending.remove(key);
@@ -67,20 +56,14 @@ class StudyRecoveryDraft {
     return write;
   }
 
-  Future<StudyRecoveryBase> compare(
-    StudyDocument local,
-    StudyDocument remote,
-  ) async {
-    if (local.revision == remote.revision &&
-        local.baseHash == remote.baseHash) {
+  Future<StudyRecoveryBase> compare(StudyDocument local, StudyDocument remote) async {
+    if (local.revision == remote.revision && local.baseHash == remote.baseHash) {
       return StudyRecoveryBase.unchanged;
     }
     Map<String, dynamic> contents(StudyDocument d) => d.saveSnapshot()
       ..remove('revision')
       ..remove('base_hash');
     final left = contents(local), right = contents(remote);
-    return await encode(left) == await encode(right)
-        ? StudyRecoveryBase.alreadySaved
-        : StudyRecoveryBase.changed;
+    return await encode(left) == await encode(right) ? StudyRecoveryBase.alreadySaved : StudyRecoveryBase.changed;
   }
 }

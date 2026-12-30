@@ -17,7 +17,9 @@ mixin StudyCardMemory on EditingBase {
   Future<void> editCardMemory(StudyCard card) async {
     final Map memory;
     try {
-      memory = (((await widget.api.canvasMemory(canvasId) as Map)['cards'] as Map?)?[card.id] ?? const <dynamic, dynamic>{}) as Map<dynamic, dynamic>;
+      memory =
+          (((await widget.api.canvasMemory(canvasId) as Map)['cards'] as Map?)?[card.id] ?? const <dynamic, dynamic>{})
+              as Map<dynamic, dynamic>;
     } catch (e) {
       if (mounted) toast(l10n.commonActionFailed(errorText(e)), kind: ToastKind.error);
       return;
@@ -47,9 +49,7 @@ class _CardMemoryDialog extends StatefulWidget {
 
 class _CardMemoryDialogState extends State<_CardMemoryDialog> {
   late final summary = TextEditingController(text: widget.memory['summary'] as String? ?? '');
-  late final questions = TextEditingController(
-    text: (widget.memory['open_questions'] as List? ?? []).join('\n'),
-  );
+  late final questions = TextEditingController(text: (widget.memory['open_questions'] as List? ?? []).join('\n'));
   late String mastery = widget.memory['mastery'] as String? ?? '';
 
   @override

@@ -59,8 +59,7 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
   Widget build(BuildContext context) {
     final policy = status?['policy'] as Map?;
     final mode = policy?['mode'];
-    final entries =
-        (status?['recent'] as List?)?.whereType<Map>() ?? const <Map>[];
+    final entries = (status?['recent'] as List?)?.whereType<Map>() ?? const <Map>[];
     final app = context.read<AppState?>();
     return Scaffold(
       appBar: AppBar(
@@ -76,11 +75,7 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
       body: ListView(
         padding: const EdgeInsets.all(Space.lg),
         children: [
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+          if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           if (policy == null && busy) const LinearProgressIndicator(),
           if (policy != null) ...[
             RadioGroup<String>(
@@ -92,19 +87,10 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
                 children: [
                   for (final (id, title, body) in [
                     ('ask', l10n.deskTrustAsk, l10n.deskTrustAskHelp),
-                    (
-                      'canvas',
-                      l10n.deskTrustCanvasMode,
-                      l10n.deskTrustCanvasHelp,
-                    ),
+                    ('canvas', l10n.deskTrustCanvasMode, l10n.deskTrustCanvasHelp),
                     ('full', l10n.deskTrustFull, l10n.deskTrustFullHelp),
                   ])
-                    RadioListTile<String>(
-                      value: id,
-                      enabled: !busy,
-                      title: Text(title),
-                      subtitle: Text(body),
-                    ),
+                    RadioListTile<String>(value: id, enabled: !busy, title: Text(title), subtitle: Text(body)),
                 ],
               ),
             ),
@@ -117,15 +103,8 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
               })
                 CheckboxListTile(
                   value: policy['course'] == id,
-                  title: Text(
-                    l10n.deskTrustCourse(app?.course(id)?.title ?? id),
-                  ),
-                  onChanged: busy
-                      ? null
-                      : (on) => _load(
-                          mode: 'canvas',
-                          course: on == true ? id : null,
-                        ),
+                  title: Text(l10n.deskTrustCourse(app?.course(id)?.title ?? id)),
+                  onChanged: busy ? null : (on) => _load(mode: 'canvas', course: on == true ? id : null),
                 ),
             ],
             Text(l10n.deskTrustConsentHelp),
@@ -136,28 +115,35 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
               label: Text(l10n.deskTrustRevoke),
             ),
             const Divider(),
-            Text(
-              l10n.deskTrustRecent,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(l10n.deskTrustRecent, style: Theme.of(context).textTheme.titleMedium),
             if (unreadableReceipts > 0) Text(l10n.deskUnreadableReceipts(unreadableReceipts)),
             for (final receipt in receipts)
               ListTile(
                 title: Text('${receipt['action']}'),
                 subtitle: Text('${receipt['canvas_id'] ?? ''}'),
-                trailing: receipt['undone'] == true ? const Icon(Icons.check) : TextButton(
-                  onPressed: busy ? null : () async {
-                    try {
-                      final out = await widget.api.post('/api/desk-actions/${receipt['receipt_id']}/undo');
-                      if (!mounted||!context.mounted) return;
-                      if (out is Map && out['retained'] is List && (out['retained'] as List).isNotEmpty) {
-                        showToast(context, '${l10n.deskRetained} · ${(out['retained'] as List).join(', ')}', kind: ToastKind.warning);
-                      }
-                      await _load();
-                    } catch (e) { if (mounted) setState(() => error = errorText(e)); }
-                  },
-                  child: Text(l10n.commonUndo),
-                ),
+                trailing: receipt['undone'] == true
+                    ? const Icon(Icons.check)
+                    : TextButton(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                try {
+                                  final out = await widget.api.post('/api/desk-actions/${receipt['receipt_id']}/undo');
+                                  if (!mounted || !context.mounted) return;
+                                  if (out is Map && out['retained'] is List && (out['retained'] as List).isNotEmpty) {
+                                    showToast(
+                                      context,
+                                      '${l10n.deskRetained} · ${(out['retained'] as List).join(', ')}',
+                                      kind: ToastKind.warning,
+                                    );
+                                  }
+                                  await _load();
+                                } catch (e) {
+                                  if (mounted) setState(() => error = errorText(e));
+                                }
+                              },
+                        child: Text(l10n.commonUndo),
+                      ),
               ),
             if (entries.isEmpty && receipts.isEmpty) Text(l10n.deskTrustEmpty),
             for (final e in entries)

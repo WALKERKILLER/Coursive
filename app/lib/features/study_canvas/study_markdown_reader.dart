@@ -110,9 +110,14 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
     final marks = canvasScope.transfer.snapshotting ? const <CanvasMarkdownMark>[] : _marksFor(card, block);
     // Text selection and passage anchors need every glyph, including those
     // outside the current viewport. Ink is already in paper coordinates.
-    final deferLayout = card.markdownReader && block < 0 && sectionOffset == null &&
-        canvasScope.tools.activeTool != StudyTool.select && !canvasScope.transfer.snapshotting &&
-        marks.isEmpty && canvasScope.evidence.anchorGraph.outgoing(card.id).isEmpty &&
+    final deferLayout =
+        card.markdownReader &&
+        block < 0 &&
+        sectionOffset == null &&
+        canvasScope.tools.activeTool != StudyTool.select &&
+        !canvasScope.transfer.snapshotting &&
+        marks.isEmpty &&
+        canvasScope.evidence.anchorGraph.outgoing(card.id).isEmpty &&
         canvasScope.evidence.anchorGraph.backlinks(card.id).isEmpty;
     final content = MarkdownTimeScope(
       clock: canvasScope.media.lecturePosition,
@@ -138,25 +143,31 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
             allowRemoteImages: !card.assistantMarkdown,
             lectureId: links.resolve(card).lectureId ?? '',
             onRef: openMarkdownReference,
-            onEditRef: document?.editable(card.layer) != true ? null : (start, raw, label, url, jump, anchor) async {
-              final at = (rawOffset ?? 0) + start;
-              if (at < 0 || !original.startsWith(raw, at)) return;
-              final next = await editReference(
-                context,
-                MarkdownLink(label, url),
-                anchor,
-                jump,
-                () => pickReference(
-                  context,
-                  widget.api,
-                  doc: document,
-                  canvas: widget.canvasId,
-                  playheadMs: widget.playheadMs,
-                  player: widget.player, videoTimes: canvasScope.media.localVideoTimes,draggable:false,
-                ),
-              );
-              if (mounted && next != null) await _patchReference(card, block, original, at, at + raw.length, next);
-            },
+            onEditRef: document?.editable(card.layer) != true
+                ? null
+                : (start, raw, label, url, jump, anchor) async {
+                    final at = (rawOffset ?? 0) + start;
+                    if (at < 0 || !original.startsWith(raw, at)) return;
+                    final next = await editReference(
+                      context,
+                      MarkdownLink(label, url),
+                      anchor,
+                      jump,
+                      () => pickReference(
+                        context,
+                        widget.api,
+                        doc: document,
+                        canvas: widget.canvasId,
+                        playheadMs: widget.playheadMs,
+                        player: widget.player,
+                        videoTimes: canvasScope.media.localVideoTimes,
+                        draggable: false,
+                      ),
+                    );
+                    if (mounted && next != null) {
+                      await _patchReference(card, block, original, at, at + raw.length, next);
+                    }
+                  },
             linkDecorationStyle: TextDecorationStyle.dashed,
             baseDir: card.originalPath.isEmpty ? '' : file_path.posix.dirname(card.originalPath),
             style: TextStyle(fontSize: 16, height: 1.55, color: StudyChrome.of(context).ink),

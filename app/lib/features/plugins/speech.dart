@@ -22,24 +22,17 @@ class OfflineSpeech {
         text.runes.length > 500 ||
         text.contains('\x00') ||
         language is! String ||
-        (language.isNotEmpty &&
-            !RegExp(r'^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2}$')
-                .hasMatch(language))) {
+        (language.isNotEmpty && !RegExp(r'^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2}$').hasMatch(language))) {
       return false;
     }
     final request = {'text': text.trim(), 'language': language};
     try {
       if (native != null) return await native!(request);
       if (Platform.isAndroid || Platform.isIOS) {
-        return await _channel
-                .invokeMethod<bool>('speak', request)
-                .timeout(const Duration(seconds: 65)) ??
-            false;
+        return await _channel.invokeMethod<bool>('speak', request).timeout(const Duration(seconds: 65)) ?? false;
       }
       final response = await call('POST', '/api/speech/speak', request);
-      if (response is! Map ||
-          response['status'] != 'ready' ||
-          response['audio'] is! String) {
+      if (response is! Map || response['status'] != 'ready' || response['audio'] is! String) {
         return false;
       }
       final bytes = base64Decode(response['audio'] as String);

@@ -26,22 +26,21 @@ class PluginPageContribution {
     this.view = const {},
   });
 
-  factory PluginPageContribution.fromEntry(PluginEntry entry) =>
-      PluginPageContribution(
-        id: entry.id,
-        pluginId: entry.pluginId,
-        title: entry.title,
-        icon: entry.icon,
-        renderer: entry.renderer,
-        route: entry.route,
-        order: entry.order,
-        requiredServices: entry.requiredServices,
-        requiredPermissions: entry.requiredPermissions,
-        availableOn: entry.availableOn,
-        minHostVersion: entry.minHostVersion,
-        fallbackRoute: entry.fallbackRoute,
-        view: entry.raw,
-      );
+  factory PluginPageContribution.fromEntry(PluginEntry entry) => PluginPageContribution(
+    id: entry.id,
+    pluginId: entry.pluginId,
+    title: entry.title,
+    icon: entry.icon,
+    renderer: entry.renderer,
+    route: entry.route,
+    order: entry.order,
+    requiredServices: entry.requiredServices,
+    requiredPermissions: entry.requiredPermissions,
+    availableOn: entry.availableOn,
+    minHostVersion: entry.minHostVersion,
+    fallbackRoute: entry.fallbackRoute,
+    view: entry.raw,
+  );
 
   final String id, pluginId, title, icon, renderer;
   final String? route;
@@ -65,14 +64,10 @@ class PluginPageContribution {
   /// and platform constraints. Service and permission checks stay in the
   /// daemon; this is only the UI-side gate.
   bool availableOnThisHost({String? hostVersion, String? platform}) {
-    if (availableOn.isNotEmpty &&
-        platform != null &&
-        !availableOn.contains(platform)) {
+    if (availableOn.isNotEmpty && platform != null && !availableOn.contains(platform)) {
       return false;
     }
-    if (minHostVersion.isNotEmpty &&
-        hostVersion != null &&
-        _compareVersions(hostVersion, minHostVersion) < 0) {
+    if (minHostVersion.isNotEmpty && hostVersion != null && _compareVersions(hostVersion, minHostVersion) < 0) {
       return false;
     }
     return true;
@@ -111,10 +106,7 @@ class PluginNavigationRegistry extends ChangeNotifier {
   /// Reuse updated content only while the same plugin still owns this page.
   PluginPageContribution? currentPage(PluginPageContribution requested) {
     final current = byRoute(requested.routeId);
-    return current?.pluginId == requested.pluginId &&
-            current?.id == requested.id
-        ? current
-        : null;
+    return current?.pluginId == requested.pluginId && current?.id == requested.id ? current : null;
   }
 
   VoidCallback register(PluginPageContribution page) {
@@ -155,16 +147,12 @@ class PluginNavigationRegistry extends ChangeNotifier {
   }
 }
 
-typedef PluginPageBuilder = Widget Function(
-  BuildContext context,
-  PluginPageContribution page,
-);
+typedef PluginPageBuilder = Widget Function(BuildContext context, PluginPageContribution page);
 
 /// Maps a page's declared renderer to the host implementation. Unknown
 /// renderers fall back to [PluginFallbackPage] instead of a blank screen.
 class PluginPageBuilderRegistry {
-  PluginPageBuilderRegistry([Map<String, PluginPageBuilder>? builders])
-    : _builders = {...?builders};
+  PluginPageBuilderRegistry([Map<String, PluginPageBuilder>? builders]) : _builders = {...?builders};
 
   final Map<String, PluginPageBuilder> _builders;
 
@@ -175,18 +163,12 @@ class PluginPageBuilderRegistry {
   Widget build(BuildContext context, PluginPageContribution page) {
     final builder = _builders[page.renderer];
     if (builder == null) {
-      return PluginFallbackPage(
-        page: page,
-        message: l10n.pluginViewUnsupported,
-      );
+      return PluginFallbackPage(page: page, message: l10n.pluginViewUnsupported);
     }
     try {
       return builder(context, page);
     } catch (_) {
-      return PluginFallbackPage(
-        page: page,
-        message: l10n.pluginViewUnsupported,
-      );
+      return PluginFallbackPage(page: page, message: l10n.pluginViewUnsupported);
     }
   }
 }
@@ -194,12 +176,7 @@ class PluginPageBuilderRegistry {
 /// The host-owned frame for a plugin page. The page content comes from the
 /// renderer registry; the app keeps the route, app bar and fallback.
 class PluginPageOutlet extends StatelessWidget {
-  const PluginPageOutlet({
-    super.key,
-    required this.page,
-    this.builders,
-    this.showAppBar = true,
-  });
+  const PluginPageOutlet({super.key, required this.page, this.builders, this.showAppBar = true});
 
   final PluginPageContribution page;
   final PluginPageBuilderRegistry? builders;

@@ -94,17 +94,12 @@ void main() {
 
     await tester.pumpWidget(_host(const BotAvatar(size: 96, shape: 'pebble', color: 'teal')));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpWidget(
-      _host(const BotAvatar(size: 96, shape: 'ghost', color: 'teal', mood: BotMood.dreaming)),
-    );
+    await tester.pumpWidget(_host(const BotAvatar(size: 96, shape: 'ghost', color: 'teal', mood: BotMood.dreaming)));
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 80));
     }
     await tester.pumpWidget(
-      _host(
-        const BotAvatar(size: 96, shape: 'droplet', color: 'rose', mood: BotMood.notify),
-        reduceMotion: true,
-      ),
+      _host(const BotAvatar(size: 96, shape: 'droplet', color: 'rose', mood: BotMood.notify), reduceMotion: true),
     );
     await tester.pump(const Duration(seconds: 7));
     expect(tester.takeException(), isNull);
@@ -238,13 +233,7 @@ void main() {
     });
     final block = ChatBlock.tool(id: 'tool-call', name: 'create_task')
       ..details = {
-        'proposal': {
-          'id': 'task-card',
-          'kind': 'task',
-          'title': '创建复习任务',
-          'state': 'pending',
-          'undoable': false,
-        },
+        'proposal': {'id': 'task-card', 'kind': 'task', 'title': '创建复习任务', 'state': 'pending', 'undoable': false},
       };
     await tester.pumpWidget(
       _host(

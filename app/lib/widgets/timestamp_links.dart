@@ -14,17 +14,11 @@ typedef LecturePosition = ({String lectureId, int seconds});
 /// Canvas-scoped handling keeps section offsets and document navigation intact
 /// in both the embedded and the focused Markdown reader.
 class MarkdownTimeScope extends InheritedWidget {
-  const MarkdownTimeScope({
-    super.key,
-    required this.clock,
-    required this.bind,
-    required super.child,
-  });
+  const MarkdownTimeScope({super.key, required this.clock, required this.bind, required super.child});
   final ValueListenable<LecturePosition?> clock;
   final ({String id, int until, VoidCallback open}) Function(MarkdownTime) bind;
   @override
-  bool updateShouldNotify(MarkdownTimeScope old) =>
-      old.clock != clock || old.bind != bind;
+  bool updateShouldNotify(MarkdownTimeScope old) => old.clock != clock || old.bind != bind;
 }
 
 class TimestampChip extends StatefulWidget {
@@ -54,10 +48,7 @@ class _TimestampChipState extends State<TimestampChip> {
     if (clock == null) return _chip(context, false);
     return ValueListenableBuilder<LecturePosition?>(
       valueListenable: clock,
-      builder: (context, value, _) => _chip(
-        context,
-        value != null && (widget.activeAt?.call(value) ?? false),
-      ),
+      builder: (context, value, _) => _chip(context, value != null && (widget.activeAt?.call(value) ?? false)),
     );
   }
 
@@ -72,9 +63,7 @@ class _TimestampChipState extends State<TimestampChip> {
     return Semantics(
       selected: active,
       child: Tooltip(
-        message: widget.external
-            ? l10n.timestampOpenLecture
-            : l10n.timestampSeek,
+        message: widget.external ? l10n.timestampOpenLecture : l10n.timestampSeek,
         waitDuration: const Duration(milliseconds: 600),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -93,20 +82,14 @@ class _TimestampChipState extends State<TimestampChip> {
                     : active
                     ? cs.primaryContainer
                     : cs.secondaryContainer,
-                border: Border.all(
-                  color: active ? cs.primary : Colors.transparent,
-                ),
-                borderRadius: BorderRadius.circular(
-                  _hover ? Corners.sm : Corners.full,
-                ),
+                border: Border.all(color: active ? cs.primary : Colors.transparent),
+                borderRadius: BorderRadius.circular(_hover ? Corners.sm : Corners.full),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    widget.external
-                        ? Icons.open_in_new_rounded
-                        : Icons.play_arrow_rounded,
+                    widget.external ? Icons.open_in_new_rounded : Icons.play_arrow_rounded,
                     size: (base.fontSize ?? 14) * (widget.external ? 0.9 : 1.1),
                     color: fg,
                   ),

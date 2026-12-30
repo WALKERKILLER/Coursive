@@ -99,11 +99,7 @@ class CanvasPaper extends CustomPainter {
 /// A paused drawing is sampled once. Keep this separate from live ink so a
 /// stylus move does not submit thousands of old brush paths to the GPU.
 class CanvasStoredInkLayer extends StatefulWidget {
-  const CanvasStoredInkLayer({
-    super.key,
-    required this.painter,
-    required this.pixelRatio,
-  });
+  const CanvasStoredInkLayer({super.key, required this.painter, required this.pixelRatio});
   final CanvasInkScene painter;
   final double pixelRatio;
   @override
@@ -158,14 +154,12 @@ class CanvasInkScene extends CustomPainter {
   ) {
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!d.strokeVisible(stroke) || d.strokeById(stroke.id)?.space==InkSpace.markdown) continue;
+      if (!d.strokeVisible(stroke) || d.strokeById(stroke.id)?.space == InkSpace.markdown) continue;
       final card = d.cardById(stroke.anchor);
       if (inlinePDF &&
           card != null &&
           ((card.nativePdf && !card.collapsed) ||
-              (card.type == 'pdf' &&
-                  card.pdfColumn.isNotEmpty &&
-                  (d.cardById(card.pdfColumn)?.nativePdf ?? false)))) {
+              (card.type == 'pdf' && card.pdfColumn.isNotEmpty && (d.cardById(card.pdfColumn)?.nativePdf ?? false)))) {
         continue;
       }
       visible.add((stroke, _darkFor(tone, card)));
@@ -192,9 +186,7 @@ class CanvasInkScene extends CustomPainter {
       final layer = RepaintBoundary(
         child: CustomPaint(painter: CanvasInkScene(ink.sublist(start, end), stage, pictures)),
       );
-      runs.add(
-        moving ? TransientTransformLayer(session: session, origin: stage.topLeft, child: layer) : layer,
-      );
+      runs.add(moving ? TransientTransformLayer(session: session, origin: stage.topLeft, child: layer) : layer);
       start = end;
     }
     return Stack(fit: StackFit.expand, children: runs);
@@ -235,9 +227,7 @@ class CanvasInkTail extends CustomPainter {
     final fitted = shape();
     // An extrapolated marker would copy the entire translucent path on
     // every sample. Keep the continuous measured stroke on long drags.
-    final forecast = gesture.tool == 'highlighter' && gesture.points.length > 128
-        ? const <InkPoint>[]
-        : prediction();
+    final forecast = gesture.tool == 'highlighter' && gesture.points.length > 128 ? const <InkPoint>[] : prediction();
     final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
     final darkPaper = _darkFor(tone, document.cardById(gesture.anchor));

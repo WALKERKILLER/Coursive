@@ -18,8 +18,7 @@ import 'models.dart';
 import '../l10n/l10n.dart';
 
 /// Global app state fed by daemon's SSE event stream.
-class AppState extends ChangeNotifier
-    with WidgetsBindingObserver, WindowListener {
+class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListener {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -66,6 +65,7 @@ class AppState extends ChangeNotifier
     }
     return rows;
   }
+
   final DaemonService daemon;
 
   Api? _api;
@@ -213,13 +213,8 @@ class AppState extends ChangeNotifier
     return notice;
   }
 
-  bool get migrating =>
-      upgrade.isNotEmpty &&
-      (session.epoch == 0 || upgrade['state'] == 'failed');
-  bool get frozen =>
-      _api?.leases.frozen == true ||
-      upgrade['state'] == 'quiescing' ||
-      upgrade['state'] == 'switching';
+  bool get migrating => upgrade.isNotEmpty && (session.epoch == 0 || upgrade['state'] == 'failed');
+  bool get frozen => _api?.leases.frozen == true || upgrade['state'] == 'quiescing' || upgrade['state'] == 'switching';
 
   Future<void> retryConnection() async {
     _reconnectTimer?.cancel();
@@ -241,13 +236,10 @@ class AppState extends ChangeNotifier
     final base = daemon.baseUrl, token = daemon.token;
     // A connected embedding may provide its own client through the public getter.
     final provided = connected && !identical(api, _api) ? api : null;
-    final probe =
-        provided ??
-        Api(base, token, providerSettingsKey: daemon.providerSettingsKey);
+    final probe = provided ?? Api(base, token, providerSettingsKey: daemon.providerSettingsKey);
     Map<String, dynamic> snapshot;
     try {
-      snapshot = (await probe.get('/api/health') as Map)
-          .cast<String, dynamic>();
+      snapshot = (await probe.get('/api/health') as Map).cast<String, dynamic>();
     } catch (e) {
       if (!_disposed && ticket == _connecting) {
         _reconnectTimer?.cancel();
@@ -259,12 +251,8 @@ class AppState extends ChangeNotifier
     }
     if (_disposed || ticket != _connecting) return;
     final next = LibrarySession.from(snapshot);
-    final status =
-        (snapshot['upgrade'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
-    if (_api?.baseUrl == base &&
-        _api?.token == token &&
-        session.key == next.key) {
+    final status = (snapshot['upgrade'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    if (_api?.baseUrl == base && _api?.token == token && session.key == next.key) {
       _receiveStatus(status);
       return;
     }
@@ -283,9 +271,7 @@ class AppState extends ChangeNotifier
     }
     _acknowledging = null;
     jobs.clear();
-    agent = snapshot['agent'] is Map
-        ? (snapshot['agent'] as Map).cast<String, dynamic>()
-        : const {'state': 'starting'};
+    agent = snapshot['agent'] is Map ? (snapshot['agent'] as Map).cast<String, dynamic>() : const {'state': 'starting'};
     plugins = [];
     if (old != null || (home?.valid == true && home!.library != next.libraryId)) {
       shellGeneration++;
@@ -301,14 +287,7 @@ class AppState extends ChangeNotifier
     unreadNotifications = 0;
     session = next;
     health = snapshot;
-    final client =
-        provided ??
-        Api(
-          base,
-          token,
-          providerSettingsKey: daemon.providerSettingsKey,
-          session: next,
-        );
+    final client = provided ?? Api(base, token, providerSettingsKey: daemon.providerSettingsKey, session: next);
     _api = client;
     _lastEvent = null;
     _connectEvents();
@@ -319,13 +298,14 @@ class AppState extends ChangeNotifier
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     await Future.wait([
       _reload(client),
-      if (_restoringFolderBridge) () async {
-        try {
-          await _restoreFolderBridge();
-        } finally {
-          if (!_disposed && _api == client) _restoringFolderBridge = false;
-        }
-      }(),
+      if (_restoringFolderBridge)
+        () async {
+          try {
+            await _restoreFolderBridge();
+          } finally {
+            if (!_disposed && _api == client) _restoringFolderBridge = false;
+          }
+        }(),
     ]);
   }
 
@@ -339,15 +319,14 @@ class AppState extends ChangeNotifier
         debugPrint('init failed: ${e.runtimeType}');
       }
     }
+
     await Future.wait([
       loadCourses(quiet: true),
       loadSources(),
       run(() async {
         final js = jsonList(await client.get('/api/jobs'));
         if (!current()) return;
-        final next = {
-          for (final e in js) '${(e as Map)['id']}': Job(e.cast<String, dynamic>()),
-        };
+        final next = {for (final e in js) '${(e as Map)['id']}': Job(e.cast<String, dynamic>())};
         // An event may have been faster than this read.
         for (final j in jobs.values) {
           if ((next[j.id]?.updatedAt ?? j.updatedAt) < j.updatedAt) next[j.id] = j;
@@ -375,8 +354,7 @@ class AppState extends ChangeNotifier
 
   void _receiveStatus(Map<String, dynamic> status) {
     if (_disposed) return;
-    if (status['state'] == 'active' &&
-        LibrarySession.from(status).key != session.key) {
+    if (status['state'] == 'active' && LibrarySession.from(status).key != session.key) {
       unawaited(_onDaemon());
       return;
     }
@@ -386,26 +364,17 @@ class AppState extends ChangeNotifier
       _repairNotice = true;
     }
     if (status['state'] == 'active') {
-      if (defaultTargetPlatform == TargetPlatform.android &&
-          !_recoveredImports &&
-          !importing) {
+      if (defaultTargetPlatform == TargetPlatform.android && !_recoveredImports && !importing) {
         unawaited(_recoverImports());
       }
-      if (status['stage'] == 'rolled_back' &&
-          _acknowledging != null &&
-          status['operationId'] == _acknowledging) {
+      if (status['stage'] == 'rolled_back' && _acknowledging != null && status['operationId'] == _acknowledging) {
         _acknowledging = null;
         unawaited(_resumeAfterRollback(api));
       }
     }
     upgrade = status;
     _controlPoll?.cancel();
-    if (const {
-      'upgrading',
-      'switching',
-      'quiescing',
-      'cleaning',
-    }.contains(status['state'])) {
+    if (const {'upgrading', 'switching', 'quiescing', 'cleaning'}.contains(status['state'])) {
       _controlPoll = Timer(const Duration(seconds: 2), _pollStatus);
     }
     if (status['state'] == 'quiescing' && status['operationId'] is String) {
@@ -465,8 +434,7 @@ class AppState extends ChangeNotifier
     try {
       final sync = await client.get('/api/sync') as Map;
       final folder = sync['local_folder'];
-      if (sync['kind'] != 'folder' || sync['running'] == true ||
-          folder is! String || !folder.startsWith('content:')) {
+      if (sync['kind'] != 'folder' || sync['running'] == true || folder is! String || !folder.startsWith('content:')) {
         return false;
       }
       final bridge = await AndroidBridge.syncFolderBridge(folder, renew: renew);
@@ -543,8 +511,7 @@ class AppState extends ChangeNotifier
       case 'sync_done':
         _syncEvents++;
         final running = e['type'] == 'sync_progress';
-        if (!running && data is Map && data['rebind'] == true &&
-            defaultTargetPlatform == TargetPlatform.android) {
+        if (!running && data is Map && data['rebind'] == true && defaultTargetPlatform == TargetPlatform.android) {
           unawaited(_renewBridge(retry: true));
         }
         if (syncing != running) {
@@ -553,10 +520,7 @@ class AppState extends ChangeNotifier
         }
       case 'material_parse':
         if (data is! Map<String, Object?> || data['running'] is! bool) return;
-        parsing = (parsing + (data['running'] == true ? 1 : -1)).clamp(
-          0,
-          1 << 30,
-        );
+        parsing = (parsing + (data['running'] == true ? 1 : -1)).clamp(0, 1 << 30);
         notifyListeners();
       case 'job':
         if (data is! Map<String, Object?> || data['id'] is! String) return;
@@ -610,13 +574,9 @@ class AppState extends ChangeNotifier
       notifyListeners();
     }
     try {
-      final list = jsonList(
-        await api.get('/api/courses', sync ? {'sync': '1'} : null),
-      );
+      final list = jsonList(await api.get('/api/courses', sync ? {'sync': '1'} : null));
       if (request != _courseRequest || _disposed) return;
-      courses = list
-          .map((e) => Course((e as Map).cast<String, dynamic>()))
-          .toList();
+      courses = list.map((e) => Course((e as Map).cast<String, dynamic>())).toList();
       coursesLoaded = true;
       unawaited(home?.save(packs: courses));
       coursesError = null;
@@ -641,12 +601,9 @@ class AppState extends ChangeNotifier
     if (!connected) return;
     try {
       final client = api;
-      final r = (await client.get('/api/sources') as Map)
-          .cast<String, dynamic>();
+      final r = (await client.get('/api/sources') as Map).cast<String, dynamic>();
       if (_disposed || client != api) return;
-      plugins = jsonList(r['plugins'])
-          .map((e) => SourcePlugin((e as Map).cast<String, dynamic>()))
-          .toList();
+      plugins = jsonList(r['plugins']).map((e) => SourcePlugin((e as Map).cast<String, dynamic>())).toList();
       if (notify) notifyListeners();
     } catch (e) {
       debugPrint('sources: ${e.runtimeType}');
@@ -667,12 +624,7 @@ class AppState extends ChangeNotifier
   bool get anySignedIn => sources.any((s) => s.signedIn);
 
   /// The first signed-in source account's name, as a profile fallback.
-  String get accountName =>
-      sources
-          .where((s) => s.signedIn && s.account.isNotEmpty)
-          .firstOrNull
-          ?.account ??
-      '';
+  String get accountName => sources.where((s) => s.signedIn && s.account.isNotEmpty).firstOrNull?.account ?? '';
 
   Future<void> patchCourse(String id, Map<String, dynamic> patch) async {
     await api.patch('/api/courses/$id', patch);
@@ -680,9 +632,7 @@ class AppState extends ChangeNotifier
   }
 
   Future<List<Job>> enqueue(List<String> lectureIds, List<String> kinds) async {
-    final r = jsonList(
-      await api.post('/api/jobs', {'lecture_ids': lectureIds, 'kinds': kinds}),
-    );
+    final r = jsonList(await api.post('/api/jobs', {'lecture_ids': lectureIds, 'kinds': kinds}));
     final js = r.map((e) => Job((e as Map).cast<String, dynamic>())).toList();
     for (final j in js) {
       jobs[j.id] = j;
@@ -742,10 +692,7 @@ class AppState extends ChangeNotifier
       'failed' => 3,
       _ => 4,
     };
-    l.sort(
-      (a, b) =>
-          rank(a) != rank(b) ? rank(a) - rank(b) : b.updatedAt - a.updatedAt,
-    );
+    l.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : b.updatedAt - a.updatedAt);
     return l;
   }
 
@@ -805,12 +752,8 @@ class ScreenContext extends ChangeNotifier {
   /// changed. Widgets that watch the screen are not rebuilt for it.
   final canvasChanges = ValueNotifier(0);
 
-  void attachCanvas(
-    Object owner,
-    String id,
-    ValueGetter<LiveCanvas> read, {
-    required ValueGetter<bool> busy,
-  }) => _canvases[owner] = (id, read, busy);
+  void attachCanvas(Object owner, String id, ValueGetter<LiveCanvas> read, {required ValueGetter<bool> busy}) =>
+      _canvases[owner] = (id, read, busy);
   void detachCanvas(Object owner) => _canvases.remove(owner);
 
   /// Selection, page and viewport of the canvas on screen, if one is.

@@ -9,9 +9,15 @@ export default [
 		languageOptions: { globals: globals.node },
 		linterOptions: { reportUnusedDisableDirectives: "error" },
 		rules: {
-			"no-unused-vars": ["error", {
-				argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none", ignoreRestSiblings: true,
-			}],
+			"no-unused-vars": [
+				"error",
+				{
+					argsIgnorePattern: "^_",
+					varsIgnorePattern: "^_",
+					caughtErrors: "none",
+					ignoreRestSiblings: true,
+				},
+			],
 			// Control characters are matched on purpose to strip them from untrusted text.
 			"no-control-regex": "off",
 			// Provider errors can carry request headers; a wrapped error leaves its cause out on purpose.

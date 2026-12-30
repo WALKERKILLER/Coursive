@@ -24,11 +24,7 @@ Future<bool> installPlugin(BuildContext context, String source) async {
   } catch (e) {
     nav.pop();
     if (context.mounted) {
-      showToast(
-        context,
-        l10n.pluginsFetchFailed(pluginErr(e)),
-        kind: ToastKind.error,
-      );
+      showToast(context, l10n.pluginsFetchFailed(pluginErr(e)), kind: ToastKind.error);
     }
     return false;
   }
@@ -40,37 +36,26 @@ Future<bool> installPlugin(BuildContext context, String source) async {
     builder: (_) => ConsentDialog(preview: preview),
   );
   if (ok != true || !context.mounted) return false;
-  final added = jsonList((preview['update'] as Map?)?['added_permissions'])
-      .cast<String>();
+  final added = jsonList((preview['update'] as Map?)?['added_permissions']).cast<String>();
   if (added.isNotEmpty) {
-    final permissions = jsonList((preview['manifest'] as Map)['permissions'])
-        .whereType<Map>();
+    final permissions = jsonList((preview['manifest'] as Map)['permissions']).whereType<Map>();
     final grant = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
       builder: (dialog) => AlertDialog(
-        title: Text(
-          l10n.pluginsUpdateTitle('${(preview['manifest'] as Map)['title']}'),
-        ),
+        title: Text(l10n.pluginsUpdateTitle('${(preview['manifest'] as Map)['title']}')),
         content: SingleChildScrollView(
           child: Text(
             [
               l10n.pluginsReviewAdditionalPermissions,
               for (final p in permissions)
-                if (added.contains(p['id']))
-                  "${p['label']} ${p['detail'] ?? ''}".trim(),
+                if (added.contains(p['id'])) "${p['label']} ${p['detail'] ?? ''}".trim(),
             ].join('\n'),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(l10n.pluginsReviewGrant),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.pluginsReviewGrant)),
         ],
       ),
     );
@@ -98,11 +83,7 @@ Future<bool> installPlugin(BuildContext context, String source) async {
   } catch (e) {
     nav.pop();
     if (context.mounted) {
-      showToast(
-        context,
-        l10n.pluginsInstallFailed(pluginErr(e)),
-        kind: ToastKind.error,
-      );
+      showToast(context, l10n.pluginsInstallFailed(pluginErr(e)), kind: ToastKind.error);
     }
     return false;
   }
@@ -137,21 +118,14 @@ class ConsentDialog extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final m = (preview['manifest'] as Map).cast<String, dynamic>();
     final update = preview['update'] as Map?;
-    final added = {
-      for (final p in jsonList(update?['added_permissions'])) '$p',
-    };
-    final perms = [
-      for (final p in jsonList(m['permissions']))
-        (p as Map).cast<String, dynamic>(),
-    ];
+    final added = {for (final p in jsonList(update?['added_permissions'])) '$p'};
+    final perms = [for (final p in jsonList(m['permissions'])) (p as Map).cast<String, dynamic>()];
     final official = preview['official'] == true;
     final community = preview['community'] == true;
     return AlertDialog(
       icon: PluginGlyph(icon: m['icon'], size: 56),
       title: Text(
-        update == null
-            ? l10n.pluginsInstallTitle(m['title'] as Object)
-            : l10n.pluginsUpdateTitle(m['title'] as Object),
+        update == null ? l10n.pluginsInstallTitle(m['title'] as Object) : l10n.pluginsUpdateTitle(m['title'] as Object),
       ),
       content: SizedBox(
         width: 440,
@@ -162,13 +136,9 @@ class ConsentDialog extends StatelessWidget {
             children: [
               Text(
                 [
-                  if (official)
-                    l10n.pluginsOfficial
-                  else if ('${m['author'] ?? ''}'.isNotEmpty)
-                    '${m['author']}',
+                  if (official) l10n.pluginsOfficial else if ('${m['author'] ?? ''}'.isNotEmpty) '${m['author']}',
                   'v${m['version']}',
-                  if (update != null)
-                    l10n.pluginsCurrentVersion(update['from'] as Object),
+                  if (update != null) l10n.pluginsCurrentVersion(update['from'] as Object),
                 ].join(' · '),
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 textAlign: TextAlign.center,
@@ -184,22 +154,14 @@ class ConsentDialog extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.shield_outlined,
-                        size: 18,
-                        color: cs.onTertiaryContainer,
-                      ),
+                      Icon(Icons.shield_outlined, size: 18, color: cs.onTertiaryContainer),
                       const SizedBox(width: Space.sm),
                       Expanded(
                         child: Text(
                           community
                               ? l10n.pluginsCommunityWarning
-                              : l10n.pluginsThirdPartyWarning(
-                                  preview['source'] as Object,
-                                ),
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onTertiaryContainer,
-                          ),
+                              : l10n.pluginsThirdPartyWarning(preview['source'] as Object),
+                          style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer),
                         ),
                       ),
                     ],
@@ -207,21 +169,14 @@ class ConsentDialog extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: Space.lg),
-              Text(
-                perms.isEmpty
-                    ? l10n.pluginsNoPermissions
-                    : l10n.pluginsWillBeAble,
-                style: tt.titleSmall,
-              ),
+              Text(perms.isEmpty ? l10n.pluginsNoPermissions : l10n.pluginsWillBeAble, style: tt.titleSmall),
               for (final p in perms)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(
                     permissionIcons[p['id']] ?? Icons.key_outlined,
-                    color: sensitivePermissions.contains(p['id'])
-                        ? cs.tertiary
-                        : cs.onSurfaceVariant,
+                    color: sensitivePermissions.contains(p['id']) ? cs.tertiary : cs.onSurfaceVariant,
                   ),
                   title: Text(
                     '${p['label']}',
@@ -231,10 +186,7 @@ class ConsentDialog extends StatelessWidget {
                   ),
                   subtitle: p['detail'] == null ? null : Text('${p['detail']}'),
                   trailing: added.contains(p['id'])
-                      ? Text(
-                          l10n.pluginsNewPermissions,
-                          style: tt.labelSmall?.copyWith(color: cs.tertiary),
-                        )
+                      ? Text(l10n.pluginsNewPermissions, style: tt.labelSmall?.copyWith(color: cs.tertiary))
                       : null,
                 ),
             ],
@@ -242,10 +194,7 @@ class ConsentDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
           child: Text(update == null ? l10n.commonInstall : l10n.memoryUpdated),

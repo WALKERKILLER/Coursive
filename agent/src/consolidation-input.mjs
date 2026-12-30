@@ -19,7 +19,9 @@ export function turnsOf(messages) {
 		if (m.role === "user") {
 			turns.push({
 				...(Number.isFinite(m.timestamp) ? { at: m.timestamp } : {}),
-				user: textOf(m).replace(/^<context>[\s\S]*?<\/context>\s*/, "").trim(),
+				user: textOf(m)
+					.replace(/^<context>[\s\S]*?<\/context>\s*/, "")
+					.trim(),
 				assistant: "",
 			});
 		} else if (m.role === "assistant" && turns.length) {

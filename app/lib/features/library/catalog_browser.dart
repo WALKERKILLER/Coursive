@@ -41,37 +41,25 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final courses = <String, String>{
-      for (final i in widget.items) if ('${i['course_id']}'.isNotEmpty) '${i['course_id']}': '${i['course']}',
+      for (final i in widget.items)
+        if ('${i['course_id']}'.isNotEmpty) '${i['course_id']}': '${i['course']}',
     };
-    final scoped = widget.items
-        .where(
-          (i) => widget.courseId.isEmpty || i['course_id'] == widget.courseId,
-        )
-        .toList();
-    final types = scoped.map((i) => '${i['file_type']}').toSet().toList()
-      ..sort();
+    final scoped = widget.items.where((i) => widget.courseId.isEmpty || i['course_id'] == widget.courseId).toList();
+    final types = scoped.map((i) => '${i['file_type']}').toSet().toList()..sort();
     final q = widget.query.trim().toLowerCase();
     final visible = scoped
         .where(
           (i) =>
               (_category.isEmpty || i['category'] == _category) &&
               (_type.isEmpty || i['file_type'] == _type) &&
-              (q.isEmpty ||
-                  '${i['name']} ${i['lecture'] ?? ''} ${i['course']} ${i['path']}'
-                      .toLowerCase()
-                      .contains(q)),
+              (q.isEmpty || '${i['name']} ${i['lecture'] ?? ''} ${i['course']} ${i['path']}'.toLowerCase().contains(q)),
         )
         .toList();
     final grouped = <String, Map<String, List<Map<String, dynamic>>>>{};
     for (final i in visible) {
       ((grouped['${i['course']}'] ??= {})['${i['category']}'] ??= []).add(i);
     }
-    Widget filter(
-      String label,
-      String value,
-      Map<String, String> options,
-      ValueChanged<String> changed,
-    ) => SizedBox(
+    Widget filter(String label, String value, Map<String, String> options, ValueChanged<String> changed) => SizedBox(
       width: context.isCompact ? double.infinity : 220,
       child: DropdownButtonFormField<String>(
         key: ValueKey('$label:$value:${options.keys.join()}'),
@@ -98,17 +86,12 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
           spacing: Space.md,
           runSpacing: Space.md,
           children: [
-            filter(
-              l10n.commonCourses,
-              widget.courseId,
-              {'': l10n.libraryAllCourses, ...courses},
-              (v) {
-                setState(() {
-                  _type = '';
-                });
-                widget.onCourse(v);
-              },
-            ),
+            filter(l10n.commonCourses, widget.courseId, {'': l10n.libraryAllCourses, ...courses}, (v) {
+              setState(() {
+                _type = '';
+              });
+              widget.onCourse(v);
+            }),
             filter(l10n.catalogCategory, _category, {
               '': l10n.catalogAllCategories,
               for (final c in [
@@ -131,16 +114,9 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
           ],
         ),
         const SizedBox(height: Space.sm),
-        Text(
-          l10n.catalogClassificationHint,
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        Text(l10n.catalogClassificationHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: Space.lg),
-        if (visible.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(Space.xl),
-            child: Text(l10n.catalogEmpty),
-          ),
+        if (visible.isEmpty) Padding(padding: const EdgeInsets.all(Space.xl), child: Text(l10n.catalogEmpty)),
         for (final course in grouped.entries) ...[
           Text(course.key.isEmpty ? l10n.documentUngrouped : course.key, style: tt.titleMedium),
           const SizedBox(height: Space.sm),
@@ -149,11 +125,8 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
               margin: const EdgeInsets.only(bottom: Space.sm),
               clipBehavior: Clip.antiAlias,
               child: ExpansionTile(
-                key: ValueKey(
-                  '${widget.courseId}:$_category:$_type:$q:${course.key}:${group.key}',
-                ),
-                initiallyExpanded:
-                    group.key != 'slides' && group.key != 'video',
+                key: ValueKey('${widget.courseId}:$_category:$_type:$q:${course.key}:${group.key}'),
+                initiallyExpanded: group.key != 'slides' && group.key != 'video',
                 leading: Icon(
                   group.key == 'lab'
                       ? Icons.science_outlined
@@ -161,9 +134,7 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
                       ? Icons.assignment_outlined
                       : Icons.folder_outlined,
                 ),
-                title: Text(
-                  '${catalogCategoryLabel(group.key)} · ${group.value.length}',
-                ),
+                title: Text('${catalogCategoryLabel(group.key)} · ${group.value.length}'),
                 children: [
                   for (final item in group.value)
                     ListTile(
@@ -178,8 +149,7 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
                       title: Text('${item['name']}'),
                       subtitle: Text(
                         [
-                          if ('${item['lecture'] ?? ''}'.isNotEmpty)
-                            '${item['lecture']}',
+                          if ('${item['lecture'] ?? ''}'.isNotEmpty) '${item['lecture']}',
                           fmtBytes((item['bytes'] as num?) ?? 0),
                         ].join(' · '),
                       ),

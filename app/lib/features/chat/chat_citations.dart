@@ -33,7 +33,7 @@ class ChatCitations extends StatefulWidget {
   final String text, lecture;
   final bool live;
   final int fabricPrefix;
-  final Map<int,int> fabricRepeats;
+  final Map<int, int> fabricRepeats;
   @override
   State<ChatCitations> createState() => _ChatCitationsState();
 }
@@ -62,20 +62,20 @@ class _ChatCitationsState extends State<ChatCitations> {
       final data = details?['result'] is Map ? details!['result'] as Map : details;
       if (kind == 'quiz' && tool.name == 'create_quiz') {
         final quiz = data?['quiz'];
-        if (quiz is Map && quiz['id'] == id) return QuizCard(quiz: Quiz(quiz.cast<String,dynamic>()),dense:true);
+        if (quiz is Map && quiz['id'] == id) return QuizCard(quiz: Quiz(quiz.cast<String, dynamic>()), dense: true);
       }
       if (kind == 'timeline' && data?['lecture_id'] == id && model.onAction != null) {
         final chapters = data?['timeline'];
         if (chapters is List && chapters.isNotEmpty) {
-          return AssistantOutlineCard(lectureId:id,chapters:chapters,onAction:model.onAction!);
+          return AssistantOutlineCard(lectureId: id, chapters: chapters, onAction: model.onAction!);
         }
       }
       if (kind == 'plugin') {
         final view = details?['view'];
-        if (view is Map && (tool.id == id || view['id'] == id)) return pluginToolView(context,view);
+        if (view is Map && (tool.id == id || view['id'] == id)) return pluginToolView(context, view);
       }
     }
-    return model.links?.owner.resolveFabricRef(kind,id);
+    return model.links?.owner.resolveFabricRef(kind, id);
   }
 
   @override
@@ -105,7 +105,13 @@ class _ChatCitationsState extends State<ChatCitations> {
       fabricPrefix: widget.fabricPrefix,
       fabricRepeats: widget.fabricRepeats,
       fabric: UiFabricContext(
-        turn == null ? UiFabricSurface.assistant : links?.reader == true ? UiFabricSurface.reader : links?.aside == true ? UiFabricSurface.aside : UiFabricSurface.sidebar,
+        turn == null
+            ? UiFabricSurface.assistant
+            : links?.reader == true
+            ? UiFabricSurface.reader
+            : links?.aside == true
+            ? UiFabricSurface.aside
+            : UiFabricSurface.sidebar,
         scopeId: model.fabricScope ?? model.id,
         store: model.fabricStore ?? chatFabricState(turn ?? model),
         viewport: links?.viewport,
@@ -115,12 +121,17 @@ class _ChatCitationsState extends State<ChatCitations> {
         resolveRef: (kind, id) => _resolve(context, kind, id),
         onAskFollowup: model.prefill ?? links?.prefill ?? links?.onFollowup,
         prepareEvidence: refs == null ? null : (field) => studyEvidenceMarkdown(field, refs),
-        onFollowEvidence: refs == null || owner == null ? null : (id) {
-          final ref = refs.where((e) => e['id'] == id).firstOrNull;
-          if (ref != null) cite == null ? owner.followEvidence(ref) : cite(ref);
-        },
-        onSeek: owner?.seekRecording ?? (onAction == null ? null : (seconds) =>
-          onAction({'kind': 'seek', 'lecture_id': widget.lecture, 'seconds': seconds})),
+        onFollowEvidence: refs == null || owner == null
+            ? null
+            : (id) {
+                final ref = refs.where((e) => e['id'] == id).firstOrNull;
+                if (ref != null) cite == null ? owner.followEvidence(ref) : cite(ref);
+              },
+        onSeek:
+            owner?.seekRecording ??
+            (onAction == null
+                ? null
+                : (seconds) => onAction({'kind': 'seek', 'lecture_id': widget.lecture, 'seconds': seconds})),
       ),
       isStreaming: widget.live,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65),
@@ -163,7 +174,11 @@ class _ChatCitationsState extends State<ChatCitations> {
                   ),
     );
     if (owner == null) return body;
-    final chips = refs == null ? sources.toList() : cite == null ? const <Map>[] : refs;
+    final chips = refs == null
+        ? sources.toList()
+        : cite == null
+        ? const <Map>[]
+        : refs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -201,9 +216,8 @@ class _ChatCitationsState extends State<ChatCitations> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    onPressed: () => cite != null && refs != null
-                        ? cite(ref)
-                        : owner.focusSource(StudyAnchor.fromJson(ref)),
+                    onPressed: () =>
+                        cite != null && refs != null ? cite(ref) : owner.focusSource(StudyAnchor.fromJson(ref)),
                   ),
                 ),
               if (chips.length > _previewCount)

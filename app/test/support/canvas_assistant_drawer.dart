@@ -15,8 +15,7 @@ class DrawerApi extends fixture.FixtureApi {
   Completer<Map>? pending;
   Completer<List<String>>? restoring;
   @override
-  Future<List<String>> canvasSessions(String id) =>
-      restoring?.future ?? super.canvasSessions(id);
+  Future<List<String>> canvasSessions(String id) => restoring?.future ?? super.canvasSessions(id);
 
   String answer = '页表记录虚拟页与物理页框的对应关系。';
   String? keepIntent;
@@ -38,33 +37,17 @@ class DrawerApi extends fixture.FixtureApi {
   }) async {
     verifiedEnd = end;
     if (fileError != null) throw ApiError(fileError!, 'fixture');
-    return {
-      'offset': offset,
-      'end': end,
-      'fingerprint': fingerprint,
-      'text': 'verified preview',
-    };
+    return {'offset': offset, 'end': end, 'fingerprint': fingerprint, 'text': 'verified preview'};
   }
 
   @override
   Future<dynamic> studyPDFPage(String id, String source, int page) async {
     pageReads++;
-    return {
-      'file': 'page-$page.png',
-      'width': 600,
-      'height': 800,
-      'count': 2,
-      'text': pageText,
-      'boxes': <dynamic>[],
-    };
+    return {'file': 'page-$page.png', 'width': 600, 'height': 800, 'count': 2, 'text': pageText, 'boxes': <dynamic>[]};
   }
 
   @override
-  Future<Map> listCanvasFolder(
-    String id, [
-    String path = '',
-    String query = '',
-  ]) async {
+  Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async {
     reads.add(query);
     return {
       'items': [
@@ -77,10 +60,7 @@ class DrawerApi extends fixture.FixtureApi {
   Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
     if (reject) throw StateError('queue full');
     request = value;
-    expect(
-      conversations[value['conversation_id']]!['turns'].last['id'],
-      value['turn_id'],
-    );
+    expect(conversations[value['conversation_id']]!['turns'].last['id'], value['turn_id']);
     return {'id': 'job', 'state': 'running', ...starting};
   }
 

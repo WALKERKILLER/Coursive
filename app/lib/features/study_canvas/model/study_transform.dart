@@ -9,8 +9,7 @@ import 'study_card_transform.dart';
 export 'study_card_transform.dart';
 import 'study_history.dart' show captureTransform;
 
-double studyAngle(double radians) =>
-    math.atan2(math.sin(radians), math.cos(radians));
+double studyAngle(double radians) => math.atan2(math.sin(radians), math.cos(radians));
 
 /// Hysteresis is measured against the unsnapped pointer angle, never the preview.
 class StudyAngleSnap {
@@ -29,31 +28,35 @@ class StudyAngleSnap {
   }
 }
 
-Set<String> sectionGraph(StudyDocument d,Set<String> ids) {
-  if(!d.hasSections || !ids.any((id)=>d.cardById(id)?.isSection==true))return ids;
-  return {...ids,for(final c in d.cards)if(ids.contains(c.sectionId))c.id};
+Set<String> sectionGraph(StudyDocument d, Set<String> ids) {
+  if (!d.hasSections || !ids.any((id) => d.cardById(id)?.isSection == true)) return ids;
+  return {
+    ...ids,
+    for (final c in d.cards)
+      if (ids.contains(c.sectionId)) c.id,
+  };
 }
 
 /// Selected geometry is previewed from one snapshot. No edit or history entry
 /// is published until commit; PDF-native annotations are not part of this data.
 class StudyTransformSession extends ChangeNotifier {
-  factory StudyTransformSession(StudyDocument document, Set<String> cards, Set<String> ink,
-      {required Offset pivot, bool nudge=false}) {
-    final group=sectionGraph(document,cards);
-    return StudyTransformSession._(document,group,ink,pivot:pivot,nudge:nudge);
-  }
-  StudyTransformSession._(
-    this.document,
+  factory StudyTransformSession(
+    StudyDocument document,
     Set<String> cards,
     Set<String> ink, {
-    required this.pivot,
-    this.nudge = false,
-  }) : singleCard = cards.length == 1 && ink.isEmpty,
-       originals = [
-         for (final c in document.cardsById(cards)) captureTransform(c),
-       ],
-       originalInk = document.selectedInk(cards, ink).where((s)=>
-          s.space==InkSpace.world || !cards.contains(s.anchor)&&ink.contains(s.id)).toList() {
+    required Offset pivot,
+    bool nudge = false,
+  }) {
+    final group = sectionGraph(document, cards);
+    return StudyTransformSession._(document, group, ink, pivot: pivot, nudge: nudge);
+  }
+  StudyTransformSession._(this.document, Set<String> cards, Set<String> ink, {required this.pivot, this.nudge = false})
+    : singleCard = cards.length == 1 && ink.isEmpty,
+      originals = [for (final c in document.cardsById(cards)) captureTransform(c)],
+      originalInk = document
+          .selectedInk(cards, ink)
+          .where((s) => s.space == InkSpace.world || !cards.contains(s.anchor) && ink.contains(s.id))
+          .toList() {
     allowed = document.canRotateSelection(cards, ink);
   }
   final bool singleCard, nudge;
@@ -70,19 +73,14 @@ class StudyTransformSession extends ChangeNotifier {
   late final derived = {
     for (final child in document.derivedCards)
       if (cardIds.contains(child.id) ||
-          child.sources.any(
-            (a) =>
-                cardIds.contains(a.objectId) ||
-                a.strokeIds.any(strokeIds.contains),
-          ))
+          child.sources.any((a) => cardIds.contains(a.objectId) || a.strokeIds.any(strokeIds.contains)))
         child.id,
   };
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
   Offset get translation => _translation;
   final _matrix = Matrix4.identity();
-  bool get _translationOnly =>
-      _resizedFrame == null && _scale == 1 && _angle == 0;
+  bool get _translationOnly => _resizedFrame == null && _scale == 1 && _angle == 0;
   Offset project(Offset p) => MatrixUtils.transformPoint(_matrix, p);
 
   // An independent corner resize changes the frame while retaining ink
@@ -95,12 +93,7 @@ class StudyTransformSession extends ChangeNotifier {
       result
         ..translateByDouble(frame.center.dx, frame.center.dy, 0, 1)
         ..rotateZ(old.rotation)
-        ..scaleByDouble(
-          frame.width / old.rect.width,
-          frame.height / old.rect.height,
-          1,
-          1,
-        )
+        ..scaleByDouble(frame.width / old.rect.width, frame.height / old.rect.height, 1, 1)
         ..rotateZ(-old.rotation)
         ..translateByDouble(-old.rect.center.dx, -old.rect.center.dy, 0, 1);
     } else {
@@ -125,10 +118,7 @@ class StudyTransformSession extends ChangeNotifier {
     for (final c in originals) {
       lo = math.max(lo, math.max(24 / c.rect.width, 24 / c.rect.height));
       lo = math.max(lo, .05 / c.contentScale);
-      hi = math.min(
-        hi,
-        math.min(100000 / c.rect.width, 100000 / c.rect.height),
-      );
+      hi = math.min(hi, math.min(100000 / c.rect.width, 100000 / c.rect.height));
       hi = math.min(hi, 20 / c.contentScale);
       if (c.expandedH > 0) hi = math.min(hi, 100000 / c.expandedH);
       if (c.collapsed && c.unfoldedLayoutWidth != null) {
@@ -159,9 +149,7 @@ class StudyTransformSession extends ChangeNotifier {
     }
     final old = originals.single;
     final t = StudyCardTransform(old);
-    final local =
-        (t.toLocal(old.rect.center + delta) - t.toLocal(old.rect.center)) *
-        old.contentScale;
+    final local = (t.toLocal(old.rect.center + delta) - t.toLocal(old.rect.center)) * old.contentScale;
     final dx = corner == 0 || corner == 3 ? -1.0 : 1.0;
     final dy = corner < 2 ? -1.0 : 1.0;
     final size = old.contentRect.size;
@@ -170,50 +158,30 @@ class StudyTransformSession extends ChangeNotifier {
       math.max(24.0, math.min(size.height, 120 * old.contentScale)),
     );
     final raw = Size(
-      (size.width + dx * local.dx * (centered ? 2 : 1)).clamp(
-        minimum.width,
-        100000.0,
-      ),
-      (size.height + dy * local.dy * (centered ? 2 : 1)).clamp(
-        minimum.height,
-        100000.0,
-      ),
+      (size.width + dx * local.dx * (centered ? 2 : 1)).clamp(minimum.width, 100000.0),
+      (size.height + dy * local.dy * (centered ? 2 : 1)).clamp(minimum.height, 100000.0),
     );
     final resolved = resolve?.call(raw, minimum) ?? raw;
     final w = resolved.width, h = resolved.height;
     final dw = w - size.width, dh = h - size.height;
-    Offset offset(double x, double y) => Offset(
-      x * math.cos(t.angle) - y * math.sin(t.angle),
-      x * math.sin(t.angle) + y * math.cos(t.angle),
-    );
+    Offset offset(double x, double y) =>
+        Offset(x * math.cos(t.angle) - y * math.sin(t.angle), x * math.sin(t.angle) + y * math.cos(t.angle));
     final frame = Rect.fromCenter(
-      center: centered
-          ? old.rect.center
-          : old.rect.center + offset(dx * dw / 2, dy * dh / 2),
+      center: centered ? old.rect.center : old.rect.center + offset(dx * dw / 2, dy * dh / 2),
       width: old.quarterTurns.isEven ? w : h,
       height: old.quarterTurns.isEven ? h : w,
     );
     // Canvas ink keeps its geometry relative to the card's top-left.
     _preview(
       resizedFrame: frame,
-      translation: centered
-          ? offset(-dw / 2, -dh / 2)
-          : offset(dx < 0 ? -dw : 0, dy < 0 ? -dh : 0),
+      translation: centered ? offset(-dw / 2, -dh / 2) : offset(dx < 0 ? -dw : 0, dy < 0 ? -dh : 0),
     );
   }
 
-  void preview({
-    double scale = 1,
-    double angle = 0,
-    Offset translation = Offset.zero,
-  }) => _preview(scale: scale, angle: angle, translation: translation);
+  void preview({double scale = 1, double angle = 0, Offset translation = Offset.zero}) =>
+      _preview(scale: scale, angle: angle, translation: translation);
 
-  void _preview({
-    double scale = 1,
-    double angle = 0,
-    Offset translation = Offset.zero,
-    Rect? resizedFrame,
-  }) {
+  void _preview({double scale = 1, double angle = 0, Offset translation = Offset.zero, Rect? resizedFrame}) {
     if (_closed ||
         !allowed ||
         !scale.isFinite ||
@@ -231,11 +199,7 @@ class StudyTransformSession extends ChangeNotifier {
       _matrix.setTranslationRaw(translation.dx, translation.dy, 0);
     } else {
       _matrix
-        ..setTranslationRaw(
-          pivot.dx + translation.dx,
-          pivot.dy + translation.dy,
-          0,
-        )
+        ..setTranslationRaw(pivot.dx + translation.dx, pivot.dy + translation.dy, 0)
         ..rotateZ(angle)
         ..scaleByDouble(_scale, _scale, 1, 1)
         ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1);
@@ -243,9 +207,8 @@ class StudyTransformSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Rect inkBounds(StudyStroke stroke) => strokeIds.contains(stroke.id)
-      ? MatrixUtils.transformRect(_matrix, stroke.bounds)
-      : stroke.bounds;
+  Rect inkBounds(StudyStroke stroke) =>
+      strokeIds.contains(stroke.id) ? MatrixUtils.transformRect(_matrix, stroke.bounds) : stroke.bounds;
 
   StudyCard projectedCard(StudyCard old) {
     final frame = _translationOnly
@@ -271,20 +234,18 @@ class StudyTransformSession extends ChangeNotifier {
   }
 
   StudyStroke projectedStroke(StudyStroke old) {
-    if(old.space==InkSpace.world)return old.withPoints(old.mappedPoints(project),width:old.scaledWidth(_scale));
-    final card=document.inkCard(old);
-    final surface=card==null?null:document.surfaceFor(card);
-    if(surface==null)return old;
-    final world=surface.project(old);
-    return surface.encode(world.withPoints(world.mappedPoints(project),width:world.scaledWidth(_scale)));
+    if (old.space == InkSpace.world) return old.withPoints(old.mappedPoints(project), width: old.scaledWidth(_scale));
+    final card = document.inkCard(old);
+    final surface = card == null ? null : document.surfaceFor(card);
+    if (surface == null) return old;
+    final world = surface.project(old);
+    return surface.encode(world.withPoints(world.mappedPoints(project), width: world.scaledWidth(_scale)));
   }
 
   bool commit() {
     if (_closed) return false;
     _closed = true;
-    if (!allowed ||
-        !changed ||
-        originalInk.any((e) => !identical(document.strokeById(e.id), e))) {
+    if (!allowed || !changed || originalInk.any((e) => !identical(document.strokeById(e.id), e))) {
       return false;
     }
     var resolved = false;
@@ -295,8 +256,7 @@ class StudyTransformSession extends ChangeNotifier {
       // A paste can finish between press and release. Move the imported
       // frame and undo to its native size, never to the progress indicator.
       if (current.generation != old.generation &&
-          (old.generation == 'import-pending' ||
-              old.generation == 'audio-recording')) {
+          (old.generation == 'import-pending' || old.generation == 'audio-recording')) {
         originals[i] = captureTransform(current);
         resolved = true;
       }

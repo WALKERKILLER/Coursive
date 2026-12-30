@@ -17,24 +17,16 @@ const readingHues = [
 
 /// A sweep of [readingHues] around [rect] turned by [t]. The hues go round
 /// twice, so `t` from 0 to 1 turns half a circle and loops without a seam.
-Shader readingShader(Rect rect, double t, {double opacity = 1}) =>
-    SweepGradient(
-      colors: [
-        for (final c in [...readingHues, ...readingHues, readingHues.first])
-          c.withValues(alpha: opacity),
-      ],
-      transform: GradientRotation(t * math.pi),
-    ).createShader(rect);
+Shader readingShader(Rect rect, double t, {double opacity = 1}) => SweepGradient(
+  colors: [
+    for (final c in [...readingHues, ...readingHues, readingHues.first]) c.withValues(alpha: opacity),
+  ],
+  transform: GradientRotation(t * math.pi),
+).createShader(rect);
 
 /// Paints the reading light along [r]: a wide soft halo, a glow and a
 /// crisp edge, all turning with [t].
-void paintReadingLight(
-  Canvas canvas,
-  RRect r,
-  double t, {
-  double halo = 14,
-  double strength = 1,
-}) {
+void paintReadingLight(Canvas canvas, RRect r, double t, {double halo = 14, double strength = 1}) {
   void stroke(double width, double blur, double opacity) => canvas.drawRRect(
     r,
     Paint()
@@ -50,8 +42,7 @@ void paintReadingLight(
 
 /// Repeats [period] while [active] and motion is allowed; a still frame
 /// otherwise.
-mixin _ReadingClock<T extends StatefulWidget>
-    on State<T>, SingleTickerProviderStateMixin<T> {
+mixin _ReadingClock<T extends StatefulWidget> on State<T>, SingleTickerProviderStateMixin<T> {
   Duration get period;
   bool get active;
   late final clock = AnimationController(vsync: this, duration: period);
@@ -87,13 +78,7 @@ mixin _ReadingClock<T extends StatefulWidget>
 
 /// Wraps [child] in the reading light while [active].
 class ReadingGlow extends StatefulWidget {
-  const ReadingGlow({
-    super.key,
-    required this.active,
-    required this.child,
-    this.radius = 999,
-    this.halo = 6,
-  });
+  const ReadingGlow({super.key, required this.active, required this.child, this.radius = 999, this.halo = 6});
 
   final bool active;
   final Widget child;
@@ -103,8 +88,7 @@ class ReadingGlow extends StatefulWidget {
   State<ReadingGlow> createState() => _ReadingGlowState();
 }
 
-class _ReadingGlowState extends State<ReadingGlow>
-    with SingleTickerProviderStateMixin, _ReadingClock {
+class _ReadingGlowState extends State<ReadingGlow> with SingleTickerProviderStateMixin, _ReadingClock {
   @override
   Duration get period => const Duration(milliseconds: 1800);
   @override
@@ -112,9 +96,7 @@ class _ReadingGlowState extends State<ReadingGlow>
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: widget.active
-        ? _GlowPainter(clock, widget.radius, widget.halo)
-        : null,
+    foregroundPainter: widget.active ? _GlowPainter(clock, widget.radius, widget.halo) : null,
     child: widget.child,
   );
 }
@@ -129,10 +111,7 @@ class _GlowPainter extends CustomPainter {
     final rect = Offset.zero & size;
     paintReadingLight(
       canvas,
-      RRect.fromRectAndRadius(
-        rect,
-        Radius.circular(math.min(radius, size.shortestSide / 2)),
-      ),
+      RRect.fromRectAndRadius(rect, Radius.circular(math.min(radius, size.shortestSide / 2))),
       t.value,
       halo: halo,
     );
@@ -145,12 +124,7 @@ class _GlowPainter extends CustomPainter {
 /// A light that passes through [child]'s glyphs while [active]; [color] is
 /// the text's own colour between passes.
 class ReadingShimmer extends StatefulWidget {
-  const ReadingShimmer({
-    super.key,
-    required this.active,
-    required this.color,
-    required this.child,
-  });
+  const ReadingShimmer({super.key, required this.active, required this.color, required this.child});
 
   final bool active;
   final Color color;
@@ -160,8 +134,7 @@ class ReadingShimmer extends StatefulWidget {
   State<ReadingShimmer> createState() => _ReadingShimmerState();
 }
 
-class _ReadingShimmerState extends State<ReadingShimmer>
-    with SingleTickerProviderStateMixin, _ReadingClock {
+class _ReadingShimmerState extends State<ReadingShimmer> with SingleTickerProviderStateMixin, _ReadingClock {
   @override
   Duration get period => const Duration(milliseconds: 2200);
   @override
@@ -213,16 +186,14 @@ class ReadingOrb extends StatefulWidget {
   State<ReadingOrb> createState() => _ReadingOrbState();
 }
 
-class _ReadingOrbState extends State<ReadingOrb>
-    with SingleTickerProviderStateMixin, _ReadingClock {
+class _ReadingOrbState extends State<ReadingOrb> with SingleTickerProviderStateMixin, _ReadingClock {
   @override
   Duration get period => const Duration(milliseconds: 1600);
   @override
   bool get active => true;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(widget.size), painter: _OrbPainter(clock));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(widget.size), painter: _OrbPainter(clock));
 }
 
 class _OrbPainter extends CustomPainter {

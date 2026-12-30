@@ -13,13 +13,10 @@ import 'api.dart';
 /// tracker credits the time since the last check to running clocks whose
 /// conditions hold, and every [flushEvery] it sends the totals.
 class ActivityTracker with WidgetsBindingObserver {
-  ActivityTracker(
-    this.app, {
-    this.now = DateTime.now,
-    Future<dynamic> Function(Map<String, Object> report)? post,
-  }) : _api = app.connected ? app.api : null,
-       _send = post,
-       generation = app.session.key {
+  ActivityTracker(this.app, {this.now = DateTime.now, Future<dynamic> Function(Map<String, Object> report)? post})
+    : _api = app.connected ? app.api : null,
+      _send = post,
+      generation = app.session.key {
     final api = _api;
     if (api != null) {
       _unregister = api.leases.register(
@@ -36,16 +33,13 @@ class ActivityTracker with WidgetsBindingObserver {
   /// The current UI scope. Asynchronous work captures a tracker before
   /// yielding, and a player can only obtain the tracker for its own client.
   static ActivityTracker? instance;
-  static ActivityTracker? forApi(Api client) =>
-      identical(instance?._api, client) ? instance : null;
+  static ActivityTracker? forApi(Api client) => identical(instance?._api, client) ? instance : null;
 
   static VoidCallback bind(AppState app) {
     void update() {
       final client = app.connected ? app.api : null;
       final old = instance;
-      if (old != null &&
-          identical(old._api, client) &&
-          old.generation == app.session.key) {
+      if (old != null && identical(old._api, client) && old.generation == app.session.key) {
         return;
       }
       old?.dispose();
@@ -78,29 +72,22 @@ class ActivityTracker with WidgetsBindingObserver {
   bool get _current =>
       !_disposed &&
       generation == app.session.key &&
-      (_api == null
-          ? !app.connected
-          : app.connected && identical(_api, app.api));
+      (_api == null ? !app.connected : app.connected && identical(_api, app.api));
   bool get _accepting => _current && _api?.leases.frozen != true;
   late final Timer _ticker;
   final _clocks = <ActivityClock>{};
-  final _pending =
-      <(String, String, String), _Bucket>{}; // (kind, lecture, local day)
+  final _pending = <(String, String, String), _Bucket>{}; // (kind, lecture, local day)
   AppLifecycleState _life = AppLifecycleState.resumed;
   DateTime? _lastFlush;
   Future<void>? _flushing;
 
-  bool get _visible =>
-      _life == AppLifecycleState.resumed || _life == AppLifecycleState.inactive;
+  bool get _visible => _life == AppLifecycleState.resumed || _life == AppLifecycleState.inactive;
   bool get _focused => _life == AppLifecycleState.resumed;
 
   /// A clock for one surface. [interactive] clocks (reading, practice) need
   /// window focus and recent interaction; others (watching) need visibility.
-  ActivityClock clock(
-    String kind, {
-    String lectureId = '',
-    bool interactive = false,
-  }) => ActivityClock._(this, kind, lectureId, interactive);
+  ActivityClock clock(String kind, {String lectureId = '', bool interactive = false}) =>
+      ActivityClock._(this, kind, lectureId, interactive);
 
   /// Count a discrete event, such as a question to the assistant.
   void count(String kind, {String lectureId = ''}) {
@@ -185,19 +172,9 @@ class ActivityTracker with WidgetsBindingObserver {
         var r = b.unsent;
         if (r == null) {
           if (b.seconds >= 1) {
-            r = {
-              'kind': key.$1,
-              'seconds': math.min(b.seconds.floor(), 300),
-              'at': at,
-              ...lecture,
-            };
+            r = {'kind': key.$1, 'seconds': math.min(b.seconds.floor(), 300), 'at': at, ...lecture};
           } else if (b.count > 0) {
-            r = {
-              'kind': key.$1,
-              'count': math.min(b.count, 50),
-              'at': at,
-              ...lecture,
-            };
+            r = {'kind': key.$1, 'count': math.min(b.count, 50), 'at': at, ...lecture};
           } else {
             break;
           }
@@ -216,9 +193,7 @@ class ActivityTracker with WidgetsBindingObserver {
         b.count -= (r['count'] as int?) ?? 0;
       }
       // Keep the sub-second remainder only while its clock may add to it.
-      if (b.seconds < 1 &&
-          b.count == 0 &&
-          !_clocks.any((c) => c.kind == key.$1 && c.lectureId == key.$2)) {
+      if (b.seconds < 1 && b.count == 0 && !_clocks.any((c) => c.kind == key.$1 && c.lectureId == key.$2)) {
         _pending.remove(key);
       }
     }
@@ -232,9 +207,7 @@ class ActivityTracker with WidgetsBindingObserver {
       c._credit(t); // close the interval under the old state
     }
     _life = state;
-    if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       unawaited(flush());
     }
   }
@@ -265,10 +238,7 @@ class _Bucket {
 }
 
 final _rand = math.Random.secure();
-String _reportId() => [
-  for (var i = 0; i < 12; i++)
-    _rand.nextInt(256).toRadixString(16).padLeft(2, '0'),
-].join();
+String _reportId() => [for (var i = 0; i < 12; i++) _rand.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 
 /// Time on one surface (the player, a reader, a quiz).
 class ActivityClock {
@@ -322,23 +292,14 @@ class ActivityClock {
     }
     // A suspended timer must not credit hours at once.
     final s = end.difference(since).inMilliseconds / 1000;
-    _t._add(
-      this,
-      end,
-      math.min(s, 2 * ActivityTracker.tick.inSeconds.toDouble()),
-    );
+    _t._add(this, end, math.min(s, 2 * ActivityTracker.tick.inSeconds.toDouble()));
   }
 }
 
 /// Counts reading or practice time while this subtree is shown and the user
 /// interacts with it.
 class ActivityRegion extends StatefulWidget {
-  const ActivityRegion({
-    super.key,
-    required this.kind,
-    this.lectureId = '',
-    required this.child,
-  });
+  const ActivityRegion({super.key, required this.kind, this.lectureId = '', required this.child});
   final String kind;
   final String lectureId;
   final Widget child;
@@ -353,11 +314,7 @@ class _ActivityRegionState extends State<ActivityRegion> {
   @override
   void initState() {
     super.initState();
-    _clock = ActivityTracker.instance?.clock(
-      widget.kind,
-      lectureId: widget.lectureId,
-      interactive: true,
-    )?..start();
+    _clock = ActivityTracker.instance?.clock(widget.kind, lectureId: widget.lectureId, interactive: true)?..start();
   }
 
   @override
@@ -365,11 +322,7 @@ class _ActivityRegionState extends State<ActivityRegion> {
     super.didUpdateWidget(old);
     if (old.kind == widget.kind && old.lectureId == widget.lectureId) return;
     _clock?.stop();
-    _clock = ActivityTracker.instance?.clock(
-      widget.kind,
-      lectureId: widget.lectureId,
-      interactive: true,
-    )?..start();
+    _clock = ActivityTracker.instance?.clock(widget.kind, lectureId: widget.lectureId, interactive: true)?..start();
   }
 
   @override

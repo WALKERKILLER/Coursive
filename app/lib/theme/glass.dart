@@ -25,32 +25,22 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
   /// surfaces with the same shape and rim.
   final bool enabled;
 
-  static GlassStyle of(BuildContext context) =>
-      Theme.of(context).extension<GlassStyle>() ?? const GlassStyle();
+  static GlassStyle of(BuildContext context) => Theme.of(context).extension<GlassStyle>() ?? const GlassStyle();
 
   @override
-  GlassStyle copyWith({bool? enabled}) =>
-      GlassStyle(enabled: enabled ?? this.enabled);
+  GlassStyle copyWith({bool? enabled}) => GlassStyle(enabled: enabled ?? this.enabled);
 
   @override
-  GlassStyle lerp(GlassStyle? other, double t) =>
-      t < .5 ? this : (other ?? this);
+  GlassStyle lerp(GlassStyle? other, double t) => t < .5 ? this : (other ?? this);
 }
 
 /// High-frequency pen input can retain the pane tint and rim without sampling
 /// the canvas underneath every floating control on every frame.
 class GlassBackdropScope extends InheritedWidget {
-  const GlassBackdropScope({
-    super.key,
-    required this.enabled,
-    required super.child,
-  });
+  const GlassBackdropScope({super.key, required this.enabled, required super.child});
   final bool enabled;
   static bool of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<GlassBackdropScope>()
-          ?.enabled ??
-      true;
+      context.dependOnInheritedWidgetOfExactType<GlassBackdropScope>()?.enabled ?? true;
   @override
   bool updateShouldNotify(GlassBackdropScope old) => old.enabled != enabled;
 }
@@ -96,19 +86,12 @@ class GlassSurface extends StatelessWidget {
 
   /// The fill the pane paints over its frost; tests compose it over the
   /// backdrop to measure contrast.
-  static Color fillOf(
-    BuildContext context, {
-    GlassDepth depth = GlassDepth.bar,
-    Color? tint,
-  }) {
+  static Color fillOf(BuildContext context, {GlassDepth depth = GlassDepth.bar, Color? tint}) {
     final cs = Theme.of(context).colorScheme;
     final dark = cs.brightness == Brightness.dark;
     final on = GlassStyle.of(context).enabled;
     final base =
-        tint ??
-        (dark
-            ? Color.lerp(cs.surfaceContainerHigh, cs.surfaceBright, .35)!
-            : cs.surfaceContainerLowest);
+        tint ?? (dark ? Color.lerp(cs.surfaceContainerHigh, cs.surfaceBright, .35)! : cs.surfaceContainerLowest);
     if (!on) return Color.alphaBlend(base, cs.surface);
     final alpha = switch (depth) {
       GlassDepth.bar => dark ? .58 : .62,
@@ -123,15 +106,9 @@ class GlassSurface extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final dark = cs.brightness == Brightness.dark;
     final on = GlassStyle.of(context).enabled;
-    final shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.circular(radius),
-    );
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius));
     Widget pane = CustomPaint(
-      foregroundPainter: _Rim(
-        shape: shape,
-        dark: dark,
-        accent: selected ? cs.primary : null,
-      ),
+      foregroundPainter: _Rim(shape: shape, dark: dark, accent: selected ? cs.primary : null),
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: shape,
@@ -238,34 +215,23 @@ class _Rim extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rim o) =>
-      o.dark != dark || o.accent != accent || o.shape != shape;
+  bool shouldRepaint(_Rim o) => o.dark != dark || o.accent != accent || o.shape != shape;
 }
 
 /// The pane's shadow, clipped to outside the pane so the glass stays clear.
 class _OuterShadow extends Decoration {
-  const _OuterShadow({
-    required this.shape,
-    required this.dark,
-    required this.deep,
-    required this.cache,
-  });
+  const _OuterShadow({required this.shape, required this.dark, required this.deep, required this.cache});
   static const margin = 64.0;
   final bool cache;
   final ShapeBorder shape;
   final bool dark, deep;
 
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _ShadowPainter(this);
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _ShadowPainter(this);
 
   @override
   bool operator ==(Object other) =>
-      other is _OuterShadow &&
-      shape == other.shape &&
-      dark == other.dark &&
-      deep == other.deep &&
-      cache == other.cache;
+      other is _OuterShadow && shape == other.shape && dark == other.dark && deep == other.deep && cache == other.cache;
 
   @override
   int get hashCode => Object.hash(shape, dark, deep, cache);
@@ -275,13 +241,7 @@ class _OuterShadow extends Decoration {
     final outline = shape.getOuterPath(rect);
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
-    canvas.clipPath(
-      Path.combine(
-        PathOperation.difference,
-        Path()..addRect(rect.inflate(margin)),
-        outline,
-      ),
-    );
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(rect.inflate(margin)), outline));
     final a = dark ? .42 : .1;
     canvas.drawPath(
       outline.shift(Offset(0, deep ? 10 : 6)),
@@ -331,10 +291,7 @@ class _ShadowPainter extends BoxPainter {
     _release();
     const margin = _OuterShadow.margin;
     final bounds = (Offset.zero & size).inflate(margin);
-    if (size.isEmpty ||
-        !ratio.isFinite ||
-        ratio <= 0 ||
-        bounds.longestSide * ratio > 4096) {
+    if (size.isEmpty || !ratio.isFinite || ratio <= 0 || bounds.longestSide * ratio > 4096) {
       return null;
     }
     final width = (bounds.width * ratio).ceil();
@@ -368,11 +325,7 @@ class _ShadowPainter extends BoxPainter {
     canvas.save();
     canvas.translate(offset.dx - margin, offset.dy - margin);
     canvas.scale(1 / ratio);
-    canvas.drawImage(
-      image,
-      Offset.zero,
-      Paint()..filterQuality = FilterQuality.low,
-    );
+    canvas.drawImage(image, Offset.zero, Paint()..filterQuality = FilterQuality.low);
     canvas.restore();
   }
 }

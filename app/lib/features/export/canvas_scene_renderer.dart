@@ -15,15 +15,10 @@ import 'pdf_text_layer.dart';
 class CanvasSceneRenderer {
   CanvasSceneRenderer(this.snapshot);
   final ExportSnapshot snapshot;
-  late final Map<String, ExportCard> byId = {
-    for (final c in snapshot.cards) c.id: c,
-  };
+  late final Map<String, ExportCard> byId = {for (final c in snapshot.cards) c.id: c};
   late final Rect bounds = measure();
   Rect measure() {
-    final parts = [
-      for (final c in snapshot.cards) c.bounds,
-      for (final s in snapshot.strokes) s.bounds,
-    ];
+    final parts = [for (final c in snapshot.cards) c.bounds, for (final s in snapshot.strokes) s.bounds];
     if (parts.isEmpty) return const Rect.fromLTWH(0, 0, 720, 480);
     return parts.reduce((a, b) => a.expandToInclude(b)).inflate(24);
   }
@@ -36,13 +31,7 @@ class CanvasSceneRenderer {
       (bounds.width * scale).ceil(),
       (bounds.height * scale).ceil(),
       dpi,
-      (x, y, w, h) => _pixels(
-        bounds.topLeft + Offset(x / scale, y / scale),
-        scale,
-        w,
-        h,
-        ink: true,
-      ),
+      (x, y, w, h) => _pixels(bounds.topLeft + Offset(x / scale, y / scale), scale, w, h, ink: true),
     );
   }
 
@@ -64,10 +53,7 @@ class CanvasSceneRenderer {
   Future<void> pdf(File target, {bool compress = true}) async {
     final doc = PdfDocument(compress: compress);
     const scale = .75, margin = 24.0;
-    const pageFormat = PdfPageFormat(
-      pageWidth * scale + 2 * margin,
-      pageHeight * scale + 2 * margin,
-    );
+    const pageFormat = PdfPageFormat(pageWidth * scale + 2 * margin, pageHeight * scale + 2 * margin);
     for (final page in pages) {
       final g = PdfPage(doc, pageFormat: pageFormat).getGraphics();
       g.saveContext();
@@ -81,19 +67,11 @@ class CanvasSceneRenderer {
           for (var x = 0; x < pageWidth; x += 360) {
             final start = page.topLeft + Offset(x.toDouble(), y.toDouble());
             if (snapshot.connections.isEmpty &&
-                !snapshot.cards.any(
-                  (c) => c.bounds.overlaps(start & const Size(360, 336)),
-                )) {
+                !snapshot.cards.any((c) => c.bounds.overlaps(start & const Size(360, 336)))) {
               continue;
             }
             const width = 1080, height = 1008;
-            final rgba = await _pixels(
-              start,
-              resolution,
-              width,
-              height,
-              ink: false,
-            );
+            final rgba = await _pixels(start, resolution, width, height, ink: false);
             final rgb = Uint8List(width * height * 3);
             for (int i = 0, j = 0; i < rgba.length; i += 4) {
               rgb[j++] = rgba[i];
@@ -101,13 +79,7 @@ class CanvasSceneRenderer {
               rgb[j++] = rgba[i + 2];
             }
             final tile = _losslessTile(doc, width, height, rgb);
-            g.drawImage(
-              tile,
-              margin + x * scale,
-              margin + (pageHeight - y - 336) * scale,
-              360 * scale,
-              336 * scale,
-            );
+            g.drawImage(tile, margin + x * scale, margin + (pageHeight - y - 336) * scale, 360 * scale, 336 * scale);
           }
         }
       }
@@ -118,11 +90,7 @@ class CanvasSceneRenderer {
           continue;
         }
         for (final line in PaperText.card(c)) {
-          layer.add(
-            line,
-            center: (c.contentBounds ?? c.bounds).center,
-            angle: c.rotation,
-          );
+          layer.add(line, center: (c.contentBounds ?? c.bounds).center, angle: c.rotation);
         }
       }
       for (final edge in snapshot.connections) {
@@ -130,29 +98,17 @@ class CanvasSceneRenderer {
         if (a == null || b == null || edge.label.isEmpty || !edge.showLabel) {
           continue;
         }
-        final label = PaperText.label(
-          edge.label,
-          (a.bounds.center + b.bounds.center) / 2,
-        );
+        final label = PaperText.label(edge.label, (a.bounds.center + b.bounds.center) / 2);
         if (page.overlaps(label.rect)) layer.add(label);
       }
       layer.finish();
       paintPdfInk(g, page, scale, margin, snapshot.strokes);
       g.restoreContext();
     }
-    await target.writeAsBytes(
-      await doc.save(enableEventLoopBalancing: true),
-      flush: true,
-    );
+    await target.writeAsBytes(await doc.save(enableEventLoopBalancing: true), flush: true);
   }
 
-  Future<Uint8List> _pixels(
-    Offset origin,
-    double scale,
-    int w,
-    int h, {
-    required bool ink,
-  }) async {
+  Future<Uint8List> _pixels(Offset origin, double scale, int w, int h, {required bool ink}) async {
     final clip = origin & Size(w / scale, h / scale);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
@@ -184,21 +140,34 @@ class CanvasSceneRenderer {
         canvas.drawRRect(shape, Paint()..color = const Color(0xfffbfcfe));
         canvas.save();
         canvas.clipRRect(shape);
-        if(c.tiles.isNotEmpty){
-          final ratio=rect.width/c.paperWidth;
-          for(final tile in c.tiles){
-            final region=tile.region;
-            final target=Rect.fromLTWH(rect.left,rect.top+36+region.top*ratio,rect.width,region.height*ratio);
-            if(c.rotation==0&&!target.overlaps(clip))continue;
-            final codec=await ui.instantiateImageCodec(tile.bytes);
-            try{
-              final image=(await codec.getNextFrame()).image;
+        if (c.tiles.isNotEmpty) {
+          final ratio = rect.width / c.paperWidth;
+          for (final tile in c.tiles) {
+            final region = tile.region;
+            final target = Rect.fromLTWH(
+              rect.left,
+              rect.top + 36 + region.top * ratio,
+              rect.width,
+              region.height * ratio,
+            );
+            if (c.rotation == 0 && !target.overlaps(clip)) continue;
+            final codec = await ui.instantiateImageCodec(tile.bytes);
+            try {
+              final image = (await codec.getNextFrame()).image;
               decoded.add(image);
-              paintImage(canvas:canvas,rect:target,image:image,fit:BoxFit.fill,filterQuality:FilterQuality.high);
-            }finally{codec.dispose();}
+              paintImage(
+                canvas: canvas,
+                rect: target,
+                image: image,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+              );
+            } finally {
+              codec.dispose();
+            }
           }
           PaperText.card(c).first.paint(canvas);
-        }else if (c.image case final bytes?) {
+        } else if (c.image case final bytes?) {
           final codec = await ui.instantiateImageCodec(
             bytes,
             targetWidth: math.min(3072, (scale * rect.width).ceil()),
@@ -209,7 +178,7 @@ class CanvasSceneRenderer {
             decoded.add(image);
             paintImage(
               canvas: canvas,
-              rect: c.imageBounds??rect,
+              rect: c.imageBounds ?? rect,
               image: image,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,
@@ -233,9 +202,7 @@ class CanvasSceneRenderer {
         canvas.restore();
       }
       if (ink) {
-        for (final stroke in snapshot.strokes.where(
-          (s) => s.bounds.overlaps(clip),
-        )) {
+        for (final stroke in snapshot.strokes.where((s) => s.bounds.overlaps(clip))) {
           for (final path in inkPaths(stroke)) {
             path.draw(canvas);
           }
@@ -244,9 +211,7 @@ class CanvasSceneRenderer {
       picture = recorder.endRecording();
       final image = await picture.toImage(w, h);
       try {
-        final data = (await image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
-        ))!;
+        final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
         return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
       } finally {
         image.dispose();
@@ -264,22 +229,11 @@ class CanvasSceneRenderer {
 // PDF's lossless FlateDecode. Only compressed tiles live until document.save.
 PdfImage _losslessTile(PdfDocument doc, int w, int h, Uint8List rgb) {
   final data = Uint8List.fromList(zlib.encode(rgb));
-  return PdfImage.jpegStream(
-    doc,
-    width: w,
-    height: h,
-    length: data.length,
-    write: (out) => out.putBytes(data),
-  )..params['/Filter'] = const PdfName('/FlateDecode');
+  return PdfImage.jpegStream(doc, width: w, height: h, length: data.length, write: (out) => out.putBytes(data))
+    ..params['/Filter'] = const PdfName('/FlateDecode');
 }
 
-void paintPdfInk(
-  PdfGraphics g,
-  Rect page,
-  double scale,
-  double margin,
-  Iterable<StudyStroke> strokes,
-) {
+void paintPdfInk(PdfGraphics g, Rect page, double scale, double margin, Iterable<StudyStroke> strokes) {
   double px(Offset p) => margin + (p.dx - page.left) * scale;
   double py(Offset p) => margin + (page.bottom - p.dy) * scale;
   g.setLineJoin(PdfLineJoin.round);

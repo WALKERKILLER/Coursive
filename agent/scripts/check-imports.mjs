@@ -11,8 +11,8 @@ for (const name of await readdir(root, { recursive: true })) {
 	const path = resolve(root, name);
 	const source = new SourceTextModule(await readFile(path, "utf8"), { identifier: path });
 	const dependencies = source.dependencySpecifiers
-		.filter(specifier => specifier.startsWith("."))
-		.map(specifier => fileURLToPath(new URL(specifier, pathToFileURL(path))));
+		.filter((specifier) => specifier.startsWith("."))
+		.map((specifier) => fileURLToPath(new URL(specifier, pathToFileURL(path))));
 	graph.set(path, dependencies);
 }
 
@@ -21,7 +21,7 @@ const stack = [];
 function check(path) {
 	const start = stack.indexOf(path);
 	if (start >= 0) {
-		const cycle = [...stack.slice(start), path].map(p => relative(root, p)).join(" -> ");
+		const cycle = [...stack.slice(start), path].map((p) => relative(root, p)).join(" -> ");
 		throw new Error("Assistant import cycle: " + cycle);
 	}
 	if (visited.has(path)) return;

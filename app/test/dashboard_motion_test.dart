@@ -25,8 +25,7 @@ class _ModuleState extends State<_Module> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ColoredBox(color: Colors.blueGrey, child: Text(widget.label));
+  Widget build(BuildContext context) => ColoredBox(color: Colors.blueGrey, child: Text(widget.label));
 }
 
 Widget _grid(List<HomeTile> tiles, {bool reduce = false}) => MaterialApp(
@@ -40,16 +39,14 @@ Widget _grid(List<HomeTile> tiles, {bool reduce = false}) => MaterialApp(
           editing: false,
           onChanged: (_) {},
           onEdit: () {},
-          builder: (context, t) =>
-              _Module('${t.module.name} ${t.size.w}x${t.size.h}'),
+          builder: (context, t) => _Module('${t.module.name} ${t.size.w}x${t.size.h}'),
         ),
       ),
     ),
   ),
 );
 
-double _top(WidgetTester t) =>
-    t.getTopLeft(find.textContaining(_b.name).last).dy;
+double _top(WidgetTester t) => t.getTopLeft(find.textContaining(_b.name).last).dy;
 
 void main() {
   const before = [HomeTile(_a, TileSize(2, 1)), HomeTile(_b, TileSize(2, 1))];
@@ -96,20 +93,14 @@ void main() {
     expect(find.text('${_a.name} 2x1'), findsNothing);
   });
 
-  test(
-    'saving the home layout keeps the theme, so nothing re-animates',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await UiPrefs.load();
-      final theme = themeFor(prefs, Brightness.light, null);
-      saveHomeTiles(prefs, after);
-      expect(identical(themeFor(prefs, Brightness.light, null), theme), isTrue);
-      prefs.update((p) => p.seed = const Color(0xFF4F7A3A));
-      expect(
-        identical(themeFor(prefs, Brightness.light, null), theme),
-        isFalse,
-      );
-      prefs.dispose();
-    },
-  );
+  test('saving the home layout keeps the theme, so nothing re-animates', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final theme = themeFor(prefs, Brightness.light, null);
+    saveHomeTiles(prefs, after);
+    expect(identical(themeFor(prefs, Brightness.light, null), theme), isTrue);
+    prefs.update((p) => p.seed = const Color(0xFF4F7A3A));
+    expect(identical(themeFor(prefs, Brightness.light, null), theme), isFalse);
+    prefs.dispose();
+  });
 }

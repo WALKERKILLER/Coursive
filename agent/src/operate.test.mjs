@@ -7,8 +7,15 @@ import { Bot } from "./bot.mjs";
 import { replaceFile } from "./atomic-file.mjs";
 import { TaskScheduler } from "./tasks.mjs";
 import {
-	applyOperationProposal, checkSetting, dismissOperationProposal, MAX_DOWNLOAD,
-	operateTools, operationAct, runOp, SETTINGS, undoOperationProposal,
+	applyOperationProposal,
+	checkSetting,
+	dismissOperationProposal,
+	MAX_DOWNLOAD,
+	operateTools,
+	operationAct,
+	runOp,
+	SETTINGS,
+	undoOperationProposal,
 } from "./operate.mjs";
 
 async function setup(over = {}) {
@@ -24,7 +31,9 @@ async function setup(over = {}) {
 			{ id: "j3", state: "queued", title: "第 3 节", kind: "slides" },
 		],
 		"GET /api/courses": [{ id: "c1", title: "高等数学", alias: "", pinned: false, hidden: false, color: "" }],
-		"GET /api/lectures/l1": { lecture: { id: "l1", canvasId:"lec:l1", title: "第 1 节", date: "2026-09-01", has_playback: true, assets: [] } },
+		"GET /api/lectures/l1": {
+			lecture: { id: "l1", canvasId: "lec:l1", title: "第 1 节", date: "2026-09-01", has_playback: true, assets: [] },
+		},
 		"GET /api/courses/c1/lectures": {
 			course: { id: "c1", title: "高等数学" },
 			lectures: [
@@ -42,7 +51,10 @@ async function setup(over = {}) {
 		const k = `${method} ${path}`;
 		if (k in daemon) return daemon[k];
 		if (k === "POST /api/ui/commands") return over.command?.(body) ?? { state: "done", views: [{ page: "canvas" }] };
-		if (k === "POST /api/jobs") return body.lecture_ids.flatMap((id) => body.kinds.map((kind) => ({ id: `${id}-${kind}`, lecture_id: id, kind, state: "queued" })));
+		if (k === "POST /api/jobs")
+			return body.lecture_ids.flatMap((id) =>
+				body.kinds.map((kind) => ({ id: `${id}-${kind}`, lecture_id: id, kind, state: "queued" })),
+			);
 		if (method === "GET") throw Object.assign(new Error("not found"), { status: 404 });
 		return { ok: true, changed: body?.ids?.length ?? 0 };
 	};
@@ -53,7 +65,18 @@ async function setup(over = {}) {
 		appState: () => ({ textScale: 1, themeMode: "system" }),
 		pipeline: {
 			prefs,
-			describe: async () => ({ providers: [{ id: "p", models: [{ id: "m1", available: true }, { id: "m2", available: true }, { id: "m3", available: false }] }] }),
+			describe: async () => ({
+				providers: [
+					{
+						id: "p",
+						models: [
+							{ id: "m1", available: true },
+							{ id: "m2", available: true },
+							{ id: "m3", available: false },
+						],
+					},
+				],
+			}),
 			setPrefs: async (patch) => Object.assign(prefs, patch),
 		},
 		tasks: { create: async (t) => ({ id: "t1", ...t }), remove: async () => {} },
@@ -91,10 +114,12 @@ test("a failed proposal publication leaves an ordinary card pending in memory an
 	const { id } = await bot.propose({ kind: "app", title: "缩放", op: { type: "app", set: { textScale: 1.2 } } });
 	let restore;
 	try {
-		await assert.rejects(bot.transition(id, ["pending"], "applied", async () => {
-			restore = await blockProposalFile(bot);
-			return { app: { textScale: 1.2 } };
-		}));
+		await assert.rejects(
+			bot.transition(id, ["pending"], "applied", async () => {
+				restore = await blockProposalFile(bot);
+				return { app: { textScale: 1.2 } };
+			}),
+		);
 		assert.equal(bot.proposal(id).state, "pending");
 		assert.equal(bot.proposal(id).result, undefined);
 	} finally {
@@ -113,13 +138,16 @@ test("automatic apply keeps the operation error if a refreshed snapshot has lost
 		await replaceFile(bot.proposalsFile, "[]");
 		throw original;
 	};
-	await assert.rejects(operationAct(deps)({
-		kind: "quiz",
-		title: "复习",
-		doneTitle: "已生成复习题",
-		said: () => "已生成",
-		op: { type: "new_quiz", receipt: true, quiz: { title: "复习" } },
-	}), (error) => error === original);
+	await assert.rejects(
+		operationAct(deps)({
+			kind: "quiz",
+			title: "复习",
+			doneTitle: "已生成复习题",
+			said: () => "已生成",
+			op: { type: "new_quiz", receipt: true, quiz: { title: "复习" } },
+		}),
+		(error) => error === original,
+	);
 });
 
 test("applying the same task card after a lost proposal result does not create a second task", async (t) => {
@@ -158,7 +186,10 @@ test("applying the same task card after a lost proposal result does not create a
 	const applied = await applyOperationProposal(id, deps);
 	assert.equal(applied.result.task_id, task.id);
 	assert.equal(applied.undoable, true);
-	assert.deepEqual(tasks.list().map((task) => task.name), ["我手改的名字"]);
+	assert.deepEqual(
+		tasks.list().map((task) => task.name),
+		["我手改的名字"],
+	);
 	interrupt = true;
 	await assert.rejects(undoOperationProposal(id, deps));
 	assert.equal(restarted.proposal(id).state, "applied");
@@ -216,7 +247,9 @@ test("automatic task creation rechecks approval and refuses new write grants", a
 	assert.deepEqual(deps.tasks.list(), []);
 	bot.propose = propose;
 	prefs.approval = "auto";
-	await assert.rejects(tools.create_task.execute("needs-approval", { ...taskInput, writes: ["notes"] }), { status: 400 });
+	await assert.rejects(tools.create_task.execute("needs-approval", { ...taskInput, writes: ["notes"] }), {
+		status: 400,
+	});
 	assert.deepEqual(deps.tasks.list(), []);
 });
 
@@ -227,10 +260,15 @@ test("a replaced task card cannot substitute a different operation during automa
 	const propose = bot.propose.bind(bot);
 	bot.propose = async (...args) => {
 		const saved = await propose(...args);
-		await replaceFile(bot.proposalsFile, JSON.stringify([{
-			...saved,
-			op: { type: "delete_files", kinds: ["video"], lecture_ids: ["l1"] },
-		}]));
+		await replaceFile(
+			bot.proposalsFile,
+			JSON.stringify([
+				{
+					...saved,
+					op: { type: "delete_files", kinds: ["video"], lecture_ids: ["l1"] },
+				},
+			]),
+		);
 		return saved;
 	};
 	await assert.rejects(tools.create_task.execute("replaced", taskInput), { status: 409 });
@@ -252,7 +290,10 @@ test("a task card with an older recorded task ID reconciles without creating ano
 	await assert.rejects(dismissOperationProposal(proposal.id, deps), { status: 409 });
 	const result = await applyOperationProposal(proposal.id, deps);
 	assert.equal(result.result.task_id, existing.id);
-	assert.deepEqual(deps.tasks.list().map(task => task.id), [existing.id]);
+	assert.deepEqual(
+		deps.tasks.list().map((task) => task.id),
+		[existing.id],
+	);
 });
 
 test("material batches ask whatever the message says and use one approval and undo", async () => {
@@ -280,13 +321,17 @@ test("material batches ask whatever the message says and use one approval and un
 		prefs.approval = "ask";
 		const pending = await tools.organize_course_files.execute("2", input);
 		assert.equal(pending.details.proposal.state, "pending");
-		assert.deepEqual(calls.map((r) => r.path), ["/api/courses/c1/material-files/batches"]);
+		assert.deepEqual(
+			calls.map((r) => r.path),
+			["/api/courses/c1/material-files/batches"],
+		);
 		const proposal = bot.proposal(pending.details.proposal.id);
 		await runOp(proposal.op, deps);
 		await runOp(proposal.undo, deps);
-		assert.deepEqual(calls.slice(-2).map((r) => r.path), [
-			"/api/material-file-batches/b1/apply", "/api/material-file-batches/b1/undo",
-		]);
+		assert.deepEqual(
+			calls.slice(-2).map((r) => r.path),
+			["/api/material-file-batches/b1/apply", "/api/material-file-batches/b1/undo"],
+		);
 		prefs.approval = "auto";
 		await applyOperationProposal(pending.details.proposal.id, deps);
 		assert.equal(calls.at(-1).path, "/api/material-file-batches/b1/apply");
@@ -307,7 +352,8 @@ test("a course material card recovers apply and undo when the card write fails",
 	const { bot, deps, dir, done } = await setup();
 	t.after(done);
 	const { id } = await bot.propose({
-		kind: "course_files", title: "整理资料",
+		kind: "course_files",
+		title: "整理资料",
 		op: { type: "course_files", id: "batch" },
 		undo: { type: "undo_course_files", id: "batch" },
 	});
@@ -356,14 +402,18 @@ test("material organization persists its card before making the write", async (t
 	const input = { edits: [{ op: "rename", path: "旧.pdf", name: "新.pdf", version: "a".repeat(64) }] };
 	await mkdir(bot.proposalsFile);
 	await assert.rejects(tools.organize_course_files.execute("blocked", input));
-	assert.deepEqual(calls.map((r) => r.path), ["/api/courses/c1/material-files/batches"]);
+	assert.deepEqual(
+		calls.map((r) => r.path),
+		["/api/courses/c1/material-files/batches"],
+	);
 	await rmdir(bot.proposalsFile);
 
 	const result = await tools.organize_course_files.execute("retry", input);
 	assert.equal(bot.proposal(result.details.proposal.id).undo.id, "b1");
 	assert.ok(calls.every((call) => !call.path.endsWith("/apply")));
 	const pending = await bot.propose({
-		kind: "course_files", title: "整理资料",
+		kind: "course_files",
+		title: "整理资料",
 		op: { type: "course_files", id: "expired" },
 	});
 	await assert.rejects(dismissOperationProposal(pending.id, deps), /暂时无法确认/);
@@ -388,7 +438,12 @@ test("ordinary app preferences apply with undo; batches wait for confirmation", 
 		const direct = await tools.change_settings.execute("1", { changes: [{ key: "textScale", value: 1.2 }] });
 		assert.deepEqual(direct.details.app.set, { textScale: 1.2 });
 		assert.equal(bot.proposal(direct.details.app.proposal_id).undo.app.textScale, 1);
-		const batch = await tools.change_settings.execute("2", { changes: [{ key: "contrast", value: "high" }, { key: "model", value: "p/m2" }] });
+		const batch = await tools.change_settings.execute("2", {
+			changes: [
+				{ key: "contrast", value: "high" },
+				{ key: "model", value: "p/m2" },
+			],
+		});
 		assert.equal(batch.details.proposal.state, "pending");
 		assert.equal(prefs.model, "m1");
 		const applied = await runOp(bot.proposal(batch.details.proposal.id).op, deps);
@@ -397,7 +452,10 @@ test("ordinary app preferences apply with undo; batches wait for confirmation", 
 		await assert.rejects(tools.change_settings.execute("3", { changes: [{ key: "model", value: "p/m3" }] }), /不可用/);
 		await assert.rejects(runOp({ type: "settings", daemon: { "transcript.delete_video": true } }, deps), /运行配置/);
 		await assert.rejects(runOp({ type: "settings", agent: { approval: "auto" } }, deps), /不能修改/);
-		assert.equal(calls.some((c) => c.path === "/api/settings"), false);
+		assert.equal(
+			calls.some((c) => c.path === "/api/settings"),
+			false,
+		);
 	} finally {
 		await done();
 	}
@@ -410,7 +468,8 @@ test("ask mode holds application actions until the user applies them", async () 
 		assert.equal(r.details.proposal.state, "pending");
 		assert.equal(r.details.app, undefined);
 		assert.deepEqual(await runOp(bot.proposal(r.details.proposal.id).op, deps), {
-			command: { op: "open", lecture_id: "l1", target: "lecture" }, view: { page: "canvas" },
+			command: { op: "open", lecture_id: "l1", target: "lecture" },
+			view: { page: "canvas" },
 		});
 		const d = await tools.download.execute("2", { course_id: "c1", latest: 1, kinds: ["video"] });
 		assert.equal(d.details.proposal.state, "pending");
@@ -428,7 +487,11 @@ test("download jobs pause and cancel with their undo", async () => {
 		assert.equal(r.details.proposal.state, "pending");
 		assert.equal(calls.filter((c) => c.method === "POST").length, 0);
 		await runOp(bot.proposal(r.details.proposal.id).op, deps);
-		assert.deepEqual(calls.at(-1), { method: "POST", path: "/api/jobs/bulk", body: { action: "pause", ids: ["j1", "j3"] } });
+		assert.deepEqual(calls.at(-1), {
+			method: "POST",
+			path: "/api/jobs/bulk",
+			body: { action: "pause", ids: ["j1", "j3"] },
+		});
 		assert.deepEqual(bot.proposal(r.details.proposal.id).undo, { type: "jobs", action: "resume", ids: ["j1", "j3"] });
 		const none = await tools.manage_downloads.execute("2", { action: "retry" });
 		assert.match(none.content[0].text, /没有符合条件/);
@@ -436,7 +499,11 @@ test("download jobs pause and cancel with their undo", async () => {
 		const undo = bot.proposal(c.details.app.proposal_id).undo;
 		assert.equal(undo.type, "requeue");
 		await runOp(undo, deps);
-		assert.deepEqual(calls.at(-1), { method: "POST", path: "/api/jobs", body: { lecture_ids: [undefined], kinds: ["video"] } });
+		assert.deepEqual(calls.at(-1), {
+			method: "POST",
+			path: "/api/jobs",
+			body: { lecture_ids: [undefined], kinds: ["video"] },
+		});
 	} finally {
 		await done();
 	}
@@ -445,7 +512,12 @@ test("download jobs pause and cancel with their undo", async () => {
 test("download picks a course's lectures by date or latest and skips what is local", async () => {
 	const { tools, bot, calls, done } = await setup();
 	try {
-		const r = await tools.download.execute("1", { course_id: "c1", from: "2026-09-01", to: "2026-09-15", kinds: ["video", "transcript"] });
+		const r = await tools.download.execute("1", {
+			course_id: "c1",
+			from: "2026-09-01",
+			to: "2026-09-15",
+			kinds: ["video", "transcript"],
+		});
 		const posts = calls.filter((c) => c.method === "POST");
 		// l1 has both, l2 needs only the transcript, l3 needs both.
 		assert.deepEqual(
@@ -460,22 +532,39 @@ test("download picks a course's lectures by date or latest and skips what is loc
 		assert.equal(p.state, "applied");
 		assert.deepEqual(p.undo, { type: "jobs", action: "cancel", ids: ["l2-transcript", "l3-video", "l3-transcript"] });
 		await tools.download.execute("2", { course_id: "c1", latest: 2, kinds: ["slides"] });
-		assert.deepEqual(calls.at(-1).body, { lecture_ids: ["l3", "l4"], kinds: ["slides"] }, "latest counts recorded lectures only");
-		const none = await tools.download.execute("3", { course_id: "c1", to: "2026-09-01", kinds: ["video", "transcript"] });
+		assert.deepEqual(
+			calls.at(-1).body,
+			{ lecture_ids: ["l3", "l4"], kinds: ["slides"] },
+			"latest counts recorded lectures only",
+		);
+		const none = await tools.download.execute("3", {
+			course_id: "c1",
+			to: "2026-09-01",
+			kinds: ["video", "transcript"],
+		});
 		assert.match(none.content[0].text, /不用下载/);
 		await assert.rejects(tools.download.execute("4", { lecture_ids: ["nope"], kinds: ["video"] }), /没有节次/);
 		await assert.rejects(tools.download.execute("5", { kinds: ["video"] }), /course_id/);
-		await assert.rejects(tools.download.execute("6", { course_id: "c1", from: "9月1日", kinds: ["video"] }), /YYYY-MM-DD/);
+		await assert.rejects(
+			tools.download.execute("6", { course_id: "c1", from: "9月1日", kinds: ["video"] }),
+			/YYYY-MM-DD/,
+		);
 	} finally {
 		await done();
 	}
 });
 
 test("download undo leaves jobs that were already running", async () => {
-	const { tools, bot, done } = await setup({ daemon: { "GET /api/jobs": [{ id: "l3-video", state: "running", kind: "video" }] } });
+	const { tools, bot, done } = await setup({
+		daemon: { "GET /api/jobs": [{ id: "l3-video", state: "running", kind: "video" }] },
+	});
 	try {
 		const r = await tools.download.execute("1", { lecture_ids: ["l1"], kinds: ["video"] });
-		assert.deepEqual(bot.proposal(r.details.app.proposal_id).undo, { type: "jobs", action: "cancel", ids: ["l1-video"] });
+		assert.deepEqual(bot.proposal(r.details.app.proposal_id).undo, {
+			type: "jobs",
+			action: "cancel",
+			ids: ["l1-video"],
+		});
 		assert.ok(MAX_DOWNLOAD >= 50);
 	} finally {
 		await done();
@@ -501,7 +590,11 @@ test("course changes apply at once and undo to the previous values", async () =>
 	const { tools, bot, deps, calls, done } = await setup();
 	try {
 		const r = await tools.manage_course.execute("1", { course_id: "c1", pinned: true, color: "teal" });
-		assert.deepEqual(calls.at(-1), { method: "PATCH", path: "/api/courses/c1", body: { pinned: true, color: "#2E6E6A" } });
+		assert.deepEqual(calls.at(-1), {
+			method: "PATCH",
+			path: "/api/courses/c1",
+			body: { pinned: true, color: "#2E6E6A" },
+		});
 		const p = bot.proposal(r.details.app.proposal_id);
 		await runOp(p.undo, deps);
 		assert.deepEqual(calls.at(-1).body, { pinned: false, color: "" });
@@ -514,9 +607,12 @@ test("course changes apply at once and undo to the previous values", async () =>
 test("tasks are undoable and plugin authorization is user-only", async () => {
 	const { tools, bot, done } = await setup();
 	try {
-		await assert.rejects(tools.create_task.execute("1", { name: "x", prompt: "y", schedule: { type: "daily", time: "25:00" } }), /HH:MM/);
+		await assert.rejects(
+			tools.create_task.execute("1", { name: "x", prompt: "y", schedule: { type: "daily", time: "25:00" } }),
+			/HH:MM/,
+		);
 		const task = { name: "周复习", prompt: "复习本周课程", schedule: { type: "weekly", days: [7], time: "20:00" } };
-		await assert.rejects(tools.create_task.execute("2", {...task, writes: ["notes"]}), {status: 400});
+		await assert.rejects(tools.create_task.execute("2", { ...task, writes: ["notes"] }), { status: 400 });
 		const r = await tools.create_task.execute("2", task);
 		assert.deepEqual(bot.proposal(r.details.app.proposal_id).undo, { type: "delete_task", id: "t1" });
 		assert.equal(tools.toggle_plugin, undefined);
@@ -541,7 +637,10 @@ test("list_downloads reports states, progress and errors", async () => {
 		assert.match(r, /第 1 节 · 视频 · 下载中 42%/);
 		assert.match(r, /网络中断/);
 		assert.doesNotMatch(r, /第 3 节/);
-		assert.doesNotMatch((await tools.list_downloads.execute("2", { state: "all", course_id: "c1" })).content[0].text, /第 3 节/);
+		assert.doesNotMatch(
+			(await tools.list_downloads.execute("2", { state: "all", course_id: "c1" })).content[0].text,
+			/第 3 节/,
+		);
 	} finally {
 		await done();
 	}
@@ -551,8 +650,8 @@ test("open_page needs the id its target names", async () => {
 	const { tools, done } = await setup();
 	try {
 		const sync = await tools.open_page.execute("sync", { target: "settings", section: "sync" });
-        assert.deepEqual(sync.details.result.command, { op: "open", target: "settings", section: "sync" });
-        await assert.rejects(tools.open_page.execute("1", { target: "lecture" }), /lecture_id/);
+		assert.deepEqual(sync.details.result.command, { op: "open", target: "settings", section: "sync" });
+		await assert.rejects(tools.open_page.execute("1", { target: "lecture" }), /lecture_id/);
 		const r = await tools.open_page.execute("2", { target: "lecture", lecture_id: "l1", t: 90 });
 		assert.deepEqual(r.details.result.command, { op: "open", target: "lecture", lecture_id: "l1", t: 90 });
 		assert.equal(r.details.app.ran, true, "the app must not run it again from the chat");
@@ -583,46 +682,74 @@ test("an app command reports what the app did, never that it was sent", async ()
 });
 
 test("workspace tools disclose irreversible writes and preserve later card moves", async () => {
-	const conv = {course_id:"c1", context:{lecture_id:"l1", study_canvas:"yes"}, lastUser:"新建文件夹，将笔记添加到画布，打开复习讲义，移动卡片"};
-	const card = {id:"card",title:"笔记",x:10,y:20};
-	const note = {id:"note",title:"笔记",course_id:"c1",lecture_id:"l1"};
-	const {tools,bot,calls,daemon,deps,done}=await setup({conv, daemon:{
-		"GET /api/lectures/l1":{lecture:{id:"l1",canvasId:"lec:l1",course_id:"c1"}},
-		"GET /api/canvases/lec%3Al1/document":{objects:[card],base_hash:"current"},
-		"GET /api/notes/note":note,
-		"GET /api/courses/c1/lectures":{course:{id:"c1",title:"课程"},lectures:[{id:"l1",course_id:"c1"}]},
-	}});
+	const conv = {
+		course_id: "c1",
+		context: { lecture_id: "l1", study_canvas: "yes" },
+		lastUser: "新建文件夹，将笔记添加到画布，打开复习讲义，移动卡片",
+	};
+	const card = { id: "card", title: "笔记", x: 10, y: 20 };
+	const note = { id: "note", title: "笔记", course_id: "c1", lecture_id: "l1" };
+	const { tools, bot, calls, daemon, deps, done } = await setup({
+		conv,
+		daemon: {
+			"GET /api/lectures/l1": { lecture: { id: "l1", canvasId: "lec:l1", course_id: "c1" } },
+			"GET /api/canvases/lec%3Al1/document": { objects: [card], base_hash: "current" },
+			"GET /api/notes/note": note,
+			"GET /api/courses/c1/lectures": {
+				course: { id: "c1", title: "课程" },
+				lectures: [{ id: "l1", course_id: "c1" }],
+			},
+		},
+	});
 	try {
-		for (const [name,args] of [["create_course_folder",{name:"习题"}],["pin_course_note",{note_id:"note",lecture_id:"l1"}]]) {
-			const result=await tools[name].execute("1",args);
-			assert.equal(result.details.proposal.state,"pending");
-			assert.match(result.details.proposal.lines.join(" "),/无法.*撤销/);
+		for (const [name, args] of [
+			["create_course_folder", { name: "习题" }],
+			["pin_course_note", { note_id: "note", lecture_id: "l1" }],
+		]) {
+			const result = await tools[name].execute("1", args);
+			assert.equal(result.details.proposal.state, "pending");
+			assert.match(result.details.proposal.lines.join(" "), /无法.*撤销/);
 		}
-		assert.ok(calls.every(call=>call.method==="GET"));
-		const wordings=["移动卡片","把它挪开一点","看看这份资料"];
+		assert.ok(calls.every((call) => call.method === "GET"));
+		const wordings = ["移动卡片", "把它挪开一点", "看看这份资料"];
 		for (const lastUser of wordings) {
-		conv.lastUser=lastUser;
-		for (const [name,args] of [["create_course_folder",{name:"习题"}],["pin_course_note",{note_id:"note",lecture_id:"l1"}],["canvas_control",{action:"move",card_id:"card",x:30,y:40}]]) {
-			const suggested=await tools[name].execute("1",args);
-			assert.equal(suggested.details.proposal.state,"pending",name);
-		}
-		}
-		assert.ok(calls.every(call=>call.method==="GET"));
-		let result;
-		for (const [change,direct] of [[{selected_cards:["other"]},false],[{foreground:false},false],[{lecture_id:"l2"},false],[{page:"note"},false],[{},true]]) {
-			daemon["GET /api/ui/snapshot"]={state:"done",views:[{page:"canvas",foreground:true,lecture_id:"l1",selected_cards:["card"],...change}]};
-			for (const lastUser of wordings) {
-				conv.lastUser=lastUser;
-				result=await tools.canvas_control.execute("2",{action:"move",card_id:"card",x:30,y:40});
-				assert.equal(result.details.proposal===undefined,direct,JSON.stringify(change)+lastUser);
+			conv.lastUser = lastUser;
+			for (const [name, args] of [
+				["create_course_folder", { name: "习题" }],
+				["pin_course_note", { note_id: "note", lecture_id: "l1" }],
+				["canvas_control", { action: "move", card_id: "card", x: 30, y: 40 }],
+			]) {
+				const suggested = await tools[name].execute("1", args);
+				assert.equal(suggested.details.proposal.state, "pending", name);
 			}
 		}
-		const undo=bot.proposal(result.details.app.proposal_id).undo;
-		await assert.rejects(runOp(undo,deps),/位置已变化/);
-		Object.assign(card,{x:30,y:40});
-		const reverse=(await runOp(undo,deps)).command;
-		assert.deepEqual([reverse.x,reverse.y,reverse.base_hash],[10,20,"current"]);
-	} finally {await done();}
+		assert.ok(calls.every((call) => call.method === "GET"));
+		let result;
+		for (const [change, direct] of [
+			[{ selected_cards: ["other"] }, false],
+			[{ foreground: false }, false],
+			[{ lecture_id: "l2" }, false],
+			[{ page: "note" }, false],
+			[{}, true],
+		]) {
+			daemon["GET /api/ui/snapshot"] = {
+				state: "done",
+				views: [{ page: "canvas", foreground: true, lecture_id: "l1", selected_cards: ["card"], ...change }],
+			};
+			for (const lastUser of wordings) {
+				conv.lastUser = lastUser;
+				result = await tools.canvas_control.execute("2", { action: "move", card_id: "card", x: 30, y: 40 });
+				assert.equal(result.details.proposal === undefined, direct, JSON.stringify(change) + lastUser);
+			}
+		}
+		const undo = bot.proposal(result.details.app.proposal_id).undo;
+		await assert.rejects(runOp(undo, deps), /位置已变化/);
+		Object.assign(card, { x: 30, y: 40 });
+		const reverse = (await runOp(undo, deps)).command;
+		assert.deepEqual([reverse.x, reverse.y, reverse.base_hash], [10, 20, "current"]);
+	} finally {
+		await done();
+	}
 });
 
 for (const [kind, type, label, field, legacy] of [
@@ -643,9 +770,7 @@ for (const [kind, type, label, field, legacy] of [
 				created = true;
 				restore = await blockProposalFile(bot);
 			}
-			return kind === "schedule"
-				? { item: { id: "same-resource" }, duplicate: true }
-				: { id: "same-resource" };
+			return kind === "schedule" ? { item: { id: "same-resource" }, duplicate: true } : { id: "same-resource" };
 		};
 		await assert.rejects(applyOperationProposal(id, deps));
 		assert.equal(bot.proposal(id).state, "pending");
@@ -659,21 +784,34 @@ for (const [kind, type, label, field, legacy] of [
 		const oldCard = { type, [field]: { title: "以前的资料" } };
 		await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], legacy) });
 
-		const unavailable = await restarted.propose({ kind, title: "场景", op: { type, receipt: true, [field]: { title: "复习" } } });
-		const dismissible = await restarted.propose({ kind, title: "已移除", op: { type, receipt: true, [field]: { title: "复习" } } });
+		const unavailable = await restarted.propose({
+			kind,
+			title: "场景",
+			op: { type, receipt: true, [field]: { title: "复习" } },
+		});
+		const dismissible = await restarted.propose({
+			kind,
+			title: "已移除",
+			op: { type, receipt: true, [field]: { title: "复习" } },
+		});
 		const closed = await dismissOperationProposal(dismissible.id, {
-			...deps, api: async (method, path) => {
+			...deps,
+			api: async (method, path) => {
 				assert.deepEqual([method, path], ["GET", `/api/creation-operations/${kind}/${dismissible.id}`]);
 				throw Object.assign(new Error("原资料已移除"), { status: 410 });
 			},
 		});
 		assert.equal(closed.state, "dismissed");
-		await assert.rejects(applyOperationProposal(unavailable.id, {
-			...deps, api: async (method, path) => {
-				assert.deepEqual([method, path], ["POST", `/api/creation-operations/${kind}/${unavailable.id}`]);
-				throw Object.assign(new Error("练习已删除"), { status: 410 });
-			},
-		}), { status: 410 });
+		await assert.rejects(
+			applyOperationProposal(unavailable.id, {
+				...deps,
+				api: async (method, path) => {
+					assert.deepEqual([method, path], ["POST", `/api/creation-operations/${kind}/${unavailable.id}`]);
+					throw Object.assign(new Error("练习已删除"), { status: 410 });
+				},
+			}),
+			{ status: 410 },
+		);
 		assert.equal(restarted.proposal(unavailable.id).state, "failed");
 	});
 }

@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -87,7 +88,10 @@ class _ObsidianPageState extends State<ObsidianPage> {
       final api = context.read<AppState>().api;
       await _save(vault, folder);
       // Export exactly what is on screen, not whatever was saved before.
-      final r = await api.post('/api/library/obsidian', {'vault': vault, 'folder': folder}, const Duration(minutes: 5)) as Map;
+      final r = await api.post('/api/library/obsidian', {
+        'vault': vault,
+        'folder': folder,
+      }, const Duration(minutes: 5)) as Map;
       if (!mounted) return;
       final conflicts = (r['conflicts'] as List?)?.length ?? 0;
       final parts = [l10n.obsidianExported(r['written'] as Object, r['unchanged'] as Object, r['removed'] as Object)];
@@ -110,20 +114,31 @@ class _ObsidianPageState extends State<ObsidianPage> {
       final dir = Directory(p.join(home, '.local', 'share', 'applications'));
       await dir.create(recursive: true);
       final exe = Platform.resolvedExecutable.replaceAllMapped(RegExp(r'["`$\\]'), (m) => '\\${m[0]}');
-      await File(p.join(dir.path, name)).writeAsString('[Desktop Entry]\n'
-          'Type=Application\n'
-          'Name=Coursive\n'
-          'Exec="$exe" %u\n'
-          'NoDisplay=true\n'
-          'MimeType=x-scheme-handler/coursive-app;x-scheme-handler/coursive;\n');
-      final r = await Process.run('xdg-mime', ['default', name, 'x-scheme-handler/coursive-app', 'x-scheme-handler/coursive']);
+      await File(p.join(dir.path, name)).writeAsString(
+        '[Desktop Entry]\n'
+        'Type=Application\n'
+        'Name=Coursive\n'
+        'Exec="$exe" %u\n'
+        'NoDisplay=true\n'
+        'MimeType=x-scheme-handler/coursive-app;x-scheme-handler/coursive;\n',
+      );
+      final r = await Process.run('xdg-mime', [
+        'default',
+        name,
+        'x-scheme-handler/coursive-app',
+        'x-scheme-handler/coursive',
+      ]);
       try {
         await Process.run('update-desktop-database', [dir.path]);
       } on ProcessException {
         // Optional; xdg-mime alone is enough on most desktops.
       }
       if (!mounted) return;
-      showToast(context, r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr as Object), kind: r.exitCode == 0 ? ToastKind.success : ToastKind.warning);
+      showToast(
+        context,
+        r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr as Object),
+        kind: r.exitCode == 0 ? ToastKind.success : ToastKind.warning,
+      );
     } catch (e) {
       if (mounted) showToast(context, l10n.linkRegisterFailed(errorText(e)), kind: ToastKind.error);
     }
@@ -139,80 +154,117 @@ class _ObsidianPageState extends State<ObsidianPage> {
         final v = widget.settings.values;
         final vault = '${v['obsidian.vault'] ?? ''}';
         final auto = v['obsidian.auto'] == true;
-        return SettingsSubpage(title: 'Obsidian', children: [
-          IntegrationHeader(
-            mark: const BrandMark('assets/brands/obsidian.svg', size: 56),
-            on: vault.isNotEmpty,
-            status: vault.isEmpty ? l10n.obsidianNoVault : l10n.obsidianStatus(p.basename(vault), auto ? l10n.commonAutoSuffix : ''),
-            body: l10n.obsidianBody,
-          ),
-          SettingsGroup(title: l10n.commonLocation, children: [
-            const SizedBox(height: Space.sm),
-            TextField(
-              controller: _vault,
-              decoration: InputDecoration(
-                labelText: l10n.obsidianVault,
-                hintText: '/home/me/Notes',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(tooltip: l10n.pickerChooseFolder, onPressed: _pick, icon: const Icon(Icons.folder_open_rounded)),
+        return SettingsSubpage(
+          title: 'Obsidian',
+          children: [
+            IntegrationHeader(
+              mark: const BrandMark('assets/brands/obsidian.svg', size: 56),
+              on: vault.isNotEmpty,
+              status: vault.isEmpty
+                  ? l10n.obsidianNoVault
+                  : l10n.obsidianStatus(p.basename(vault), auto ? l10n.commonAutoSuffix : ''),
+              body: l10n.obsidianBody,
+            ),
+            SettingsGroup(
+              title: l10n.commonLocation,
+              children: [
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: _vault,
+                  decoration: InputDecoration(
+                    labelText: l10n.obsidianVault,
+                    hintText: '/home/me/Notes',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: l10n.pickerChooseFolder,
+                      onPressed: _pick,
+                      icon: const Icon(Icons.folder_open_rounded),
+                    ),
+                  ),
+                  onSubmitted: (_) => _saveAndTell(quiet: true),
+                ),
+                const SizedBox(height: Space.md),
+                TextField(
+                  controller: _folder,
+                  decoration: InputDecoration(
+                    labelText: l10n.obsidianFolder,
+                    hintText: 'Coursive',
+                    border: OutlineInputBorder(),
+                    helperText: l10n.obsidianFolderHelper,
+                  ),
+                  onSubmitted: (_) => _saveAndTell(quiet: true),
+                ),
+                const SizedBox(height: Space.sm),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: _saveAndTell, child: Text(l10n.obsidianSaveLocation)),
+                ),
+              ],
+            ),
+            SettingsGroup(
+              title: l10n.commonExport,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.obsidianMermaid),
+                  value: v['obsidian.mermaid'] == true,
+                  onChanged: (on) async {
+                    try {
+                      await widget.settings.put('obsidian.mermaid', on);
+                    } catch (e) {
+                      if (context.mounted) {
+                        showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
+                      }
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.obsidianAutoExport),
+                  subtitle: Text(l10n.obsidianAutoExportHint),
+                  value: auto,
+                  onChanged: (on) async {
+                    try {
+                      await widget.settings.put('obsidian.auto', on);
+                    } catch (e) {
+                      if (context.mounted) {
+                        showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
+                      }
+                    }
+                  },
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _export,
+                      icon: _busy
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                          : const Icon(Icons.ios_share_rounded),
+                      label: Text(_busy ? l10n.commonExporting : l10n.commonExportNow),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (Platform.isLinux)
+              SettingsGroup(
+                title: l10n.obsidianBackLinks,
+                children: [
+                  Text(l10n.obsidianBackLinksBody, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: Space.md),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _registerLinks,
+                      icon: const Icon(Icons.link_rounded),
+                      label: Text(l10n.linkRegister),
+                    ),
+                  ),
+                ],
               ),
-              onSubmitted: (_) => _saveAndTell(quiet: true),
-            ),
-            const SizedBox(height: Space.md),
-            TextField(
-              controller: _folder,
-              decoration: InputDecoration(labelText: l10n.obsidianFolder, hintText: 'Coursive', border: OutlineInputBorder(), helperText: l10n.obsidianFolderHelper),
-              onSubmitted: (_) => _saveAndTell(quiet: true),
-            ),
-            const SizedBox(height: Space.sm),
-            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _saveAndTell, child: Text(l10n.obsidianSaveLocation))),
-          ]),
-          SettingsGroup(title: l10n.commonExport, children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.obsidianMermaid),
-              value: v['obsidian.mermaid'] == true,
-              onChanged: (on) async {
-                try {
-                  await widget.settings.put('obsidian.mermaid', on);
-                } catch (e) {
-                  if (context.mounted) showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
-                }
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.obsidianAutoExport),
-              subtitle: Text(l10n.obsidianAutoExportHint),
-              value: auto,
-              onChanged: (on) async {
-                try {
-                  await widget.settings.put('obsidian.auto', on);
-                } catch (e) {
-                  if (context.mounted) showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
-                }
-              },
-            ),
-            const SizedBox(height: Space.sm),
-            Row(children: [
-              FilledButton.icon(
-                onPressed: _busy ? null : _export,
-                icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(Icons.ios_share_rounded),
-                label: Text(_busy ? l10n.commonExporting : l10n.commonExportNow),
-              ),
-            ]),
-          ]),
-          if (Platform.isLinux)
-            SettingsGroup(title: l10n.obsidianBackLinks, children: [
-              Text(l10n.obsidianBackLinksBody,
-                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: Space.md),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(onPressed: _registerLinks, icon: const Icon(Icons.link_rounded), label: Text(l10n.linkRegister)),
-              ),
-            ]),
-        ]);
+          ],
+        );
       },
     );
   }

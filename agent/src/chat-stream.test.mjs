@@ -9,8 +9,12 @@ function fixture() {
 	const model = { id: "local", provider: "fixture" };
 	const watch = new Set();
 	const session = {
-		sessionId: "demo", model, sessionManager: {
-			getEntries: () => [], getBranch: () => [], getLeafId: () => null,
+		sessionId: "demo",
+		model,
+		sessionManager: {
+			getEntries: () => [],
+			getBranch: () => [],
+			getLeafId: () => null,
 		},
 		subscribe(listener) {
 			watch.add(listener);
@@ -20,9 +24,12 @@ function fixture() {
 	const conv = { kind: "chat", session };
 	const saves = [];
 	const deps = {
-		body: readJson, sessions: { save: async manager => saves.push(manager) },
-		openConversation: async () => conv, pipeline: { currentModel: async () => model, prefs: {} },
-		bot: { state: { memory: {} } }, refreshPrompt: async () => {},
+		body: readJson,
+		sessions: { save: async (manager) => saves.push(manager) },
+		openConversation: async () => conv,
+		pipeline: { currentModel: async () => model, prefs: {} },
+		bot: { state: { memory: {} } },
+		refreshPrompt: async () => {},
 	};
 	return { conv, deps, session, saves, watch };
 }
@@ -36,22 +43,26 @@ test("disconnect during preparation never starts a model and releases the conver
 		return session.model;
 	};
 	let prompted = false;
-	session.prompt = async () => { prompted = true; };
+	session.prompt = async () => {
+		prompted = true;
+	};
 	await assert.rejects(chatRoute(deps)({}, [], response), { name: "AbortError" });
 	assert.equal(prompted, false);
 	assert.equal(conv.busy, false);
 	assert.equal(response.listenerCount("close"), 0);
 });
 
-test("dropping an SSE client aborts the active prompt and settles its checkpoint", { timeout: 10000 }, async t => {
+test("dropping an SSE client aborts the active prompt and settles its checkpoint", { timeout: 10000 }, async (t) => {
 	const { conv, deps, session, saves, watch } = fixture();
 	const active = Promise.withResolvers();
 	const finished = Promise.withResolvers();
 	const upstream = new AbortController();
 	session.prompt = async () => {
-		for (const listener of watch) listener({
-			type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "hello" },
-		});
+		for (const listener of watch)
+			listener({
+				type: "message_update",
+				assistantMessageEvent: { type: "text_delta", delta: "hello" },
+			});
 		return active.promise;
 	};
 	session.abort = async () => {

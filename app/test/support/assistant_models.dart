@@ -16,8 +16,7 @@ class FakeApi extends Api {
   }
 
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) =>
-      (read ??= Completer<dynamic>()).future;
+  Future<dynamic> get(String path, [Map<String, String>? query]) => (read ??= Completer<dynamic>()).future;
 }
 
 class FakeApp extends AppState {

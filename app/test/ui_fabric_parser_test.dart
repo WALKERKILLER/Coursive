@@ -7,9 +7,7 @@ import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
 void main() {
-  final cases = jsonDecode(
-    File('../docs/specs/fixtures/ui-fabric/cases.json').readAsStringSync(),
-  ) as List;
+  final cases = jsonDecode(File('../docs/specs/fixtures/ui-fabric/cases.json').readAsStringSync()) as List;
   for (final c in cases) {
     test('golden ${c['name']}', () {
       expect([
@@ -26,49 +24,31 @@ void main() {
     });
   }
   test('outer example stays opaque across headings and shorter fences', () {
-    const text =
-        '````dart\n```ui:steps\n# hidden\n```\n````\n# visible\n```ui:check\n';
+    const text = '````dart\n```ui:steps\n# hidden\n```\n````\n# visible\n```ui:check\n';
     final doc = MdDoc(text);
     expect(doc.headings.single.title, 'visible');
     expect(doc.fabricPrefix, [0, 0]);
-    expect(
-      fabricBlocks('```ui:steps\n${'item\n' * 64}').single.fallback,
-      isFalse,
-    );
-    expect(
-      fabricBlocks('```ui:steps\n${'item\n' * 64}x').single.fallback,
-      isTrue,
-    );
+    expect(fabricBlocks('```ui:steps\n${'item\n' * 64}').single.fallback, isFalse);
+    expect(fabricBlocks('```ui:steps\n${'item\n' * 64}x').single.fallback, isTrue);
   });
   test('formula fields accept an indented multiline tex scalar', () {
-    final block = fabricBlocks(
-      r'''```ui:formula
+    final block = fabricBlocks(r'''```ui:formula
 tex: |
   \frac{1}{2}mv^2
   + \pi
 expr: 2x+1
-```''',
-    ).single;
+```''').single;
     expect(block.value('tex'), r'''\frac{1}{2}mv^2
 + \pi''');
     expect(block.value('expr'), '2x+1');
   });
   test('section order cannot reset budget or change raw offsets', () {
-    final text = List.generate(
-      6,
-      (i) => '# 🌍 $i\n```ui:steps\n$i\n```\n',
-    ).join();
+    final text = List.generate(6, (i) => '# 🌍 $i\n```ui:steps\n$i\n```\n').join();
     final doc = MdDoc(text);
     for (final i in [5, 0, 4, 2]) {
-      final b = fabricBlocks(
-        doc.sections[i],
-        preceding: doc.fabricPrefix[i],
-      ).single;
+      final b = fabricBlocks(doc.sections[i], preceding: doc.fabricPrefix[i]).single;
       expect(b.fallback, i >= 4);
-      expect(
-        text.substring(doc.starts[i] + b.start, doc.starts[i] + b.end),
-        b.source,
-      );
+      expect(text.substring(doc.starts[i] + b.start, doc.starts[i] + b.end), b.source);
     }
   });
   test('details stop exactly at closing tag and ignore headings and literal code inside', () {
@@ -84,38 +64,25 @@ expr: 2x+1
     final md = '<details><summary></summary>\n' * 8000;
     expect(fabricBlocks(md, tier0: true), isEmpty);
   });
-  test(
-    'repeated identical blocks keep separate picks through stream completion',
-    () {
-      const md = '~~~ui:check\nq: 1\na: *Y | N\n~~~';
-      final store = UiFabricSessionStore();
-      final first = fabricBlocks(md).single;
-      final next = fabricBlocks('$md\n${md.substring(0, md.length - 3)}').last;
-      store.bind('a', next);
-      store.write('a', first.hash, 'a0', '0');
-      store.write('a', next.hash, 'a0', '1');
-      final end = fabricBlocks('$md\n$md').last;
-      store.bind('a', end);
-      expect(store.snapshot('a', first.hash)['a0'], '0');
-      expect(store.snapshot('a', end.hash)['a0'], '1');
-      expect(
-        fabricBlocks(
-          '- [ ] a\n- [ ] a',
-          tier0: true,
-        ).map((b) => b.hash).toSet(),
-        hasLength(2),
-      );
-    },
-  );
+  test('repeated identical blocks keep separate picks through stream completion', () {
+    const md = '~~~ui:check\nq: 1\na: *Y | N\n~~~';
+    final store = UiFabricSessionStore();
+    final first = fabricBlocks(md).single;
+    final next = fabricBlocks('$md\n${md.substring(0, md.length - 3)}').last;
+    store.bind('a', next);
+    store.write('a', first.hash, 'a0', '0');
+    store.write('a', next.hash, 'a0', '1');
+    final end = fabricBlocks('$md\n$md').last;
+    store.bind('a', end);
+    expect(store.snapshot('a', first.hash)['a0'], '0');
+    expect(store.snapshot('a', end.hash)['a0'], '1');
+    expect(fabricBlocks('- [ ] a\n- [ ] a', tier0: true).map((b) => b.hash).toSet(), hasLength(2));
+  });
   test('lazy sections retain the document occurrence for identical blocks', () {
     const block = '~~~ui:check\nq: ready?\na: *Y | N\n~~~';
     const md = '# First\n$block\n# Second\n$block';
     final doc = MdDoc(md);
-    final second = fabricBlocks(
-      doc.sections[1],
-      preceding: doc.fabricPrefix[1],
-      repeats: doc.fabricRepeats[1],
-    ).single;
+    final second = fabricBlocks(doc.sections[1], preceding: doc.fabricPrefix[1], repeats: doc.fabricRepeats[1]).single;
     expect(second.hash, fabricBlocks(md).last.hash);
     expect(second.hash, isNot(fabricBlocks(md).first.hash));
   });
@@ -132,10 +99,7 @@ expr: 2x+1
   });
   test('repeated blocks keep separate state, the first keeps its hash', () {
     const steps = '```ui:steps\n1. same\n```\n';
-    final blocks = fabricBlocks(
-      '$steps$steps- [ ] read\n- [ ] read',
-      tier0: true,
-    ).toList();
+    final blocks = fabricBlocks('$steps$steps- [ ] read\n- [ ] read', tier0: true).toList();
     expect(blocks.map((b) => b.hash).toSet(), hasLength(4));
     expect(blocks.first.hash, fabricBlocks(steps).single.hash);
     final store = UiFabricSessionStore();

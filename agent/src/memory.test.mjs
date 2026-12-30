@@ -13,8 +13,18 @@ async function store() {
 }
 
 test("paths are limited to the memory layout", () => {
-	for (const ok of ["profile.md", "preferences.md", "routines/weekly-review.md", "courses/12345.md", "notes/a_b.md"]) assert.equal(checkPath(ok), ok);
-	for (const badPath of ["../x.md", "notes/../profile.md", "notes/A.md", "other.md", "notes/x.txt", "routines/.md", "/etc/passwd", "notes/a/b.md"]) {
+	for (const ok of ["profile.md", "preferences.md", "routines/weekly-review.md", "courses/12345.md", "notes/a_b.md"])
+		assert.equal(checkPath(ok), ok);
+	for (const badPath of [
+		"../x.md",
+		"notes/../profile.md",
+		"notes/A.md",
+		"other.md",
+		"notes/x.txt",
+		"routines/.md",
+		"/etc/passwd",
+		"notes/a/b.md",
+	]) {
 		assert.throws(() => checkPath(badPath), /路径无效/);
 	}
 });
@@ -138,19 +148,20 @@ test("course conversations read global preferences and only their own course", a
 	}
 });
 
-test("desk memory compare preserves later edits and archives a reverted observation",async t=>{
- const {s,done}=await store();t.after(done);
- const path="courses/mechanics.md";
- const {hash}=await s.deskCompare(path,null,"Review energy");
- assert.equal(hash.length,64);
- const {hash:newHash}=await s.deskCompare(path,hash,"My notes");
- await assert.rejects(s.deskCompare(path,hash,null),e=>e.status===409);
- assert.equal(await s.current(path),"My notes");
- await s.deskCompare(path,newHash,null);
- assert.equal(await s.current(path),null);
- assert.throws(()=>s.deskCompare("profile.md",null,"x"));
- await assert.rejects(s.deskCompare(path,null,"password: secret-value"));
- const {readdir,readFile}=await import("node:fs/promises");
- const backups=await readdir(join(s.dir,".recovery"));
- assert.equal(await readFile(join(s.dir,".recovery",backups[0]),"utf8"),"My notes");
+test("desk memory compare preserves later edits and archives a reverted observation", async (t) => {
+	const { s, done } = await store();
+	t.after(done);
+	const path = "courses/mechanics.md";
+	const { hash } = await s.deskCompare(path, null, "Review energy");
+	assert.equal(hash.length, 64);
+	const { hash: newHash } = await s.deskCompare(path, hash, "My notes");
+	await assert.rejects(s.deskCompare(path, hash, null), (e) => e.status === 409);
+	assert.equal(await s.current(path), "My notes");
+	await s.deskCompare(path, newHash, null);
+	assert.equal(await s.current(path), null);
+	assert.throws(() => s.deskCompare("profile.md", null, "x"));
+	await assert.rejects(s.deskCompare(path, null, "password: secret-value"));
+	const { readdir, readFile } = await import("node:fs/promises");
+	const backups = await readdir(join(s.dir, ".recovery"));
+	assert.equal(await readFile(join(s.dir, ".recovery", backups[0]), "utf8"), "My notes");
 });

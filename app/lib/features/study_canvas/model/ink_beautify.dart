@@ -69,28 +69,24 @@ class InkBeautifyGroup {
   final InkStyle mode;
   final bool original;
   final InkBeautifyItem item;
-  InkBeautifyGroup copy({InkBeautifyItem? item, String? layer}) =>
-      InkBeautifyGroup(
-        id,
-        layer ?? layerId,
-        space,
-        sourceStrokeIds,
-        item ?? this.item,
-        mode: mode,
-        fontFamily: fontFamily,
-        original: original,
-      );
-  static Rect box(Iterable<StudyStroke> strokes) =>
-      strokes.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b));
+  InkBeautifyGroup copy({InkBeautifyItem? item, String? layer}) => InkBeautifyGroup(
+    id,
+    layer ?? layerId,
+    space,
+    sourceStrokeIds,
+    item ?? this.item,
+    mode: mode,
+    fontFamily: fontFamily,
+    original: original,
+  );
+  static Rect box(Iterable<StudyStroke> strokes) => strokes.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b));
 
   static InkBeautifyGroup parse(Map row, Map<String, StudyStroke> strokes) {
     final ids = List<String>.unmodifiable(row['sourceStrokeIds'] as List);
     if (ids.isEmpty || ids.length > 1500 || ids.toSet().length != ids.length) {
       throw const FormatException();
     }
-    final sources = [
-      for (final id in ids) strokes[id] ?? (throw const FormatException()),
-    ];
+    final sources = [for (final id in ids) strokes[id] ?? (throw const FormatException())];
     final s = sources.first;
     if (sources.any(
       (v) =>
@@ -107,29 +103,15 @@ class InkBeautifyGroup {
     final kind = block['kind'] as String;
     final text = block['text'] as String? ?? '';
     final shape = block['shape'] as String? ?? '';
-    final uncertain = List<String>.unmodifiable(
-      block['uncertainSpans'] as List? ?? [],
-    );
+    final uncertain = List<String>.unmodifiable(block['uncertainSpans'] as List? ?? []);
     final font = row['fontFamily'] as String? ?? 'lxgw';
     if (!{'lxgw', 'caveat', 'excalifont'}.contains(font) ||
         !{'text', 'math', 'shape', 'keep_raw'}.contains(kind) ||
-        (kind == 'shape'
-            ? !{
-                'arrow',
-                'line',
-                'circle',
-                'ellipse',
-                'rectangle',
-              }.contains(shape)
-            : shape.isNotEmpty) ||
-        (kind == 'text' || kind == 'math'
-            ? text.trim().isEmpty && row['mode'] != 'aligned_ink'
-            : text.isNotEmpty) ||
+        (kind == 'shape' ? !{'arrow', 'line', 'circle', 'ellipse', 'rectangle'}.contains(shape) : shape.isNotEmpty) ||
+        (kind == 'text' || kind == 'math' ? text.trim().isEmpty && row['mode'] != 'aligned_ink' : text.isNotEmpty) ||
         utf8.encode(text).length > 8192 ||
         uncertain.length > 64 ||
-        uncertain.any(
-          (v) => v.isEmpty || !text.contains(v) || utf8.encode(v).length > 256,
-        ) ||
+        uncertain.any((v) => v.isEmpty || !text.contains(v) || utf8.encode(v).length > 256) ||
         (row['layerId'] != s.layer || row['space'] != s.space.wire)) {
       throw const FormatException();
     }
@@ -191,9 +173,7 @@ class InkReview {
         continue;
       }
       final bounds = InkBeautifyGroup.box(src);
-      if (bounds != g.item.bounds ||
-          src.first.color != g.item.color ||
-          src.first.layer != g.layerId) {
+      if (bounds != g.item.bounds || src.first.color != g.item.color || src.first.layer != g.layerId) {
         next.add(
           g.copy(
             item: g.item.copy(bounds: bounds, color: src.first.color),
@@ -243,11 +223,7 @@ mixin InkReviewHost on ChangeNotifier {
     }
   }
 
-  Rect? linkedInkBounds(
-    Iterable<String> ids, {
-    Rect? region,
-    Rect Function(StudyStroke)? project,
-  }) {
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
     Rect? bounds;
     for (final id in ids) {
       final stroke = strokeById(id);

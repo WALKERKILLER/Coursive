@@ -25,12 +25,7 @@ Rect normalizeRegion(Rect r, Rect parent) => Rect.fromLTWH(
 
 Rect sourceBounds(StudyCard card) {
   if (card.type != 'pdfdoc') return card.rect;
-  final area = Rect.fromLTWH(
-    card.rect.left,
-    card.rect.top + 36,
-    card.rect.width,
-    math.max(1, card.rect.height - 72),
-  );
+  final area = Rect.fromLTWH(card.rect.left, card.rect.top + 36, card.rect.width, math.max(1, card.rect.height - 72));
   var width = area.width, height = width / card.pageAspect;
   if (height > area.height) {
     height = area.height;
@@ -181,14 +176,22 @@ class CanvasKnowledgeBody extends StatelessWidget {
           if (card.type == 'practice' && card.generation == 'desk-quiz' && card.documentId.isNotEmpty)
             Semantics(
               label: l10n.deskActualQuiz,
-              child: navigation == null ? _quiz(null) : ValueListenableBuilder<Map?>(
-                valueListenable: navigation!,
-                builder: (_, event, _) {
-                  final item = event?['item_index'];
-                  return _quiz(event?['anchor']?['objectId'] == card.id && item is int &&
-                      item >= 0 && item < card.blocks.length ? item : null);
-                },
-              ),
+              child: navigation == null
+                  ? _quiz(null)
+                  : ValueListenableBuilder<Map?>(
+                      valueListenable: navigation!,
+                      builder: (_, event, _) {
+                        final item = event?['item_index'];
+                        return _quiz(
+                          event?['anchor']?['objectId'] == card.id &&
+                                  item is int &&
+                                  item >= 0 &&
+                                  item < card.blocks.length
+                              ? item
+                              : null,
+                        );
+                      },
+                    ),
             )
           else
             ..._lessonBlocks(context, 0),

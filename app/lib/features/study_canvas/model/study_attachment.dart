@@ -6,14 +6,9 @@ import '../../../core/api.dart';
 /// A captured raster is independent of the mutable canvas. Failed uploads keep
 /// these exact bytes, so retrying never silently takes a different screenshot.
 class StudySnapshot {
-  StudySnapshot(
-    this.bytes,
-    Map<String, dynamic> selection, {
-    Map<String, dynamic>? query,
-  }) : selection = jsonDecode(jsonEncode(selection)) as Map<String, dynamic>,
-       query = query == null
-           ? null
-           : jsonDecode(jsonEncode(query)) as Map<String, dynamic>;
+  StudySnapshot(this.bytes, Map<String, dynamic> selection, {Map<String, dynamic>? query})
+    : selection = jsonDecode(jsonEncode(selection)) as Map<String, dynamic>,
+      query = query == null ? null : jsonDecode(jsonEncode(query)) as Map<String, dynamic>;
   // Local binding only. The daemon validates provenance in selection.sources.
   final Map<String, dynamic>? query;
   final Uint8List bytes;
@@ -26,9 +21,7 @@ class StudySnapshot {
     uploading = true;
     error = null;
     try {
-      attachment = Map<String, dynamic>.from(
-        await api.uploadStudyAttachment(lecture, bytes, selection) as Map,
-      );
+      attachment = Map<String, dynamic>.from(await api.uploadStudyAttachment(lecture, bytes, selection) as Map);
       return attachment!;
     } catch (e) {
       error = e;

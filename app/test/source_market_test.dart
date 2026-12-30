@@ -126,9 +126,7 @@ Future<_App> _pump(WidgetTester tester, MarketApi api) async {
     ChangeNotifierProvider<AppState>.value(
       value: app,
       child: const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(child: SourceMarketSection()),
-        ),
+        home: Scaffold(body: SingleChildScrollView(child: SourceMarketSection())),
       ),
     ),
   );
@@ -138,9 +136,7 @@ Future<_App> _pump(WidgetTester tester, MarketApi api) async {
 
 void main() {
   testWidgets('offline catalog renders signed preview cards', (tester) async {
-    final data = jsonDecode(
-      File('../scripts/preview/offline-index.json').readAsStringSync(),
-    ) as Map;
+    final data = jsonDecode(File('../scripts/preview/offline-index.json').readAsStringSync()) as Map;
     expect(data['schemaVersion'], 1);
     final api = MarketApi()..preview = data['plugins'] as List<dynamic>;
     await _pump(tester, api);
@@ -154,9 +150,7 @@ void main() {
       expect(find.textContaining('无法读取插件目录：无法读取插件目录'), findsNothing);
     });
   }
-  testWidgets('plugin glyphs render image icons and symbol names', (
-    tester,
-  ) async {
+  testWidgets('plugin glyphs render image icons and symbol names', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Row(
@@ -176,9 +170,7 @@ void main() {
     expect(find.byIcon(Icons.extension_outlined), findsOneWidget);
   });
 
-  testWidgets('a listed source installs after consent and offers sign-in', (
-    tester,
-  ) async {
+  testWidgets('a listed source installs after consent and offers sign-in', (tester) async {
     final api = MarketApi();
     await _pump(tester, api);
     expect(find.text('示例大学'), findsOneWidget);
@@ -200,9 +192,7 @@ void main() {
     expect(find.text('登录「示例大学」'), findsOneWidget);
   });
 
-  testWidgets('an installed source shows its state, sign-in and uninstall', (
-    tester,
-  ) async {
+  testWidgets('an installed source shows its state, sign-in and uninstall', (tester) async {
     final api = MarketApi()..installed = true;
     await _pump(tester, api);
     expect(find.text('未登录'), findsOneWidget);
@@ -223,9 +213,7 @@ void main() {
     ('stale', true, '无法更新插件目录，以下是上次验证过的目录。'),
     ('unverified', false, '无法验证插件目录，已忽略这次下载的目录。'),
   ]) {
-    testWidgets('the market notes a $notice index (listed: $listed)', (
-      tester,
-    ) async {
+    testWidgets('the market notes a $notice index (listed: $listed)', (tester) async {
       await _pump(
         tester,
         MarketApi()

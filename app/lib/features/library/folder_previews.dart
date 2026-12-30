@@ -31,14 +31,8 @@ Future<void> openFolderEntry(
 }) async {
   final kind = MaterialKind.of(relative);
   final navigator = Navigator.of(context);
-  Future<void> system(String rel) => openFolderOriginal(
-    api,
-    canvas,
-    rel,
-    libraryRoot,
-    libraryDir,
-    currentOwner: currentOwner,
-  );
+  Future<void> system(String rel) =>
+      openFolderOriginal(api, canvas, rel, libraryRoot, libraryDir, currentOwner: currentOwner);
   if (libraryDir.isEmpty) return system(relative);
   final full = '$libraryDir/$relative';
   if (kind == MaterialKind.image) {
@@ -61,9 +55,7 @@ Future<void> openFolderEntry(
     final notes = await api.get('/api/notes') as List? ?? const [];
     final id = notes.cast<Map>().where((n) => n['path'] == full).firstOrNull?['id'];
     if (id != null) {
-      await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note('$id')),
-      );
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note('$id')));
       return;
     }
   }
@@ -81,11 +73,7 @@ Future<void> openFolderEntry(
     MaterialPageRoute<void>(
       builder: (_) => kind == MaterialKind.note
           ? MarkdownFocusReader(document: Note({'id': '', 'title': title, 'body': body}))
-          : FolderTextPage(
-              title: title,
-              body: body,
-              openOriginal: () => system(relative),
-            ),
+          : FolderTextPage(title: title, body: body, openOriginal: () => system(relative)),
     ),
   );
 }
@@ -105,12 +93,7 @@ Future<void> _openOriginal(BuildContext context, Future<void> Function() open) a
 
 /// Plain text, subtitles and code, selectable and in a fixed-width face.
 class FolderTextPage extends StatelessWidget {
-  const FolderTextPage({
-    super.key,
-    required this.title,
-    required this.body,
-    required this.openOriginal,
-  });
+  const FolderTextPage({super.key, required this.title, required this.body, required this.openOriginal});
   final String title, body;
   final Future<void> Function() openOriginal;
 
@@ -181,11 +164,7 @@ class _FolderImageViewerState extends State<FolderImageViewer> {
   void _step(int delta) {
     final to = (_index + delta).clamp(0, widget.files.length - 1);
     if (to == _index) return;
-    _pages.animateToPage(
-      to,
-      duration: Motion.durationOf(context, Motion.medium2),
-      curve: Motion.emphasized,
-    );
+    _pages.animateToPage(to, duration: Motion.durationOf(context, Motion.medium2), curve: Motion.emphasized);
   }
 
   @override
@@ -202,11 +181,7 @@ class _FolderImageViewerState extends State<FolderImageViewer> {
     Widget arrow(int delta, IconData icon, String tip) => AnimatedOpacity(
       opacity: (delta < 0 ? _index > 0 : _index < widget.files.length - 1) ? 1 : 0,
       duration: Motion.durationOf(context, Motion.short4),
-      child: IconButton.filledTonal(
-        tooltip: tip,
-        onPressed: () => _step(delta),
-        icon: Icon(icon),
-      ),
+      child: IconButton.filledTonal(tooltip: tip, onPressed: () => _step(delta), icon: Icon(icon)),
     );
     return CallbackShortcuts(
       bindings: {
@@ -217,10 +192,7 @@ class _FolderImageViewerState extends State<FolderImageViewer> {
         autofocus: true,
         child: Theme(
           data: theme.copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: theme.colorScheme.primary,
-              brightness: Brightness.dark,
-            ),
+            colorScheme: ColorScheme.fromSeed(seedColor: theme.colorScheme.primary, brightness: Brightness.dark),
           ),
           child: Scaffold(
             backgroundColor: Colors.black,
@@ -260,13 +232,9 @@ class _FolderImageViewerState extends State<FolderImageViewer> {
                       child: Image.network(
                         widget.api.fileUrl('${widget.libraryDir}/${widget.files[i]}'),
                         fit: BoxFit.contain,
-                        loadingBuilder: (_, child, progress) =>
-                            progress == null ? child : const ExpressiveLoader(),
-                        errorBuilder: (_, _, _) => const Icon(
-                          Icons.broken_image_rounded,
-                          size: 48,
-                          color: Colors.white54,
-                        ),
+                        loadingBuilder: (_, child, progress) => progress == null ? child : const ExpressiveLoader(),
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.broken_image_rounded, size: 48, color: Colors.white54),
                       ),
                     ),
                   ),
@@ -313,21 +281,12 @@ Future<void> openFolderOriginal(
   );
   if (!currentOwner() ||
       current['library_dir'] != libraryDir ||
-      !(current['items'] as List).any(
-        (it) => it['path'] == relative && it['directory'] == false,
-      )) {
+      !(current['items'] as List).any((it) => it['path'] == relative && it['directory'] == false)) {
     throw UserFacingError(l10n.studyEvidenceMissing);
   }
   final base = await Directory(root).resolveSymbolicLinks();
-  final local = path.normalize(
-    path.joinAll([
-      base,
-      ...path.posix.split(libraryDir),
-      ...path.posix.split(relative),
-    ]),
-  );
-  if (!path.isWithin(base, local) ||
-      !path.equals(await File(local).resolveSymbolicLinks(), local)) {
+  final local = path.normalize(path.joinAll([base, ...path.posix.split(libraryDir), ...path.posix.split(relative)]));
+  if (!path.isWithin(base, local) || !path.equals(await File(local).resolveSymbolicLinks(), local)) {
     throw UserFacingError(l10n.studyEvidenceMissing);
   }
   if (!currentOwner() || !(await openStudyOriginal(local))) {

@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { reviewChunks, validateReviewOutput, filterReviewOutput, TranscriptReviewer } from "./transcript-review.mjs";
 
 const material = { id: "ocr", title: "课堂 OCR", text: "TLB 是地址转换缓存，正确术语。" };
-const segment = (idx, text = "页表缓冲缓存地址转换。") => ({ idx, start_ms: idx * 1000, end_ms: idx * 1000 + 1000, text });
+const segment = (idx, text = "页表缓冲缓存地址转换。") => ({
+	idx,
+	start_ms: idx * 1000,
+	end_ms: idx * 1000 + 1000,
+	text,
+});
 const suggestion = (segment = 0) => ({
 	segment,
 	original: "页表缓冲",
@@ -27,7 +32,10 @@ test("all multibyte segments are targets exactly once with context at both bound
 
 test("only unique target spans with literal source evidence are accepted", () => {
 	const chunk = { targets: [segment(0)], context: [segment(0), segment(1)] };
-	assert.equal(validateReviewOutput(JSON.stringify([suggestion()]), chunk, [material])[0].evidence, "课堂 OCR：TLB 是地址转换缓存");
+	assert.equal(
+		validateReviewOutput(JSON.stringify([suggestion()]), chunk, [material])[0].evidence,
+		"课堂 OCR：TLB 是地址转换缓存",
+	);
 	for (const bad of [
 		{ ...suggestion(), segment: 1 },
 		{ ...suggestion(), original: "并不存在" },
@@ -69,7 +77,10 @@ function harness(complete) {
 				complete ??
 				(async (_m, input) => {
 					const data = JSON.parse(input.messages[0].content[0].text);
-					return { content: [{ type: "text", text: JSON.stringify([suggestion(data.targets[0].idx)]) }], stopReason: "stop" };
+					return {
+						content: [{ type: "text", text: JSON.stringify([suggestion(data.targets[0].idx)]) }],
+						stopReason: "stop",
+					};
 				}),
 		},
 	};
@@ -136,7 +147,9 @@ test("missing model fails before creating a task or changing sidecar", async () 
 
 test("unsupported guesses are filtered while grounded neighbours are retained", () => {
 	const chunk = { targets: [segment(0)], context: [segment(0)] };
-	const result = filterReviewOutput(JSON.stringify([suggestion(), { ...suggestion(), original: "虚构" }]), chunk, [material]);
+	const result = filterReviewOutput(JSON.stringify([suggestion(), { ...suggestion(), original: "虚构" }]), chunk, [
+		material,
+	]);
 	assert.equal(result.suggestions.length, 1);
 	assert.equal(result.rejected, 1);
 });

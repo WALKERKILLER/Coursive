@@ -12,12 +12,7 @@ abstract final class DesktopWindow {
     if (!MobilePlatform.desktop) return;
     await windowManager.ensureInitialized();
     await windowManager.waitUntilReadyToShow(
-      const WindowOptions(
-        size: Size(1320, 860),
-        minimumSize: Size(380, 560),
-        title: 'Coursive',
-        center: true,
-      ),
+      const WindowOptions(size: Size(1320, 860), minimumSize: Size(380, 560), title: 'Coursive', center: true),
       focus,
     );
   }
@@ -42,9 +37,7 @@ abstract final class DesktopWindow {
 
   static Future<void> canvasTitleBar(bool hidden) async {
     if (Platform.isMacOS) {
-      await windowManager.setTitleBarStyle(
-        hidden ? TitleBarStyle.hidden : TitleBarStyle.normal,
-      );
+      await windowManager.setTitleBarStyle(hidden ? TitleBarStyle.hidden : TitleBarStyle.normal);
     }
   }
 }

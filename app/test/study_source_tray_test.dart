@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/readers/reading_glow.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_citations.dart' as grounded;
 
@@ -49,11 +50,7 @@ class TrayApi extends fixture.FixtureApi {
       ? {
           'state': 'running',
           'trace': [
-            {
-              'tool': 'read_canvas_source',
-              'status': 'running',
-              'source_id': 'object-m2',
-            },
+            {'tool': 'read_canvas_source', 'status': 'running', 'source_id': 'object-m2'},
           ],
         }
       : super.canvasRun(id);
@@ -83,70 +80,50 @@ Future<TrayApi> openWith(WidgetTester t, int n) async {
 
 final summary = find.byKey(const ValueKey('study-source-summary'));
 final list = find.byKey(const ValueKey('study-source-list'));
-Finder get vision =>
-    find.ancestor(of: find.text('看图'), matching: find.byType(FilterChip));
+Finder get vision => find.ancestor(of: find.text('看图'), matching: find.byType(FilterChip));
 
 void main() {
-  testWidgets('materials that fit stay in one line with their remove buttons', (
-    t,
-  ) async {
+  testWidgets('materials that fit stay in one line with their remove buttons', (t) async {
     await openWith(t, 1);
     expect(summary, findsNothing);
     expect(find.byTooltip('移出对话'), findsOneWidget);
-    expect(
-      t.getRect(find.byTooltip('移出对话')).overlaps(t.getRect(vision)),
-      isFalse,
-    );
+    expect(t.getRect(find.byTooltip('移出对话')).overlaps(t.getRect(vision)), isFalse);
     await fixture.close(t);
   });
 
-  testWidgets(
-    'many materials fold into a list where every one can still be removed',
-    (t) async {
-      await openWith(t, 6);
-      expect(summary, findsOneWidget);
-      expect(find.text('6 份资料'), findsOneWidget);
-      // Nothing hides under 「看图」, and no name is cut off by it.
-      expect(t.getRect(summary).overlaps(t.getRect(vision)), isFalse);
-      expect(find.byTooltip('移出对话'), findsNothing);
+  testWidgets('many materials fold into a list where every one can still be removed', (t) async {
+    await openWith(t, 6);
+    expect(summary, findsOneWidget);
+    expect(find.text('6 份资料'), findsOneWidget);
+    // Nothing hides under 「看图」, and no name is cut off by it.
+    expect(t.getRect(summary).overlaps(t.getRect(vision)), isFalse);
+    expect(find.byTooltip('移出对话'), findsNothing);
 
-      await t.tap(summary);
+    await t.tap(summary);
+    await t.pumpAndSettle();
+    expect(list, findsOneWidget);
+    final remove = find.descendant(of: list, matching: find.byTooltip('移出对话'));
+    expect(remove, findsAtLeastNWidgets(4));
+    for (final r in remove.evaluate().take(4)) {
+      expect(t.getRect(find.byWidget(r.widget)).overlaps(t.getRect(vision)), isFalse);
+    }
+    expect(find.descendant(of: list, matching: find.text('第 1 份课堂讲义（含板书与例题推导）')), findsOneWidget);
+
+    await t.tap(remove.first);
+    await t.pumpAndSettle();
+    expect(find.text('5 份资料'), findsOneWidget);
+    expect(list, findsOneWidget, reason: 'the list stays open while editing');
+
+    // Down to one, the tray unfolds and the list closes itself.
+    for (var i = 0; i < 4; i++) {
+      await t.tap(find.descendant(of: list, matching: find.byTooltip('移出对话')).first);
       await t.pumpAndSettle();
-      expect(list, findsOneWidget);
-      final remove = find.descendant(
-        of: list,
-        matching: find.byTooltip('移出对话'),
-      );
-      expect(remove, findsAtLeastNWidgets(4));
-      for (final r in remove.evaluate().take(4)) {
-        expect(
-          t.getRect(find.byWidget(r.widget)).overlaps(t.getRect(vision)),
-          isFalse,
-        );
-      }
-      expect(
-        find.descendant(of: list, matching: find.text('第 1 份课堂讲义（含板书与例题推导）')),
-        findsOneWidget,
-      );
-
-      await t.tap(remove.first);
-      await t.pumpAndSettle();
-      expect(find.text('5 份资料'), findsOneWidget);
-      expect(list, findsOneWidget, reason: 'the list stays open while editing');
-
-      // Down to one, the tray unfolds and the list closes itself.
-      for (var i = 0; i < 4; i++) {
-        await t.tap(
-          find.descendant(of: list, matching: find.byTooltip('移出对话')).first,
-        );
-        await t.pumpAndSettle();
-      }
-      expect(summary, findsNothing);
-      expect(list, findsNothing);
-      expect(find.byTooltip('移出对话'), findsOneWidget);
-      await fixture.close(t);
-    },
-  );
+    }
+    expect(summary, findsNothing);
+    expect(list, findsNothing);
+    expect(find.byTooltip('移出对话'), findsOneWidget);
+    await fixture.close(t);
+  });
 
   testWidgets('the material being read wears the reading light', (t) async {
     final api = await openWith(t, 6);
@@ -158,17 +135,13 @@ void main() {
     }
     // Folded, the count gives way to what is being read, shimmering.
     expect(find.text('正在读 · 第 2 份课堂讲义（含板书与例题推导）'), findsOneWidget);
-    final glow = t.widget<ReadingGlow>(
-      find.ancestor(of: summary, matching: find.byType(ReadingGlow)).first,
-    );
+    final glow = t.widget<ReadingGlow>(find.ancestor(of: summary, matching: find.byType(ReadingGlow)).first);
     expect(glow.active, isTrue);
     expect(find.byType(ReadingOrb), findsWidgets);
     await t.tap(summary);
     await t.pump(const Duration(milliseconds: 400));
     final lit = [
-      for (final g in t.widgetList<ReadingGlow>(
-        find.descendant(of: list, matching: find.byType(ReadingGlow)),
-      ))
+      for (final g in t.widgetList<ReadingGlow>(find.descendant(of: list, matching: find.byType(ReadingGlow))))
         g.active,
     ];
     expect(lit.where((a) => a), hasLength(1));

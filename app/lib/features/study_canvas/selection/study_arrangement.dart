@@ -17,16 +17,12 @@ Rect _frame(StudyCard card, Rect target, Arrangement action) {
   if (!width && action != Arrangement.equalHeight) {
     return card.rect.shift(target.topLeft - bounds.topLeft);
   }
-  final cos = math.cos(card.rotation).abs(),
-      sin = math.sin(card.rotation).abs();
-  final delta =
-      (width ? target.width - bounds.width : target.height - bounds.height) /
-      math.max(cos, sin);
+  final cos = math.cos(card.rotation).abs(), sin = math.sin(card.rotation).abs();
+  final delta = (width ? target.width - bounds.width : target.height - bounds.height) / math.max(cos, sin);
   final growWidth = width == (cos >= sin);
   final w = (card.rect.width + (growWidth ? delta : 0)).clamp(24.0, 100000.0);
   final h = (card.rect.height + (growWidth ? 0 : delta)).clamp(24.0, 100000.0);
-  final center =
-      bounds.topLeft + Offset((w * cos + h * sin) / 2, (w * sin + h * cos) / 2);
+  final center = bounds.topLeft + Offset((w * cos + h * sin) / 2, (w * sin + h * cos) / 2);
   return Rect.fromCenter(center: center, width: w, height: h);
 }
 
@@ -45,38 +41,21 @@ Map<String, List<StudyStroke>> _gestures(StudyDocument d, Set<String> ids) {
 
 int arrangementCount(EditingBase owner) {
   final d = owner.document!;
-  final cards = d
-      .cardsById(owner.selection)
-      .where((c) => _movable(d, c))
-      .length;
-  final strokes = _gestures(
-    d,
-    owner.detail.strokeIds,
-  ).values.where((group) => group.every((s) => d.editable(s.layer)));
+  final cards = d.cardsById(owner.selection).where((c) => _movable(d, c)).length;
+  final strokes = _gestures(d, owner.detail.strokeIds).values.where((group) => group.every((s) => d.editable(s.layer)));
   return cards + strokes.length;
 }
 
 bool _movable(StudyDocument d, StudyCard c) =>
-    c.onCanvas &&
-    d.canTransformCard(c) &&
-    d.inkOnCard(c.id).every((s) => d.editable(s.layer));
+    c.onCanvas && d.canTransformCard(c) && d.inkOnCard(c.id).every((s) => d.editable(s.layer));
 
-bool arrangeSelection(
-  StudyDocument d,
-  Set<String> selection,
-  Arrangement action, {
-  Set<String> strokeIds = const {},
-}) {
+bool arrangeSelection(StudyDocument d, Set<String> selection, Arrangement action, {Set<String> strokeIds = const {}}) {
   final cards = d.cardsById(selection).where((c) => _movable(d, c)).toList();
-  final groups = _gestures(
-    d,
-    strokeIds,
-  ).values.where((group) => group.every((s) => d.editable(s.layer))).toList();
+  final groups = _gestures(d, strokeIds).values.where((group) => group.every((s) => d.editable(s.layer))).toList();
   if (cards.length + groups.length < 2) return false;
   final source = [
     for (final c in cards) c.visualBounds,
-    for (final group in groups)
-      group.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)),
+    for (final group in groups) group.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)),
   ];
   final frames = arrangeBounds(source, action);
   return _place(d, cards, groups, source, frames, action);
@@ -93,8 +72,7 @@ bool _place(
   final changes = <StudyCard, Rect>{};
   for (final (i, card) in cards.indexed) {
     final r = _frame(card, frames[i], action);
-    if ((r.topLeft - card.rect.topLeft).distance > 1e-7 ||
-        (r.bottomRight - card.rect.bottomRight).distance > 1e-7) {
+    if ((r.topLeft - card.rect.topLeft).distance > 1e-7 || (r.bottomRight - card.rect.bottomRight).distance > 1e-7) {
       changes[card] = r;
     }
   }
@@ -104,9 +82,7 @@ bool _place(
     if (from == to || from.isEmpty) continue;
     // Equal size scales the entire handwriting gesture uniformly, including
     // its nib width. Use the same scale bounds as the transform grips.
-    var scale = math
-        .max(to.width / from.width, to.height / from.height)
-        .clamp(1.0, 20.0);
+    var scale = math.max(to.width / from.width, to.height / from.height).clamp(1.0, 20.0);
     for (final s in group) {
       scale = math.min(scale, s.maxScale);
     }
@@ -120,20 +96,23 @@ bool _place(
   }
   // World annotations on ordinary shapes travel with the shape's origin.
   // Paper samples are immutable and never enter this world-space operation.
-  for(final e in changes.entries){
-    final c=e.key;
-    if(c.markdownReader||c.type=='pdf'||c.type=='pdfdoc')continue;
-    final ink=[for(final s in d.inkOnCard(c.id))if(s.space==InkSpace.world)s];
+  for (final e in changes.entries) {
+    final c = e.key;
+    if (c.markdownReader || c.type == 'pdf' || c.type == 'pdfdoc') continue;
+    final ink = [
+      for (final s in d.inkOnCard(c.id))
+        if (s.space == InkSpace.world) s,
+    ];
     // Copying a card copies its whole reader, so only do it for a card with ink.
-    if(ink.isEmpty)continue;
-    final next=c.copy()..rect=e.value;
-    final delta=StudyCardTransform(next).toWorld(Offset.zero)-StudyCardTransform(c).toWorld(Offset.zero);
-    for(final s in ink){
-      free[s]=s.withPoints(s.mappedPoints((p)=>p+delta));
+    if (ink.isEmpty) continue;
+    final next = c.copy()..rect = e.value;
+    final delta = StudyCardTransform(next).toWorld(Offset.zero) - StudyCardTransform(c).toWorld(Offset.zero);
+    for (final s in ink) {
+      free[s] = s.withPoints(s.mappedPoints((p) => p + delta));
     }
   }
   if (changes.isEmpty && free.isEmpty) return false;
-  d.checkpointTransform([for(final c in changes.keys)captureTransform(c)],free.keys.toList());
+  d.checkpointTransform([for (final c in changes.keys) captureTransform(c)], free.keys.toList());
   for (final entry in changes.entries) {
     final card = entry.key;
     final transform = StudyCardTransform(card);
@@ -161,22 +140,14 @@ Future<void> tidySelection(EditingBase owner, String mode) async {
   };
   final cards = [
     for (final c in d.cards)
-      if (!c.isSection &&
-          (selected.contains(c.id) || sections.contains(c.sectionId)) &&
-          _movable(d, c))
-        c,
+      if (!c.isSection && (selected.contains(c.id) || sections.contains(c.sectionId)) && _movable(d, c)) c,
   ];
   if (cards.isEmpty) return;
   final moving = {for (final c in cards) c.id};
   final parents = {for (final c in cards) c.sectionId};
   final frames = [for (final c in cards) c.visualBounds];
   final origin = frames.reduce((a, b) => a.expandToInclude(b)).topLeft;
-  Map<String, dynamic> box(Rect r) => {
-    'x': r.left,
-    'y': r.top,
-    'w': r.width,
-    'h': r.height,
-  };
+  Map<String, dynamic> box(Rect r) => {'x': r.left, 'y': r.top, 'w': r.width, 'h': r.height};
   final result = await owner.widget.api.layoutCanvas(canvas, {
     'mode': mode,
     'origin': {'x': origin.dx, 'y': origin.dy},
@@ -185,15 +156,10 @@ Future<void> tidySelection(EditingBase owner, String mode) async {
     ],
     'obstacles': [
       for (final c in d.cards)
-        if (c.onCanvas &&
-            d.visible(c.layer) &&
-            !moving.contains(c.id) &&
-            !parents.contains(c.id))
-          box(c.visualBounds),
+        if (c.onCanvas && d.visible(c.layer) && !moving.contains(c.id) && !parents.contains(c.id)) box(c.visualBounds),
       for (final o in d.pluginObjects) box(o.rect),
       for (final s in d.strokes)
-        if (s.anchor.isEmpty && d.strokeVisible(s) && !s.bounds.isEmpty)
-          box(s.bounds),
+        if (s.anchor.isEmpty && d.strokeVisible(s) && !s.bounds.isEmpty) box(s.bounds),
     ],
   });
   if (!owner.mounted ||
@@ -207,22 +173,12 @@ Future<void> tidySelection(EditingBase owner, String mode) async {
   }
   Rect resolve(StudyCard c) {
     final item = result[c.id] as Map;
-    final p = Offset(
-      (item['x'] as num).toDouble(),
-      (item['y'] as num).toDouble(),
-    );
+    final p = Offset((item['x'] as num).toDouble(), (item['y'] as num).toDouble());
     if (!p.isFinite) throw FormatException(l10n.studySelectionChanged);
     return p & c.visualBounds.size;
   }
 
-  if (_place(
-    d,
-    cards,
-    const [],
-    frames,
-    cards.map(resolve).toList(),
-    Arrangement.left,
-  )) {
+  if (_place(d, cards, const [], frames, cards.map(resolve).toList(), Arrangement.left)) {
     _refresh(owner);
   }
 }
@@ -231,12 +187,7 @@ void applyArrangement(EditingBase owner, StudyDocument d, Arrangement action) {
   if (!owner.mounted ||
       d != owner.document ||
       owner.selectionBusy ||
-      !arrangeSelection(
-        d,
-        owner.selection,
-        action,
-        strokeIds: owner.detail.strokeIds,
-      )) {
+      !arrangeSelection(d, owner.selection, action, strokeIds: owner.detail.strokeIds)) {
     return;
   }
   _refresh(owner);
@@ -245,32 +196,20 @@ void applyArrangement(EditingBase owner, StudyDocument d, Arrangement action) {
 void _refresh(EditingBase owner) {
   owner.selectionBounds = owner.boundsOfSelection();
   if (owner.selectionReady && owner.selectionBounds != null) {
-    owner.setSelectionCrop(
-      owner.selectionBounds!,
-      owner.rectCorners(owner.selectionBounds!),
-    );
+    owner.setSelectionCrop(owner.selectionBounds!, owner.rectCorners(owner.selectionBounds!));
   }
   owner.refreshSelection();
 }
 
 (String, IconData) arrangementLabel(Arrangement item) => switch (item) {
   Arrangement.left => (l10n.studyCanvasLeft, Icons.align_horizontal_left),
-  Arrangement.centerX => (
-    l10n.studyCanvasCenterX,
-    Icons.align_horizontal_center,
-  ),
+  Arrangement.centerX => (l10n.studyCanvasCenterX, Icons.align_horizontal_center),
   Arrangement.right => (l10n.studyCanvasRight, Icons.align_horizontal_right),
   Arrangement.top => (l10n.studyCanvasTop, Icons.align_vertical_top),
   Arrangement.centerY => (l10n.studyCanvasCenterY, Icons.align_vertical_center),
   Arrangement.bottom => (l10n.studyCanvasBottom, Icons.align_vertical_bottom),
-  Arrangement.distributeX => (
-    l10n.studyCanvasDistributeX,
-    Icons.horizontal_distribute,
-  ),
-  Arrangement.distributeY => (
-    l10n.studyCanvasDistributeY,
-    Icons.vertical_distribute,
-  ),
+  Arrangement.distributeX => (l10n.studyCanvasDistributeX, Icons.horizontal_distribute),
+  Arrangement.distributeY => (l10n.studyCanvasDistributeY, Icons.vertical_distribute),
   Arrangement.equalWidth => (l10n.studyCanvasWidth, Icons.swap_horiz),
   Arrangement.equalHeight => (l10n.studyCanvasHeight, Icons.swap_vert),
 };

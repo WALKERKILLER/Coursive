@@ -6,12 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _LessonBlock extends StudyBlock {
-  _LessonBlock(this.onCopy)
-    : super(
-        type: 'paragraph',
-        text: 'A retained paragraph',
-        items: const ['a', 'b', 'c'],
-      );
+  _LessonBlock(this.onCopy) : super(type: 'paragraph', text: 'A retained paragraph', items: const ['a', 'b', 'c']);
   final VoidCallback onCopy;
   @override
   StudyBlock copy() {
@@ -40,13 +35,7 @@ void main() {
           textBoxes: [
             if (page)
               for (var k = 0; k < 500; k++)
-                {
-                  'x': k % 10 * .09,
-                  'y': k ~/ 10 * .018,
-                  'w': .085,
-                  'h': .016,
-                  'text': 'box $k',
-                },
+                {'x': k % 10 * .09, 'y': k ~/ 10 * .018, 'w': .085, 'h': .016, 'text': 'box $k'},
           ],
           blocks: [
             if (!page)
@@ -59,12 +48,8 @@ void main() {
     final samples = <int>[];
     for (var i = 0; i < 37; i++) {
       final watch = Stopwatch()..start();
-      final drag = StudyTransformSession(
-        d,
-        ids,
-        {},
-        pivot: const Offset(480, 640),
-      )..preview(translation: const Offset(1, 2));
+      final drag = StudyTransformSession(d, ids, {}, pivot: const Offset(480, 640))
+        ..preview(translation: const Offset(1, 2));
       final committed = drag.commit();
       drag.dispose();
       watch.stop();
@@ -84,9 +69,7 @@ void main() {
     d.redo();
     expect(d.cards.last.blocks.first, same(block));
     expect(block.text, 'New answer');
-    debugPrint(
-      'FEEL S4.rich24 n=32 us=${p(.5)}/${p(.95)}/${p(.99)}/${samples.last} blockCopies=$copies',
-    );
+    debugPrint('FEEL S4.rich24 n=32 us=${p(.5)}/${p(.95)}/${p(.99)}/${samples.last} blockCopies=$copies');
     expect(copies, 0);
   });
 }

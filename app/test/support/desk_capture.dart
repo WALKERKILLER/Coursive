@@ -19,16 +19,11 @@ Future<void> loadDeskCaptureFonts(WidgetTester t) async {
   });
 }
 
-Future<void> captureDeskWidget(
-  WidgetTester t,
-  GlobalKey boundary,
-  String variable,
-) async {
+Future<void> captureDeskWidget(WidgetTester t, GlobalKey boundary, String variable) async {
   final filename = Platform.environment[variable];
   if (filename == null) return;
   await t.runAsync(() async {
-    final r =
-        boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final r = boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final im = await r.toImage();
     final bytes = await im.toByteData(format: ui.ImageByteFormat.png);
     await File(filename).writeAsBytes(bytes!.buffer.asUint8List());

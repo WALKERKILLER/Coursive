@@ -23,17 +23,15 @@ mixin StudyCardActions on EditingBase {
   @override
   Rect? compactActionRect(StudyDocument d, StudyCard card) {
     final bounds = card.visualBounds;
-    if (card.isSection || !compactCardControls(card.contentScale * d.zoom) ||
+    if (card.isSection ||
+        !compactCardControls(card.contentScale * d.zoom) ||
         canvasScope.scene.runningAside(card) ||
         card == textCard ||
         !card.onCanvas ||
         !d.visible(card.layer)) {
       return null;
     }
-    final screen = Rect.fromPoints(
-      bounds.topLeft * d.zoom + d.camera,
-      bounds.bottomRight * d.zoom + d.camera,
-    );
+    final screen = Rect.fromPoints(bounds.topLeft * d.zoom + d.camera, bounds.bottomRight * d.zoom + d.camera);
     final viewport = Rect.fromLTRB(
       8,
       canvasScope.bars.topBarsBottom + 8,
@@ -51,9 +49,12 @@ mixin StudyCardActions on EditingBase {
 
   @override
   Widget compactActions(StudyDocument d, StudyCard card) {
-    final r=canvasActions(canvasScope);
-    final controls=[for(final a in r.actions) if(a.id=='canvas/center'||a.id=='canvas/read') a];
-    if(controls.isEmpty)return const SizedBox.shrink();
+    final r = canvasActions(canvasScope);
+    final controls = [
+      for (final a in r.actions)
+        if (a.id == 'canvas/center' || a.id == 'canvas/read') a,
+    ];
+    if (controls.isEmpty) return const SizedBox.shrink();
     return AnimatedBuilder(
       animation: canvasScope.viewport.cameraRevision,
       builder: (_, child) {
@@ -73,11 +74,16 @@ mixin StudyCardActions on EditingBase {
           shadowColor: chrome.shadow,
           child: Row(
             children: [
-              for(final a in controls)
-                SizedBox.square(dimension:_compactTarget,child:IconButton(
-                  tooltip:a.label,padding:EdgeInsets.zero,icon:Icon(a.icon,size:19,color:chrome.paperInk),
-                  onPressed:()=>unawaited(r.execute(a.id)),
-                )),
+              for (final a in controls)
+                SizedBox.square(
+                  dimension: _compactTarget,
+                  child: IconButton(
+                    tooltip: a.label,
+                    padding: EdgeInsets.zero,
+                    icon: Icon(a.icon, size: 19, color: chrome.paperInk),
+                    onPressed: () => unawaited(r.execute(a.id)),
+                  ),
+                ),
             ],
           ),
         ),
@@ -127,12 +133,7 @@ mixin StudyCardActions on EditingBase {
       final cropped = await _renderCardCrop(image, points, free: free);
       checkSelectionEdit(d, edit);
       final filename = 'crop-${studyId()}.png';
-      final out = await widget.api.importStudyAsset(
-        widget.canvasId,
-        filename,
-        Stream.value(cropped),
-        cropped.length,
-      );
+      final out = await widget.api.importStudyAsset(widget.canvasId, filename, Stream.value(cropped), cropped.length);
       checkSelectionEdit(d, edit);
       final copy = StudyCard.fromJson((out['objects'] as List).single as Map);
       copy
@@ -154,9 +155,7 @@ mixin StudyCardActions on EditingBase {
 
 Path _cropPath(List<Offset> points, Size size, bool free) {
   final scaled = [for (final p in points) Offset(p.dx * size.width, p.dy * size.height)];
-  return free
-      ? (Path()..addPolygon(scaled, true))
-      : (Path()..addRect(Rect.fromPoints(scaled.first, scaled.last)));
+  return free ? (Path()..addPolygon(scaled, true)) : (Path()..addRect(Rect.fromPoints(scaled.first, scaled.last)));
 }
 
 Future<Uint8List> _renderCardCrop(ui.Image image, List<Offset> region, {required bool free}) async {

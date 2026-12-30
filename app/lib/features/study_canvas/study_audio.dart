@@ -24,8 +24,7 @@ String recordingTitle(DateTime time) {
       '${two(time.hour)}-${two(time.minute)}.m4a';
 }
 
-String takeKey(String workspace, String cardId) =>
-    sha256.convert(utf8.encode('$workspace/$cardId')).toString();
+String takeKey(String workspace, String cardId) => sha256.convert(utf8.encode('$workspace/$cardId')).toString();
 
 mixin CanvasAudio on MediaBase {
   Future<File> _localTake(String cardId) async {
@@ -154,9 +153,7 @@ mixin CanvasAudio on MediaBase {
     return Center(
       child: TextButton.icon(
         icon: Icon(active ? Icons.stop_circle_outlined : Icons.mic_outlined),
-        onPressed: recordingTransition
-            ? null
-            : () => active ? finishRecording() : _publishTake(document!, card),
+        onPressed: recordingTransition ? null : () => active ? finishRecording() : _publishTake(document!, card),
         label: active && start != null
             ? StreamBuilder<int>(
                 stream: Stream.periodic(const Duration(seconds: 1), (i) => i),
@@ -175,13 +172,7 @@ mixin CanvasAudio on MediaBase {
 /// A short push-to-talk take stays in memory. Only a separate, one-shot tap
 /// can authorize retrying that exact take without an installed local model.
 class DrawerVoice extends StatefulWidget {
-  const DrawerVoice({
-    super.key,
-    required this.api,
-    required this.append,
-    required this.warn,
-    required this.enabled,
-  });
+  const DrawerVoice({super.key, required this.api, required this.append, required this.warn, required this.enabled});
   final Api api;
   final ValueChanged<String> append, warn;
   final bool enabled;
@@ -351,7 +342,11 @@ class _DrawerVoiceState extends State<DrawerVoice> with WidgetsBindingObserver {
                 : _pressed
                 ? Icons.mic
                 : Icons.mic_none,
-            color: !widget.enabled ? Theme.of(context).disabledColor : _pressed ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurfaceVariant,
+            color: !widget.enabled
+                ? Theme.of(context).disabledColor
+                : _pressed
+                ? Theme.of(context).colorScheme.error
+                : Theme.of(context).colorScheme.onSurfaceVariant,
             size: 18,
           ),
         ),

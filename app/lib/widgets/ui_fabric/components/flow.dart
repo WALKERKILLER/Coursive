@@ -40,11 +40,7 @@ class FabricFlow extends StatelessWidget {
     if (nodes.isEmpty) return view.markdown(view.block.body);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final text = theme.textTheme.bodyMedium!.copyWith(
-      fontSize: 13,
-      height: 1.35,
-      fontWeight: FontWeight.w500,
-    );
+    final text = theme.textTheme.bodyMedium!.copyWith(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500);
     // Layer the acyclic portion. Break a cycle at its first remaining node
     // without dropping its return edge or recursing through a user graph.
     final remaining = nodes.keys.toSet();
@@ -65,10 +61,7 @@ class FabricFlow extends StatelessWidget {
       measure
         ..text = TextSpan(text: label.replaceAll(_markup, ''), style: text)
         ..layout(maxWidth: 160 - Space.md * 2);
-      sizes[id] = Size(
-        math.max(72, measure.width + Space.md * 2 + 2),
-        math.max(40, measure.height + Space.sm * 2 + 2),
-      );
+      sizes[id] = Size(math.max(72, measure.width + Space.md * 2 + 2), math.max(40, measure.height + Space.sm * 2 + 2));
     }
     measure.dispose();
     final labelled = edges.any((e) => e.$3.isNotEmpty);
@@ -84,25 +77,13 @@ class FabricFlow extends StatelessWidget {
     final span = layers.map(across).fold<double>(0, math.max);
     var along = 0.0;
     for (final layer in layers) {
-      final depth = layer
-          .map((id) => horizontal ? sizes[id]!.width : sizes[id]!.height)
-          .fold<double>(0, math.max);
+      final depth = layer.map((id) => horizontal ? sizes[id]!.width : sizes[id]!.height).fold<double>(0, math.max);
       var at = (span - across(layer)) / 2;
       for (final id in layer) {
         final s = sizes[id]!;
         positions[id] = horizontal
-            ? Rect.fromLTWH(
-                along + (depth - s.width) / 2,
-                at,
-                s.width,
-                s.height,
-              )
-            : Rect.fromLTWH(
-                at,
-                along + (depth - s.height) / 2,
-                s.width,
-                s.height,
-              );
+            ? Rect.fromLTWH(along + (depth - s.width) / 2, at, s.width, s.height)
+            : Rect.fromLTWH(at, along + (depth - s.height) / 2, s.width, s.height);
         at += (horizontal ? s.height : s.width) + gap;
       }
       along += depth + step;
@@ -149,19 +130,9 @@ class FabricFlow extends StatelessWidget {
               : Space.xs),
     );
     final shift = -bounds.topLeft;
-    final placed = {
-      for (final e in positions.entries) e.key: e.value.shift(shift),
-    };
+    final placed = {for (final e in positions.entries) e.key: e.value.shift(shift)};
     final graph = CustomPaint(
-      painter: _Edges(
-        edges,
-        placed,
-        horizontal,
-        active,
-        focus != null,
-        cs,
-        theme.textTheme.labelSmall!,
-      ),
+      painter: _Edges(edges, placed, horizontal, active, focus != null, cs, theme.textTheme.labelSmall!),
       child: SizedBox(
         width: bounds.width,
         height: bounds.height,
@@ -175,33 +146,21 @@ class FabricFlow extends StatelessWidget {
                   // the host's tone on paper, glass and page alike.
                   color: active.contains(id)
                       ? cs.primaryContainer
-                      : cs.onSurface.withValues(
-                          alpha: theme.brightness == Brightness.dark ? .1 : .05,
-                        ),
+                      : cs.onSurface.withValues(alpha: theme.brightness == Brightness.dark ? .1 : .05),
                   shape: RoundedSuperellipseBorder(
                     borderRadius: Corners.all(Corners.md),
-                    side: BorderSide(
-                      color: active.contains(id)
-                          ? cs.primary
-                          : cs.outlineVariant,
-                    ),
+                    side: BorderSide(color: active.contains(id) ? cs.primary : cs.outlineVariant),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => view.set('node', focus == id ? '' : id),
                     child: Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.md,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.md),
                         child: view.markdown(
                           nodes[id]!,
                           selectable: false,
-                          style: text.copyWith(
-                            color: active.contains(id)
-                                ? cs.onPrimaryContainer
-                                : cs.onSurface,
-                          ),
+                          style: text.copyWith(color: active.contains(id) ? cs.onPrimaryContainer : cs.onSurface),
                         ),
                       ),
                     ),
@@ -216,9 +175,8 @@ class FabricFlow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LayoutBuilder(
-          builder: (context, size) => bounds.width <= size.maxWidth
-              ? Center(child: graph)
-              : FittedBox(fit: BoxFit.scaleDown, child: graph),
+          builder: (context, size) =>
+              bounds.width <= size.maxWidth ? Center(child: graph) : FittedBox(fit: BoxFit.scaleDown, child: graph),
         ),
         for (final line in plain) view.markdown(line),
       ],
@@ -227,15 +185,7 @@ class FabricFlow extends StatelessWidget {
 }
 
 class _Edges extends CustomPainter {
-  _Edges(
-    this.edges,
-    this.nodes,
-    this.horizontal,
-    this.active,
-    this.focused,
-    this.colors,
-    this.labelStyle,
-  );
+  _Edges(this.edges, this.nodes, this.horizontal, this.active, this.focused, this.colors, this.labelStyle);
   final TextStyle labelStyle;
   final List<_Edge> edges;
   final Map<String, Rect> nodes;
@@ -259,16 +209,10 @@ class _Edges extends CustomPainter {
     }
     double cross(Rect r) => horizontal ? r.center.dy : r.center.dx;
     for (final list in outs.values) {
-      list.sort(
-        (x, y) =>
-            cross(nodes[edges[x].$2]!).compareTo(cross(nodes[edges[y].$2]!)),
-      );
+      list.sort((x, y) => cross(nodes[edges[x].$2]!).compareTo(cross(nodes[edges[y].$2]!)));
     }
     for (final list in ins.values) {
-      list.sort(
-        (x, y) =>
-            cross(nodes[edges[x].$1]!).compareTo(cross(nodes[edges[y].$1]!)),
-      );
+      list.sort((x, y) => cross(nodes[edges[x].$1]!).compareTo(cross(nodes[edges[y].$1]!)));
     }
     Offset port(List<int>? list, int i, Rect r) {
       final n = list?.length ?? 0;
@@ -285,9 +229,7 @@ class _Edges extends CustomPainter {
       final forward = _forward(edges[i]);
       final Offset start, end, c1, c2;
       if (forward) {
-        start =
-            (horizontal ? a.centerRight : a.bottomCenter) +
-            port(outs[from], i, a);
+        start = (horizontal ? a.centerRight : a.bottomCenter) + port(outs[from], i, a);
         end = (horizontal ? b.centerLeft : b.topCenter) + port(ins[to], i, b);
         final pull = (horizontal ? end.dx - start.dx : end.dy - start.dy) / 2;
         c1 = start + (horizontal ? Offset(pull, 0) : Offset(0, pull));
@@ -297,15 +239,9 @@ class _Edges extends CustomPainter {
         // segment, including its label, clears even the deepest sibling.
         start = horizontal ? a.centerRight : a.bottomCenter;
         end = horizontal ? b.centerLeft : b.topCenter;
-        final far = horizontal
-            ? (outer.bottom + size.height) / 2
-            : (outer.right + size.width) / 2;
-        c1 = horizontal
-            ? Offset(a.right + Space.md, far)
-            : Offset(far, a.bottom + Space.md);
-        c2 = horizontal
-            ? Offset(b.left - Space.md, far)
-            : Offset(far, b.top - Space.md);
+        final far = horizontal ? (outer.bottom + size.height) / 2 : (outer.right + size.width) / 2;
+        c1 = horizontal ? Offset(a.right + Space.md, far) : Offset(far, a.bottom + Space.md);
+        c2 = horizontal ? Offset(b.left - Space.md, far) : Offset(far, b.top - Space.md);
       }
       final lit = active.contains(from) && active.contains(to);
       final color = lit
@@ -319,9 +255,7 @@ class _Edges extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = color;
       // Stop the line at the arrow's base so the tip stays sharp.
-      final approach = horizontal
-          ? Offset(c2.dx, end.dy)
-          : Offset(end.dx, c2.dy);
+      final approach = horizontal ? Offset(c2.dx, end.dy) : Offset(end.dx, c2.dy);
       final theta = (end - (forward ? c2 : approach)).direction;
       final tip = end - Offset.fromDirection(theta, 1);
       final base = tip - Offset.fromDirection(theta, 7);
@@ -356,29 +290,17 @@ class _Edges extends CustomPainter {
       final text = TextPainter(
         text: TextSpan(
           text: label,
-          style: labelStyle.copyWith(
-            color: lit ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-          ),
+          style: labelStyle.copyWith(color: lit ? colors.onSecondaryContainer : colors.onSurfaceVariant),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 2,
         ellipsis: '…',
       )..layout(maxWidth: horizontal ? 96 : 128);
       final pill = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: mid,
-          width: text.width + Space.sm * 2,
-          height: text.height + Space.xs * 2,
-        ),
+        Rect.fromCenter(center: mid, width: text.width + Space.sm * 2, height: text.height + Space.xs * 2),
         const Radius.circular(Corners.full),
       );
-      canvas.drawRRect(
-        pill,
-        Paint()
-          ..color = lit
-              ? colors.secondaryContainer
-              : colors.surfaceContainerHighest,
-      );
+      canvas.drawRRect(pill, Paint()..color = lit ? colors.secondaryContainer : colors.surfaceContainerHighest);
       canvas.drawRRect(
         pill,
         Paint()

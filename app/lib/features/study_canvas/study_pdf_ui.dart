@@ -98,18 +98,12 @@ class _PDFBodyState extends State<CanvasPDFBody> {
                     ),
                     fit: BoxFit.contain,
                     errorBuilder: (_, e, s) => Center(
-                      child: PdfNotice(
-                        l10n.canvasPdfPageFailed,
-                        () => page(card.page),
-                        label: l10n.canvasPdfReload,
-                      ),
+                      child: PdfNotice(l10n.canvasPdfPageFailed, () => page(card.page), label: l10n.canvasPdfReload),
                     ),
                   ),
                 ),
               if (failedPage case final number?)
-                Center(
-                  child: PdfNotice(l10n.canvasPdfPageFailed, () => page(number), label: l10n.canvasPdfReload),
-                ),
+                Center(child: PdfNotice(l10n.canvasPdfPageFailed, () => page(number), label: l10n.canvasPdfReload)),
               if (!busy &&
                   failedPage == null &&
                   widget.owner.tools.activeTool == StudyTool.select &&
@@ -137,10 +131,7 @@ class _PDFBodyState extends State<CanvasPDFBody> {
                 onPressed: busy || card.page <= 1 ? null : () => page(card.page - 1),
                 icon: const Icon(Icons.chevron_left, size: 18),
               ),
-              Text(
-                '${card.page} / ${card.pageCount}',
-                style: fabricFigures(Theme.of(context).textTheme.labelMedium!),
-              ),
+              Text('${card.page} / ${card.pageCount}', style: fabricFigures(Theme.of(context).textTheme.labelMedium!)),
               IconButton(
                 tooltip: l10n.pdfCardNext,
                 style: canvasToolFeedback(context),

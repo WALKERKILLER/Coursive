@@ -150,10 +150,7 @@ class _StudyEdgeDockState extends State<StudyEdgeDock> with TickerProviderStateM
     final along = vertical ? center.dy : center.dx;
     setState(() {
       _center = center;
-      _target = StudyDockPlacement(
-        edge,
-        high <= low ? .5 : ((along - length / 2 - low) / (high - low)).clamp(0, 1),
-      );
+      _target = StudyDockPlacement(edge, high <= low ? .5 : ((along - length / 2 - low) / (high - low)).clamp(0, 1));
     });
     _group!.relayout.value++;
   }
@@ -278,10 +275,7 @@ class _StudyEdgeDockState extends State<StudyEdgeDock> with TickerProviderStateM
                             ? SizedBox(
                                 width: 52,
                                 height: 52,
-                                child: Icon(
-                                  widget.dragIcon,
-                                  key: ValueKey('study-dock-floating-${widget.id}'),
-                                ),
+                                child: Icon(widget.dragIcon, key: ValueKey('study-dock-floating-${widget.id}')),
                               )
                             : ConstrainedBox(
                                 constraints: BoxConstraints(
@@ -355,8 +349,7 @@ class _DockGroupState extends State<CanvasDockGroup> {
 class _DockScope extends InheritedWidget {
   const _DockScope({required this.group, required super.child});
   final _DockGroupState group;
-  static _DockGroupState of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_DockScope>()!.group;
+  static _DockGroupState of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_DockScope>()!.group;
   @override
   bool updateShouldNotify(_DockScope old) => old.group != group;
 }

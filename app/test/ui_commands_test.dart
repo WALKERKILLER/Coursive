@@ -44,7 +44,10 @@ void main() {
     late UiCommandInbox inbox;
     await t.pumpWidget(
       MultiProvider(
-        providers: [ChangeNotifierProvider.value(value: screen), ChangeNotifierProvider.value(value: players)],
+        providers: [
+          ChangeNotifierProvider.value(value: screen),
+          ChangeNotifierProvider.value(value: players),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
@@ -61,7 +64,9 @@ void main() {
       app.bus.add({
         'type': 'ui_command',
         'data': {
-          'id': id, 'view': view ?? views.id, 'op': op,
+          'id': id,
+          'view': view ?? views.id,
+          'op': op,
           'deadline_ms': DateTime.now().millisecondsSinceEpoch + after,
         },
       });
@@ -96,7 +101,12 @@ void main() {
 
     // The learner's pen comes first.
     screen
-      ..attachCanvas('owner', 'board', () => (cards: const [], strokes: 0, document: null, viewport: null), busy: () => busy)
+      ..attachCanvas(
+        'owner',
+        'board',
+        () => (cards: const [], strokes: 0, document: null, viewport: null),
+        busy: () => busy,
+      )
       ..set(const {'page': 'canvas', 'canvas_id': 'board'});
     busy = true;
     await send('writing', schedule);
@@ -117,4 +127,3 @@ void main() {
     await app.bus.close();
   });
 }
-

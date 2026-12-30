@@ -24,8 +24,7 @@ import '../../l10n/l10n.dart';
 // The 数据与同步 pane: sync between devices, backups, and what takes space.
 // Contract: docs/specs/0014-data-sync-and-backup.md
 
-Map<String, dynamic> _map(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
+Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
 
 final _backupType = XTypeGroup(
   label: l10n.backupTypeLabel,
@@ -91,26 +90,19 @@ class _DataSettingsState extends State<DataSettings> {
 
   Future<void> _export() async {
     final now = DateTime.now();
-    final name = l10n.backupFileName(
-      now.year,
-      '${now.month}'.padLeft(2, '0'),
-      '${now.day}'.padLeft(2, '0'),
-    );
+    final name = l10n.backupFileName(now.year, '${now.month}'.padLeft(2, '0'), '${now.day}'.padLeft(2, '0'));
     // Android saves through the system's document screen after the export.
     final android = !kIsWeb && Platform.isAndroid;
     final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-export-') : null;
     if (!mounted) {
-      await staging?.delete(recursive:true);
+      await staging?.delete(recursive: true);
       return;
     }
-    final path = staging != null ? '${staging.path}/$name' : android
+    final path = staging != null
+        ? '${staging.path}/$name'
+        : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
-        : await pickSavePath(
-            context,
-            suggestedName: name,
-            type: _backupType,
-            confirm: l10n.commonExport,
-          );
+        : await pickSavePath(context, suggestedName: name, type: _backupType, confirm: l10n.commonExport);
     if (path == null || !mounted) {
       if (staging != null) await staging.delete(recursive: true);
       return;
@@ -119,10 +111,7 @@ class _DataSettingsState extends State<DataSettings> {
     setState(() {
       _task = l10n.commonExporting;
       _done = 0;
-      _total =
-          ((e['bytes'] as num? ?? 0) +
-                  (_media ? e['media_bytes'] as num? ?? 0 : 0))
-              .toInt();
+      _total = ((e['bytes'] as num? ?? 0) + (_media ? e['media_bytes'] as num? ?? 0 : 0)).toInt();
     });
     try {
       await context.read<AppState>().api.download(
@@ -134,15 +123,17 @@ class _DataSettingsState extends State<DataSettings> {
       if (!mounted) return;
       if (staging != null) {
         final saved = await MobilePlatform.share(path);
-        if (mounted) showToast(context, saved ? l10n.backupSaved(fmtBytes(_done)) : l10n.backupNotSaved, kind: saved ? ToastKind.success : ToastKind.info);
+        if (mounted) {
+          showToast(
+            context,
+            saved ? l10n.backupSaved(fmtBytes(_done)) : l10n.backupNotSaved,
+            kind: saved ? ToastKind.success : ToastKind.info,
+          );
+        }
         return;
       }
       if (android) {
-        final saved = await AndroidBridge.saveAs(
-          path,
-          name: name,
-          mime: 'application/zip',
-        );
+        final saved = await AndroidBridge.saveAs(path, name: name, mime: 'application/zip');
         await File(path).delete().catchError((_) => File(path));
         if (mounted) {
           showToast(
@@ -157,7 +148,8 @@ class _DataSettingsState extends State<DataSettings> {
         context,
         l10n.backupSaved(fmtBytes(_done)),
         action: l10n.commonShowInFolder,
-        onAction: () => revealPath(path), kind: ToastKind.success,
+        onAction: () => revealPath(path),
+        kind: ToastKind.success,
       );
     } catch (err) {
       if (mounted) showToast(context, l10n.backupExportFailed(errorText(err)), kind: ToastKind.error);
@@ -224,28 +216,17 @@ class _DataSettingsState extends State<DataSettings> {
       _done = _total = 0;
     });
     try {
-      final r = _map(
-        await api.post('/api/data/import/$id/apply', {
-          'mode': mode,
-        }, const Duration(minutes: 30)),
-      );
+      final r = _map(await api.post('/api/data/import/$id/apply', {'mode': mode}, const Duration(minutes: 30)));
       if (!mounted) return;
       final conflict = '${r['conflict'] ?? ''}';
       showToast(
         context,
         r['written'] == 0
             ? l10n.backupNothingToRestore
-            : l10n.backupRestored(
-                r['written'] as Object,
-                fmtBytes(r['bytes'] as num? ?? 0),
-              ),
+            : l10n.backupRestored(r['written'] as Object, fmtBytes(r['bytes'] as num? ?? 0)),
         kind: r['written'] == 0 ? ToastKind.info : ToastKind.success,
-        action: conflict.isEmpty || !canOpenFolders
-            ? null
-            : l10n.backupViewReplaced,
-        onAction: conflict.isEmpty || !canOpenFolders
-            ? null
-            : () => revealPath(conflict),
+        action: conflict.isEmpty || !canOpenFolders ? null : l10n.backupViewReplaced,
+        onAction: conflict.isEmpty || !canOpenFolders ? null : () => revealPath(conflict),
       );
       unawaited(_load());
     } catch (e) {
@@ -265,14 +246,8 @@ class _DataSettingsState extends State<DataSettings> {
           title: Text(l10n.storageCleanSyncTitle),
           content: Text(l10n.storageCleanSyncBody),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(l10n.commonEmpty),
-            ),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.commonEmpty)),
           ],
         ),
       );
@@ -283,10 +258,7 @@ class _DataSettingsState extends State<DataSettings> {
     try {
       final r = _map(await _call('POST', '/api/storage/clean', {what: true}));
       if (mounted) {
-        showToast(
-          context,
-          l10n.storageFreed(fmtBytes(r['freed'] as num? ?? 0)), kind: ToastKind.success,
-        );
+        showToast(context, l10n.storageFreed(fmtBytes(r['freed'] as num? ?? 0)), kind: ToastKind.success);
       }
     } catch (e) {
       if (mounted) showToast(context, l10n.storageCleanFailed(errorText(e)), kind: ToastKind.error);
@@ -296,10 +268,13 @@ class _DataSettingsState extends State<DataSettings> {
     }
   }
 
-  void _openSync() =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => LibrarySyncPage(api:widget.api,events:widget.events)))
-          .then((_) => _load());
+  void _openSync() => Navigator.of(context)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => LibrarySyncPage(api: widget.api, events: widget.events),
+        ),
+      )
+      .then((_) => _load());
 
   @override
   Widget build(BuildContext context) {
@@ -317,40 +292,26 @@ class _DataSettingsState extends State<DataSettings> {
           icon: Icons.devices_rounded,
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           children: [
-            if(widget.api==null)const LibraryUpgradeActions(),
+            if (widget.api == null) const LibraryUpgradeActions(),
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: Space.xl,
-                vertical: Space.xs,
-              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.xs),
               leading: Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: Corners.all(Corners.md),
-                ),
+                decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: Corners.all(Corners.md)),
                 child: _sync['running'] == true
                     ? Padding(
                         padding: const EdgeInsets.all(Space.md),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: cs.onPrimaryContainer,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: cs.onPrimaryContainer),
                       )
-                    : Icon(
-                        Icons.cloud_sync_rounded,
-                        color: cs.onPrimaryContainer,
-                      ),
+                    : Icon(Icons.cloud_sync_rounded, color: cs.onPrimaryContainer),
               ),
               title: Text(l10n.webdavTitle),
               subtitle: Text(
                 webdavSummary(_sync),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: syncOn && syncErr.isNotEmpty
-                    ? TextStyle(color: cs.error)
-                    : null,
+                style: syncOn && syncErr.isNotEmpty ? TextStyle(color: cs.error) : null,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _openSync,
@@ -361,10 +322,7 @@ class _DataSettingsState extends State<DataSettings> {
           title: l10n.backupTitle,
           icon: Icons.inventory_2_outlined,
           children: [
-            Text(
-              l10n.backupIntro,
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(l10n.backupIntro, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: Space.sm),
             if (e?['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
             SwitchListTile(
@@ -375,15 +333,10 @@ class _DataSettingsState extends State<DataSettings> {
                     ? '…'
                     : (e['media_files'] == 0
                           ? l10n.backupNoMedia
-                          : l10n.backupMediaSize(
-                              e['media_files'] as Object,
-                              fmtBytes(e['media_bytes'] as num? ?? 0),
-                            )),
+                          : l10n.backupMediaSize(e['media_files'] as Object, fmtBytes(e['media_bytes'] as num? ?? 0))),
               ),
               value: _media,
-              onChanged: busy || e?['media_files'] == 0
-                  ? null
-                  : (v) => setState(() => _media = v),
+              onChanged: busy || e?['media_files'] == 0 ? null : (v) => setState(() => _media = v),
             ),
             AnimatedSize(
               duration: Motion.durationOf(context, Motion.medium2),
@@ -397,17 +350,13 @@ class _DataSettingsState extends State<DataSettings> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           LinearProgressIndicator(
-                            value: _total > 0
-                                ? (_done / _total).clamp(0.0, 1.0)
-                                : null,
+                            value: _total > 0 ? (_done / _total).clamp(0.0, 1.0) : null,
                             borderRadius: BorderRadius.circular(Corners.full),
                           ),
                           const SizedBox(height: Space.sm),
                           Text(
                             _done > 0 ? '$_task · ${fmtBytes(_done)}' : _task!,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
+                            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -426,10 +375,7 @@ class _DataSettingsState extends State<DataSettings> {
                     e == null
                         ? l10n.backupExport
                         : l10n.backupExportSize(
-                            fmtBytes(
-                              (e['bytes'] as num? ?? 0) +
-                                  (_media ? e['media_bytes'] as num? ?? 0 : 0),
-                            ),
+                            fmtBytes((e['bytes'] as num? ?? 0) + (_media ? e['media_bytes'] as num? ?? 0 : 0)),
                           ),
                   ),
                 ),
@@ -467,18 +413,17 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     int n(String k) => (p[k] as num?)?.toInt() ?? 0;
     final created = DateTime.fromMillisecondsSinceEpoch(n('created'));
     final device = '${p['device'] ?? ''}';
-    Widget row(IconData icon, String label, int count, {Color? color}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: color ?? cs.onSurfaceVariant),
-              const SizedBox(width: Space.md),
-              Expanded(child: Text(label, style: tt.bodyMedium)),
-              Text('$count', style: tt.titleSmall),
-            ],
-          ),
-        );
+    Widget row(IconData icon, String label, int count, {Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color ?? cs.onSurfaceVariant),
+          const SizedBox(width: Space.md),
+          Expanded(child: Text(label, style: tt.bodyMedium)),
+          Text('$count', style: tt.titleSmall),
+        ],
+      ),
+    );
     return AlertDialog(
       icon: const Icon(Icons.unarchive_outlined),
       title: Text(l10n.backupRestore),
@@ -501,34 +446,19 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                 style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: Space.md),
-              row(
-                Icons.add_circle_outline_rounded,
-                l10n.restoreNew,
-                n('new'),
-                color: cs.primary,
-              ),
+              row(Icons.add_circle_outline_rounded, l10n.restoreNew, n('new'), color: cs.primary),
               row(Icons.update_rounded, l10n.restoreNewer, n('newer')),
-              row(
-                Icons.history_rounded,
-                l10n.restoreOlder,
-                n('older'),
-                color: n('older') > 0 ? cs.tertiary : null,
-              ),
+              row(Icons.history_rounded, l10n.restoreOlder, n('older'), color: n('older') > 0 ? cs.tertiary : null),
               row(Icons.check_rounded, l10n.restoreSame, n('same')),
               if (p['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
-              if (n('skipped') > 0)
-                row(Icons.block_rounded, l10n.restoreSkipped, n('skipped')),
+              if (n('skipped') > 0) row(Icons.block_rounded, l10n.restoreSkipped, n('skipped')),
               const SizedBox(height: Space.lg),
               if (p['foreign'] == true)
                 Text(l10n.syncForeign)
               else ...[
                 SegmentedButton<String>(
                   segments: [
-                    ButtonSegment(
-                      value: 'merge',
-                      label: Text(l10n.restoreMerge),
-                      icon: Icon(Icons.merge_rounded),
-                    ),
+                    ButtonSegment(value: 'merge', label: Text(l10n.restoreMerge), icon: Icon(Icons.merge_rounded)),
                     ButtonSegment(
                       value: 'overwrite',
                       label: Text(l10n.restoreOverwrite),
@@ -540,9 +470,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                 ),
                 const SizedBox(height: Space.sm),
                 Text(
-                  _mode == 'merge'
-                      ? l10n.restoreMergeHint
-                      : l10n.restoreOverwriteHint,
+                  _mode == 'merge' ? l10n.restoreMergeHint : l10n.restoreOverwriteHint,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
@@ -551,14 +479,9 @@ class _RestoreDialogState extends State<_RestoreDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
         FilledButton(
-          onPressed: n('files') == 0
-              ? null
-              : () => Navigator.pop(context, p['foreign'] == true ? 'adopt' : _mode),
+          onPressed: n('files') == 0 ? null : () => Navigator.pop(context, p['foreign'] == true ? 'adopt' : _mode),
           child: Text(l10n.commonRestore),
         ),
       ],
@@ -567,11 +490,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
 }
 
 class _StorageGroup extends StatelessWidget {
-  const _StorageGroup({
-    required this.report,
-    required this.busy,
-    required this.onClean,
-  });
+  const _StorageGroup({required this.report, required this.busy, required this.onClean});
   final Map<String, dynamic>? report;
   final bool busy;
   final Future<void> Function(String what, String doing) onClean;
@@ -624,10 +543,7 @@ class _StorageGroup extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 3),
-                child: Text(
-                  l10n.commonLibrary,
-                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                child: Text(l10n.commonLibrary, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               ),
             ),
             if (root.isNotEmpty && canOpenFolders)
@@ -639,13 +555,7 @@ class _StorageGroup extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.md),
-        if (total > 0)
-          _Bar(
-            parts: [
-              for (final c in cats)
-                (bytes(c['bytes']) / total, _color(cs, '${c['key']}')),
-            ],
-          ),
+        if (total > 0) _Bar(parts: [for (final c in cats) (bytes(c['bytes']) / total, _color(cs, '${c['key']}'))]),
         const SizedBox(height: Space.md),
         Wrap(
           spacing: Space.lg,
@@ -658,18 +568,12 @@ class _StorageGroup extends StatelessWidget {
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(
-                      color: _color(cs, '${c['key']}'),
-                      shape: BoxShape.circle,
-                    ),
+                    decoration: BoxDecoration(color: _color(cs, '${c['key']}'), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: Space.sm),
                   Text('${c['label']}', style: tt.bodySmall),
                   const SizedBox(width: Space.xs),
-                  Text(
-                    fmtBytes(bytes(c['bytes'])),
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  Text(fmtBytes(bytes(c['bytes'])), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ),
           ],
@@ -683,9 +587,7 @@ class _StorageGroup extends StatelessWidget {
               ? l10n.storageCacheCleanable(fmtBytes(bytes(clean['cache'])))
               : l10n.storageCacheEmpty,
           action: l10n.commonClean,
-          onPressed: busy || bytes(clean['cache']) == 0
-              ? null
-              : () => onClean('cache', l10n.storageCleaningCache),
+          onPressed: busy || bytes(clean['cache']) == 0 ? null : () => onClean('cache', l10n.storageCleaningCache),
         ),
         _CleanTile(
           icon: Icons.restore_from_trash_outlined,
@@ -694,18 +596,14 @@ class _StorageGroup extends StatelessWidget {
               ? l10n.storageSyncSize(fmtBytes(bytes(clean['sync'])))
               : l10n.storageNoFiles,
           action: l10n.commonEmpty,
-          onPressed: busy || bytes(clean['sync']) == 0
-              ? null
-              : () => onClean('sync', l10n.storageEmptying),
+          onPressed: busy || bytes(clean['sync']) == 0 ? null : () => onClean('sync', l10n.storageEmptying),
         ),
         _CleanTile(
           icon: Icons.compress_rounded,
           title: l10n.storageCompact,
           subtitle: l10n.storageCompactHint,
           action: l10n.storageCompactAction,
-          onPressed: busy
-              ? null
-              : () => onClean('compact', l10n.storageCompacting),
+          onPressed: busy ? null : () => onClean('compact', l10n.storageCompacting),
         ),
         const Divider(),
         for (final (label, key, icon) in [
@@ -719,10 +617,7 @@ class _StorageGroup extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: Icon(icon, size: 20),
               title: Text(label),
-              trailing: Text(
-                fmtBytes(bytes(r[key])),
-                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              trailing: Text(fmtBytes(bytes(r[key])), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
       ],
     );

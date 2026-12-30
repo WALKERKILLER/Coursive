@@ -14,8 +14,7 @@ class SnapSpeed {
     final previous = _time;
     _time = time;
     if (previous != null && time > previous) {
-      final speed =
-          (position - _last!).distance * 1e6 / (time - previous).inMicroseconds;
+      final speed = (position - _last!).distance * 1e6 / (time - previous).inMicroseconds;
       radius = 6 - 5.5 * ((speed - 240) / 1350).clamp(0.0, 1.0);
     }
     _last = position;
@@ -23,14 +22,7 @@ class SnapSpeed {
 }
 
 double _dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
-typedef _Match = ({
-  Offset normal,
-  double error,
-  double score,
-  Rect other,
-  int kind,
-  double value,
-});
+typedef _Match = ({Offset normal, double error, double score, Rect other, int kind, double value});
 
 /// A rotated visual edge is a linear function of local width and height.
 /// Solve up to two independent constraints. With Shift there is just one
@@ -56,8 +48,7 @@ class GripSnap {
     bool enabled = true,
   }) {
     final cos = math.cos(angle), sin = math.sin(angle);
-    final x = corner == 0 || corner == 3 ? -1.0 : 1.0,
-        y = corner < 2 ? -1.0 : 1.0;
+    final x = corner == 0 || corner == 3 ? -1.0 : 1.0, y = corner < 2 ? -1.0 : 1.0;
     final base = Offset(original.width, original.height);
     final w = Offset(cos.abs(), sin.abs()), h = Offset(sin.abs(), cos.abs());
     final cx = centered ? Offset.zero : Offset(cos * x, -sin * y) / 2;
@@ -81,20 +72,11 @@ class GripSnap {
     marks.clear();
     _locks.clear();
     final normals = [cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2, w, h];
-    final values = [
-      bounds.left,
-      bounds.right,
-      bounds.top,
-      bounds.bottom,
-      bounds.width,
-      bounds.height,
-    ];
+    final values = [bounds.left, bounds.right, bounds.top, bounds.bottom, bounds.width, bounds.height];
     _Match? horizontal, vertical;
     void offer(int kind, double target, Rect other) {
       final normal = normals[kind];
-      final leverage = proportional
-          ? _dot(normal, axis).abs()
-          : normal.distance;
+      final leverage = proportional ? _dot(normal, axis).abs() : normal.distance;
       if (leverage < .15) return;
       final error = target - values[kind];
       final held = old.contains((kind, target));
@@ -107,19 +89,10 @@ class GripSnap {
       final best = isX ? horizontal : vertical;
       if (best != null &&
           (score > best.score ||
-              (score == best.score &&
-                  (kind < best.kind ||
-                      kind == best.kind && target >= best.value)))) {
+              (score == best.score && (kind < best.kind || kind == best.kind && target >= best.value)))) {
         return;
       }
-      final choice = (
-        normal: normal,
-        error: error,
-        score: score,
-        other: other,
-        kind: kind,
-        value: target,
-      );
+      final choice = (normal: normal, error: error, score: score, other: other, kind: kind, value: target);
       if (isX) {
         horizontal = choice;
       } else {
@@ -141,8 +114,7 @@ class GripSnap {
         offer(5, r.height, r);
       }
     }
-    final candidates = <_Match>[?horizontal, ?vertical]
-      ..sort((a, b) => a.score.compareTo(b.score));
+    final candidates = <_Match>[?horizontal, ?vertical]..sort((a, b) => a.score.compareTo(b.score));
     final accepted = <_Match>[];
     var correction = Offset.zero;
     for (final c in candidates) {
@@ -154,9 +126,7 @@ class GripSnap {
       }
       final dot = _dot(c.normal, direction);
       if (dot.abs() < .02) continue;
-      final next =
-          correction +
-          direction * ((c.error - _dot(c.normal, correction)) / dot);
+      final next = correction + direction * ((c.error - _dot(c.normal, correction)) / dot);
       final fixed = size + next;
       if (next.distance * zoom > 22 ||
           fixed.dx < minimum.width ||
@@ -176,24 +146,12 @@ class GripSnap {
       if (c.kind >= 4) {
         final width = c.kind == 4;
         for (final r in [result, c.other]) {
-          marks.add((
-            from: r.topLeft,
-            to: width ? r.topRight : r.bottomLeft,
-            length: c.value,
-          ));
+          marks.add((from: r.topLeft, to: width ? r.topRight : r.bottomLeft, length: c.value));
         }
       } else if (c.kind < 2) {
-        marks.add((
-          from: Offset(c.value, span.top),
-          to: Offset(c.value, span.bottom),
-          length: null,
-        ));
+        marks.add((from: Offset(c.value, span.top), to: Offset(c.value, span.bottom), length: null));
       } else {
-        marks.add((
-          from: Offset(span.left, c.value),
-          to: Offset(span.right, c.value),
-          length: null,
-        ));
+        marks.add((from: Offset(span.left, c.value), to: Offset(span.right, c.value), length: null));
       }
     }
     return dimensions = Size(size.dx, size.dy);

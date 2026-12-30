@@ -29,10 +29,7 @@ class FabricFlip extends StatelessWidget {
               transform: Matrix4.identity()
                 ..setEntry(3, 2, .001)
                 ..rotateY(angle),
-              child: Opacity(
-                opacity: animation.value < .5 ? 0 : 1,
-                child: face,
-              ),
+              child: Opacity(opacity: animation.value < .5 ? 0 : 1, child: face),
             );
           },
         );
@@ -62,10 +59,7 @@ class _CardsState extends State<FabricCards> {
     final view = widget.view;
     final items = view.block.items;
     if (items.isEmpty) return view.markdown(view.block.body);
-    final index = (int.tryParse(view.read('index') ?? '') ?? 0).clamp(
-      0,
-      items.length - 1,
-    );
+    final index = (int.tryParse(view.read('index') ?? '') ?? 0).clamp(0, items.length - 1);
     final parts = fabricCells(items[index], table: false);
     final front = parts.removeAt(0);
     final back = view.flag('back') && parts.isNotEmpty;
@@ -111,11 +105,7 @@ class _CardsState extends State<FabricCards> {
                 color: face,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: Corners.all(Corners.lg),
-                  side: BorderSide(
-                    color: back
-                        ? Colors.transparent
-                        : cs.outlineVariant.withValues(alpha: .7),
-                  ),
+                  side: BorderSide(color: back ? Colors.transparent : cs.outlineVariant.withValues(alpha: .7)),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -131,25 +121,17 @@ class _CardsState extends State<FabricCards> {
                       alignment: Alignment.center,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.xl,
-                            Space.xl,
-                            Space.xl,
-                            Space.xxl,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.xxl),
                           child: Center(
                             child: view.markdown(
                               _display(text),
                               selectable: _display(text) == text,
                               style: back
                                   ? TextStyle(height: 1.5, color: ink)
-                                  : fabricTitleStyle(context, ink).copyWith(
-                                      fontSize:
-                                          (fabricTitleStyle(context).fontSize ??
-                                              14) +
-                                          2,
-                                      height: 1.45,
-                                    ),
+                                  : fabricTitleStyle(
+                                      context,
+                                      ink,
+                                    ).copyWith(fontSize: (fabricTitleStyle(context).fontSize ?? 14) + 2, height: 1.45),
                             ),
                           ),
                         ),
@@ -160,17 +142,11 @@ class _CardsState extends State<FabricCards> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.flip_rounded,
-                                  size: 14,
-                                  color: ink.withValues(alpha: .6),
-                                ),
+                                Icon(Icons.flip_rounded, size: 14, color: ink.withValues(alpha: .6)),
                                 const SizedBox(width: Space.xs),
                                 Text(
                                   l10n.fabricFlip,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: ink.withValues(alpha: .6),
-                                  ),
+                                  style: theme.textTheme.labelSmall?.copyWith(color: ink.withValues(alpha: .6)),
                                 ),
                               ],
                             ),
@@ -198,20 +174,13 @@ class _CardsState extends State<FabricCards> {
                         children: [
                           for (var i = 0; i < items.length; i++)
                             AnimatedContainer(
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.medium2,
-                              ),
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: Space.xxs + 1,
-                              ),
+                              margin: const EdgeInsets.symmetric(horizontal: Space.xxs + 1),
                               width: i == index ? 18 : 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color: i == index
-                                    ? cs.primary
-                                    : cs.outlineVariant,
+                                color: i == index ? cs.primary : cs.outlineVariant,
                                 borderRadius: Corners.all(Corners.full),
                               ),
                             ),
@@ -220,11 +189,7 @@ class _CardsState extends State<FabricCards> {
                     : Text(
                         '${index + 1} / ${items.length}',
                         textAlign: TextAlign.center,
-                        style: fabricFigures(
-                          theme.textTheme.labelMedium!.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        style: fabricFigures(theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
                       ),
               ),
               IconButton(
@@ -242,5 +207,4 @@ class _CardsState extends State<FabricCards> {
 }
 
 /// A face that is one inline formula reads better as display math.
-String _display(String face) =>
-    RegExp(r'^\$[^$\n]+\$$').hasMatch(face) ? '\$$face\$' : face;
+String _display(String face) => RegExp(r'^\$[^$\n]+\$$').hasMatch(face) ? '\$$face\$' : face;

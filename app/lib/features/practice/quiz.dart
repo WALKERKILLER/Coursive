@@ -38,7 +38,9 @@ class _QuizCardState extends State<QuizCard> {
     if (!widget.live) return;
     _refresh();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == DaemonEvent.resync || e['type'] == 'quizzes_changed' && (e['data'] as Map?)?['id'] == _quiz.id) _refresh();
+      if (e['type'] == DaemonEvent.resync || e['type'] == 'quizzes_changed' && (e['data'] as Map?)?['id'] == _quiz.id) {
+        _refresh();
+      }
     });
   }
 
@@ -74,14 +76,20 @@ class _QuizCardState extends State<QuizCard> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final q = _quiz;
-    final score = _gone ? l10n.commonDeleted : (q.best == null ? l10n.quizNone : l10n.quizBestAttempts(q.best!.label, q.attempts));
+    final score = _gone
+        ? l10n.commonDeleted
+        : (q.best == null ? l10n.quizNone : l10n.quizBestAttempts(q.best!.label, q.attempts));
     if (_expanded && !_gone) {
       return SizedBox(
         height: MediaQuery.sizeOf(context).height * .7,
-        child: InlinePractice(quizId: q.id, initialItem: _initialItem, onClose: () {
-          setState(() => _expanded = false);
-          unawaited(_refresh());
-        }),
+        child: InlinePractice(
+          quizId: q.id,
+          initialItem: _initialItem,
+          onClose: () {
+            setState(() => _expanded = false);
+            unawaited(_refresh());
+          },
+        ),
       );
     }
     final start = _gone ? null : () => setState(() => _expanded = true);
@@ -91,12 +99,31 @@ class _QuizCardState extends State<QuizCard> {
       decoration: BoxDecoration(color: cs.surfaceContainerLowest.withValues(alpha: 0.7), shape: BoxShape.circle),
       child: Icon(Icons.quiz_outlined, size: 20, color: cs.onTertiaryContainer),
     );
-    final texts = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(q.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.titleSmall?.copyWith(color: cs.onTertiaryContainer)),
-      const SizedBox(height: 2),
-      Text(q.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer.withValues(alpha: 0.8))),
-      Text(score, style: tt.labelMedium?.copyWith(color: cs.onTertiaryContainer, fontFeatures: const [FontFeature.tabularFigures()])),
-    ]);
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          q.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: tt.titleSmall?.copyWith(color: cs.onTertiaryContainer),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          q.meta,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer.withValues(alpha: 0.8)),
+        ),
+        Text(
+          score,
+          style: tt.labelMedium?.copyWith(
+            color: cs.onTertiaryContainer,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
     return Material(
       color: cs.tertiaryContainer,
       borderRadius: Corners.all(Corners.lg),
@@ -106,19 +133,36 @@ class _QuizCardState extends State<QuizCard> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
           child: widget.dense
-              ? Row(children: [icon, const SizedBox(width: Space.md), Expanded(child: texts), const Icon(Icons.chevron_right_rounded)])
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const SizedBox(width: Space.md), Expanded(child: texts)]),
-                  const SizedBox(height: Space.md),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: cs.tertiary, foregroundColor: cs.onTertiary),
-                      onPressed: start,
-                      child: Text(q.attempts == 0 ? l10n.quizStart : l10n.quizAgain),
+              ? Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: Space.md),
+                    Expanded(child: texts),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        icon,
+                        const SizedBox(width: Space.md),
+                        Expanded(child: texts),
+                      ],
                     ),
-                  ),
-                ]),
+                    const SizedBox(height: Space.md),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: cs.tertiary, foregroundColor: cs.onTertiary),
+                        onPressed: start,
+                        child: Text(q.attempts == 0 ? l10n.quizStart : l10n.quizAgain),
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -159,7 +203,11 @@ class _QuizListState extends State<QuizList> {
 
   Future<void> _load() async {
     try {
-      final r = jsonList(await context.read<AppState>().api.get('/api/quizzes', {if (widget.lectureId.isNotEmpty) 'lecture_id': widget.lectureId}));
+      final r = jsonList(
+        await context.read<AppState>().api.get('/api/quizzes', {
+          if (widget.lectureId.isNotEmpty) 'lecture_id': widget.lectureId,
+        }),
+      );
       if (mounted) setState(() => _quizzes = [for (final q in r) Quiz((q as Map).cast<String, dynamic>())]);
     } catch (_) {
       // This optional lecture section stays hidden until the next quiz event.
@@ -171,20 +219,33 @@ class _QuizListState extends State<QuizList> {
     final qs = _quizzes;
     if (qs == null) return const SizedBox.shrink();
     if (qs.isEmpty) return widget.empty ?? const SizedBox.shrink();
-    final list = LayoutBuilder(builder: (context, c) {
-      final cols = widget.columns;
-      final w = (c.maxWidth - Space.md * (cols - 1)) / cols;
-      return Wrap(spacing: Space.md, runSpacing: Space.sm, children: [
-        for (final q in qs) SizedBox(width: w, child: QuizCard(key: ValueKey(q.id), quiz: q, dense: true)),
-      ]);
-    });
-    return widget.header == null ? list : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [widget.header!, list]);
+    final list = LayoutBuilder(
+      builder: (context, c) {
+        final cols = widget.columns;
+        final w = (c.maxWidth - Space.md * (cols - 1)) / cols;
+        return Wrap(
+          spacing: Space.md,
+          runSpacing: Space.sm,
+          children: [
+            for (final q in qs)
+              SizedBox(
+                width: w,
+                child: QuizCard(key: ValueKey(q.id), quiz: q, dense: true),
+              ),
+          ],
+        );
+      },
+    );
+    return widget.header == null
+        ? list
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [widget.header!, list]);
   }
 }
 
 /// Asks the assistant for a practice set on a lecture: count, difficulty and
 /// an optional focus. [onAsk] receives the prompt.
-Future<void> showQuizSheet(BuildContext context, {required String lectureId, required ValueChanged<String> onAsk}) => showModalBottomSheet(
+Future<void> showQuizSheet(BuildContext context, {required String lectureId, required ValueChanged<String> onAsk}) =>
+    showModalBottomSheet(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
@@ -214,51 +275,72 @@ class _QuizSheetState extends State<_QuizSheet> {
 
   String get prompt {
     final f = _focus.text.trim();
-    return l10n.promptCreateQuiz(widget.lectureId, _count, difficultyLabel(_difficulty), f.isEmpty ? l10n.quizFocusAll : l10n.quizFocusOn(f));
+    return l10n.promptCreateQuiz(
+      widget.lectureId,
+      _count,
+      difficultyLabel(_difficulty),
+      f.isEmpty ? l10n.quizFocusAll : l10n.quizFocusOn(f),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    Widget label(String t) => Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Text(t, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)));
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.only(bottom: Space.sm),
+      child: Text(t, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(l10n.quizCreateTitle, style: tt.titleLarge),
-        const SizedBox(height: Space.xs),
-        Text(l10n.quizCreateHint, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-        const SizedBox(height: Space.xl),
-        label(l10n.quizSize),
-        SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [for (final n in const [5, 10, 15]) ButtonSegment(value: n, label: Text(l10n.quizQuestions(n)))],
-          selected: {_count},
-          onSelectionChanged: (v) => setState(() => _count = v.first),
-        ),
-        const SizedBox(height: Space.lg),
-        label(l10n.quizDifficulty),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: [for (final d in const ['easy', 'medium', 'hard']) ButtonSegment(value: d, label: Text(difficultyLabel(d)))],
-          selected: {_difficulty},
-          onSelectionChanged: (v) => setState(() => _difficulty = v.first),
-        ),
-        const SizedBox(height: Space.lg),
-        TextField(
-          controller: _focus,
-          decoration: InputDecoration(labelText: l10n.quizFocus, hintText: l10n.quizFocusHint, border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: Space.xl),
-        FilledButton.icon(
-          onPressed: () {
-            Navigator.pop(context);
-            widget.onAsk(prompt);
-          },
-          icon: const Icon(Icons.auto_awesome_outlined),
-          label: Text(l10n.quizCreate),
-        ),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.quizCreateTitle, style: tt.titleLarge),
+          const SizedBox(height: Space.xs),
+          Text(l10n.quizCreateHint, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: Space.xl),
+          label(l10n.quizSize),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (final n in const [5, 10, 15]) ButtonSegment(value: n, label: Text(l10n.quizQuestions(n))),
+            ],
+            selected: {_count},
+            onSelectionChanged: (v) => setState(() => _count = v.first),
+          ),
+          const SizedBox(height: Space.lg),
+          label(l10n.quizDifficulty),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
+              for (final d in const ['easy', 'medium', 'hard'])
+                ButtonSegment(value: d, label: Text(difficultyLabel(d))),
+            ],
+            selected: {_difficulty},
+            onSelectionChanged: (v) => setState(() => _difficulty = v.first),
+          ),
+          const SizedBox(height: Space.lg),
+          TextField(
+            controller: _focus,
+            decoration: InputDecoration(
+              labelText: l10n.quizFocus,
+              hintText: l10n.quizFocusHint,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: Space.xl),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onAsk(prompt);
+            },
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: Text(l10n.quizCreate),
+          ),
+        ],
+      ),
     );
   }
 }

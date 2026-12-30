@@ -33,51 +33,30 @@ class CanvasDeskThumbPainter extends CustomPainter {
     final rnd = math.Random(seed);
     final wash = size.height * 1.1;
     canvas.save();
-    canvas.translate(
-      rnd.nextBool() ? size.width - wash * 0.55 : -wash * 0.45,
-      size.height - wash * 0.5,
-    );
+    canvas.translate(rnd.nextBool() ? size.width - wash * 0.55 : -wash * 0.45, size.height - wash * 0.5);
     canvas.drawPath(
-      shapePath(
-        shapeRadii(OrganicShape.cookie7),
-        Offset.zero & Size.square(wash),
-        rotation: rnd.nextDouble(),
-      ),
+      shapePath(shapeRadii(OrganicShape.cookie7), Offset.zero & Size.square(wash), rotation: rnd.nextDouble()),
       Paint()..color = s.primaryContainer.withValues(alpha: 0.7),
     );
     canvas.restore();
 
     final n = cardCount <= 0 ? 1 : math.min(cardCount, 4);
-    final fills = [
-      s.surfaceContainerLowest,
-      s.secondaryContainer,
-      s.tertiaryContainer,
-      s.primaryContainer,
-    ];
+    final fills = [s.surfaceContainerLowest, s.secondaryContainer, s.tertiaryContainer, s.primaryContainer];
     final rects = <RRect>[];
     for (var i = 0; i < n; i++) {
       final w = size.width * (0.3 + rnd.nextDouble() * 0.16);
       final h = size.height * (0.28 + rnd.nextDouble() * 0.16);
-      final x =
-          size.width * 0.08 +
-          (size.width * 0.84 - w) * ((i + rnd.nextDouble() * 0.6) / n);
-      final y =
-          size.height * 0.12 + (size.height * 0.68 - h) * rnd.nextDouble();
+      final x = size.width * 0.08 + (size.width * 0.84 - w) * ((i + rnd.nextDouble() * 0.6) / n);
+      final y = size.height * 0.12 + (size.height * 0.68 - h) * rnd.nextDouble();
       final depth = 0.5 + i * 0.35;
-      final rr = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, y - lift * 4 * depth, w, h),
-        const Radius.circular(7),
-      );
+      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(x, y - lift * 4 * depth, w, h), const Radius.circular(7));
       rects.add(rr);
       // Shadow grows as the card rises.
       canvas.drawRRect(
         rr.shift(Offset(0, 1.5 + lift * 3 * depth)),
         Paint()
           ..color = s.shadow.withValues(alpha: 0.10 + lift * 0.08)
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            2 + lift * 3 * depth,
-          ),
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + lift * 3 * depth),
       );
       canvas.drawRRect(rr, Paint()..color = fills[i % fills.length]);
       // A heading bar and a line of text on each card.
@@ -104,18 +83,10 @@ class CanvasDeskThumbPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.round;
-      final path = Path()
-        ..moveTo(rects.first.center.dx, rects.first.bottom - 4);
+      final path = Path()..moveTo(rects.first.center.dx, rects.first.bottom - 4);
       for (final rr in rects.skip(1)) {
         final p = path.getBounds().bottomRight;
-        path.cubicTo(
-          p.dx + 16,
-          p.dy + 18,
-          rr.left - 14,
-          rr.bottom + 10,
-          rr.center.dx,
-          rr.bottom - 4,
-        );
+        path.cubicTo(p.dx + 16, p.dy + 18, rr.left - 14, rr.bottom + 10, rr.center.dx, rr.bottom - 4);
       }
       canvas.drawPath(path, ink);
     }
@@ -123,9 +94,5 @@ class CanvasDeskThumbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CanvasDeskThumbPainter o) =>
-      o.scheme != scheme ||
-      o.cardCount != cardCount ||
-      o.seed != seed ||
-      o.lift != lift ||
-      o.lecture != lecture;
+      o.scheme != scheme || o.cardCount != cardCount || o.seed != seed || o.lift != lift || o.lecture != lecture;
 }

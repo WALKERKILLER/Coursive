@@ -25,8 +25,7 @@ class InkJournal {
       if (previous.difference(time) > const Duration(minutes: 5)) break;
       final s = d.strokeById(id);
       if (s == null || !isLiveInk(d, s)) continue;
-      if (trail.isNotEmpty &&
-          (s.anchor != trail.first.anchor || s.page != trail.first.page)) {
+      if (trail.isNotEmpty && (s.anchor != trail.first.anchor || s.page != trail.first.page)) {
         break;
       }
       trail.add(d.worldStroke(s));
@@ -44,21 +43,13 @@ class InkJournal {
       // In reverse reading order the right end of a previous row must
       // return towards the same column. Never bridge a blank gutter.
       final above =
-          dy > h * .65 &&
-          dy <= h * 2.35 &&
-          gap <= 1.2 * h &&
-          b.right >= line.left - h &&
-          b.left <= line.right + 2 * h;
+          dy > h * .65 && dy <= h * 2.35 && gap <= 1.2 * h && b.right >= line.left - h && b.left <= line.right + 2 * h;
       if (!same && !above) break;
       line = same ? line.expandToInclude(b) : b;
       box = box.expandToInclude(b);
       ids.add(s.id);
     }
-    return InkCluster(
-      ids,
-      box.inflate(math.max(4, h * .22)),
-      trail.first.bounds.center,
-    );
+    return InkCluster(ids, box.inflate(math.max(4, h * .22)), trail.first.bounds.center);
   }
 }
 
@@ -73,9 +64,7 @@ double inkLineHeight(Iterable<StudyStroke> strokes) {
   final heights = <double>[];
   for (final s in strokes) {
     final b = s.bounds;
-    if (b.height >= 4 * s.width &&
-        b.width <= b.height * 3 &&
-        b.height <= math.max(120, s.width * 48)) {
+    if (b.height >= 4 * s.width && b.width <= b.height * 3 && b.height <= math.max(120, s.width * 48)) {
       heights.add(b.height);
     }
   }
@@ -105,24 +94,12 @@ List<StudyCard> nearbyMaterial(StudyDocument d, Rect view, Offset? ink) {
     if (!card.onCanvas ||
         card.collapsed ||
         !d.visible(card.layer) ||
-        !const {
-          'pdfdoc',
-          'pdf',
-          'image',
-          'material',
-          'document',
-          'markdown',
-        }.contains(card.type)) {
+        !const {'pdfdoc', 'pdf', 'image', 'material', 'document', 'markdown'}.contains(card.type)) {
       continue;
     }
     final rect = card.visualBounds.intersect(view);
     if (rect.isEmpty) continue;
-    final delta =
-        origin -
-        Offset(
-          origin.dx.clamp(rect.left, rect.right),
-          origin.dy.clamp(rect.top, rect.bottom),
-        );
+    final delta = origin - Offset(origin.dx.clamp(rect.left, rect.right), origin.dy.clamp(rect.top, rect.bottom));
     final distance = delta.distance / view.longestSide;
     final ratio = rect.width * rect.height / (view.width * view.height);
     ranked.add((distance - .18 * math.sqrt(ratio), card));

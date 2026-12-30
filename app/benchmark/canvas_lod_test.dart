@@ -30,12 +30,7 @@ StudyDocument _markdownScene() {
         source: 'lecture-$i.md',
         title: 'Markdown $i',
         text: body,
-        rect: Rect.fromLTWH(
-          160 + (i % 4) * 620,
-          120 + (i ~/ 4) * 520,
-          500,
-          390,
-        ),
+        rect: Rect.fromLTWH(160 + (i % 4) * 620, 120 + (i ~/ 4) * 520, 500, 390),
         rotation: (i % 7) * math.pi / 31,
       ),
     );
@@ -66,8 +61,7 @@ void main() {
     final previous = debugOnRebuildDirtyWidget;
     debugOnRebuildDirtyWidget = (element, built) {
       final widget = element.widget;
-      if (widget.key is ValueKey<String> &&
-          (widget.key! as ValueKey<String>).value.startsWith('study-card/')) {
+      if (widget.key is ValueKey<String> && (widget.key! as ValueKey<String>).value.startsWith('study-card/')) {
         rebuilds.add(1);
       }
       if (widget is RepaintBoundary || widget is SnapshotWidget) {

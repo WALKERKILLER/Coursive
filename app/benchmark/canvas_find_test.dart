@@ -4,8 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _MeasuredBlock extends StudyBlock {
-  _MeasuredBlock(this.read, String content)
-    : super(type: 'paragraph', text: content);
+  _MeasuredBlock(this.read, String content) : super(type: 'paragraph', text: content);
   final VoidCallback read;
   @override
   String get plainText {
@@ -28,11 +27,7 @@ void main() {
           type: 'knowledge',
           rect: Rect.fromLTWH(i * 400, 100, 380, 240),
           blocks: [
-            for (var j = 0; j < 12; j++)
-              _MeasuredBlock(
-                () => reads++,
-                '频谱和相位。Lecture notes. ' * 5 + ' Entry $i-$j',
-              ),
+            for (var j = 0; j < 12; j++) _MeasuredBlock(() => reads++, '频谱和相位。Lecture notes. ' * 5 + ' Entry $i-$j'),
           ],
         ),
       );
@@ -59,9 +54,7 @@ void main() {
         }
       }
       micros.sort();
-      debugPrint(
-        'FEEL generated query="$query" first=${first}us p50=${micros[14]}us p95=${micros[28]}us reads=$reads',
-      );
+      debugPrint('FEEL generated query="$query" first=${first}us p50=${micros[14]}us p95=${micros[28]}us reads=$reads');
       if (query == '知识卡') {
         titleReads = reads;
       } else {
@@ -116,9 +109,7 @@ void main() {
         if (trial >= 5) micros.add(watch.elapsedMicroseconds);
       }
       micros.sort();
-      debugPrint(
-        'FEEL find query="$query" hits=$count first=${first}us p50=${micros[14]}us p95=${micros[28]}us',
-      );
+      debugPrint('FEEL find query="$query" hits=$count first=${first}us p50=${micros[14]}us p95=${micros[28]}us');
     }
   });
 }

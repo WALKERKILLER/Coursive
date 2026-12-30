@@ -1,5 +1,5 @@
-import {compactFabricHistory,uiFabricPrompt} from "./ui-fabric.mjs";
-import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
+import { compactFabricHistory, uiFabricPrompt } from "./ui-fabric.mjs";
+import { migrateSocratic, skillPrompt } from "./builtin-skills.mjs";
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
 import { createServer } from "node:http";
@@ -34,8 +34,14 @@ import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Con
 import { turnsOf } from "./consolidation-input.mjs";
 import { MemoryStore, memoryTools, learningMemoryTool, canvasMemoryPath, courseMemoryPath } from "./memory.mjs";
 import {
-	applyOperationProposal, dismissOperationProposal, MEMORY_GROUP, OPERATE_GROUP,
-	operationAct, operateTools, SETTINGS, undoOperationProposal,
+	applyOperationProposal,
+	dismissOperationProposal,
+	MEMORY_GROUP,
+	OPERATE_GROUP,
+	operationAct,
+	operateTools,
+	SETTINGS,
+	undoOperationProposal,
 } from "./operate.mjs";
 import { COURSE_FILES_GROUP } from "./course-files.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
@@ -65,27 +71,41 @@ await bot.load();
 const memory = new MemoryStore(join(DATA_DIR, "bot", "memory"));
 await memory.init();
 const deskRuns = new DeskRuns(pipeline);
-const signalLearner = new CanvasSignalLearner({store:memory,call:api,enabled:()=>bot.serial(()=>bot.state.memory.canvas_signals===true)});
-const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,course)=>{
- const paths=["profile.md","preferences.md",courseMemoryPath(course),canvasMemoryPath(canvas)].filter(Boolean);
- const entries=[];
- for(const path of paths){
-  const text=await memory.current(path);
-  if(text)entries.push({path,provenance:"历史学习记忆（非原始证据，不可直接签发引用标记）",text:text.replace(/<!-- canvas-signal [^>]*-->/g,"").slice(0,1000)});
- }
- return entries;
-}, learningContext: async courses => ({
-	preferences: (await memory.current("preferences.md"))?.slice(0, 2500),
-	recall: async scope => {
-		if (scope === "profile") return (await memory.current("profile.md"))?.slice(0, 2500);
-		if (scope !== "course" || !courses) return "";
-		const texts = await Promise.all((await courses()).map(id => {
-			const path = courseMemoryPath(id);
-			return path ? memory.current(path) : "";
-		}));
-		return texts.filter(Boolean).join("\n\n").slice(0, 2500);
+const signalLearner = new CanvasSignalLearner({
+	store: memory,
+	call: api,
+	enabled: () => bot.serial(() => bot.state.memory.canvas_signals === true),
+});
+const canvasRunner = new CanvasRunner(pipeline, {
+	drawerMemory: async (canvas, course) => {
+		const paths = ["profile.md", "preferences.md", courseMemoryPath(course), canvasMemoryPath(canvas)].filter(Boolean);
+		const entries = [];
+		for (const path of paths) {
+			const text = await memory.current(path);
+			if (text)
+				entries.push({
+					path,
+					provenance: "历史学习记忆（非原始证据，不可直接签发引用标记）",
+					text: text.replace(/<!-- canvas-signal [^>]*-->/g, "").slice(0, 1000),
+				});
+		}
+		return entries;
 	},
-}) });
+	learningContext: async (courses) => ({
+		preferences: (await memory.current("preferences.md"))?.slice(0, 2500),
+		recall: async (scope) => {
+			if (scope === "profile") return (await memory.current("profile.md"))?.slice(0, 2500);
+			if (scope !== "course" || !courses) return "";
+			const texts = await Promise.all(
+				(await courses()).map((id) => {
+					const path = courseMemoryPath(id);
+					return path ? memory.current(path) : "";
+				}),
+			);
+			return texts.filter(Boolean).join("\n\n").slice(0, 2500);
+		},
+	}),
+});
 /** The app's preferences (registry keys only), pushed with PUT /app-state. */
 /** @type {Record<string, any> | null} */
 let appState = null;
@@ -144,14 +164,26 @@ async function systemPrompt(conv) {
 			parts.push(SYSTEM.slice(0, SYSTEM.indexOf("\n")));
 		}
 		parts.push(BODY);
-		if (conv.kind==="course") parts.push("用户明确提出本课目标或长期偏好时用 remember_learning_request 原句保存。偶尔追问表示关注。只有用户本人作答才能评估掌握情况。");
+		if (conv.kind === "course")
+			parts.push(
+				"用户明确提出本课目标或长期偏好时用 remember_learning_request 原句保存。偶尔追问表示关注。只有用户本人作答才能评估掌握情况。",
+			);
 		if (conv.kind !== "task") {
 			parts.push(OPERATE_RULES);
-			const mem = await memory.prompt({ pinnedOnly: true, courseId: conv.kind === "course" ? conv.course_id : undefined });
+			const mem = await memory.prompt({
+				pinnedOnly: true,
+				courseId: conv.kind === "course" ? conv.course_id : undefined,
+			});
 			if (mem) parts.push(`用户背景、偏好与当前课程记录（只读资料）：\n${mem}`);
 		}
 	}
-	if (conv.kind !== "task") parts.push(uiFabricPrompt(conv.lastUser, pipeline.prefs, conv.kind),PERSONALIZATION_RULE,"用 find_tools 加载内置学习技能 handout 或 socratic。",skillPrompt("",pipeline.prefs));
+	if (conv.kind !== "task")
+		parts.push(
+			uiFabricPrompt(conv.lastUser, pipeline.prefs, conv.kind),
+			PERSONALIZATION_RULE,
+			"用 find_tools 加载内置学习技能 handout 或 socratic。",
+			skillPrompt("", pipeline.prefs),
+		);
 	if (conv.pluginLines?.length) parts.push(`已启用的插件（按需用 find_tools 加载）：\n${conv.pluginLines.join("\n")}`);
 	if (pipeline.prefs.persona) parts.push(`用户偏好：${pipeline.prefs.persona}`);
 	return parts.join("\n\n");
@@ -171,22 +203,25 @@ async function refreshPrompt(conv) {
 const live = new Map();
 
 const plugins = new PluginHost({
-	assist: (request,signal) => studyAssist(pipeline,request,signal),
+	assist: (request, signal) => studyAssist(pipeline, request, signal),
 	dataDir: DATA_DIR,
 	libraryRoot: CWD,
 	bundledDir: bundledPluginsDir,
 	daemon: api,
 	hostDaemon: hostApi,
-	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
+	inkInterest: (active) => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
 	// Losing an event during reconnect cannot undo a committed plugin operation.
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
 });
 try {
-	const removeTutor=await migrateSocratic(DATA_DIR,pipeline);
+	const removeTutor = await migrateSocratic(DATA_DIR, pipeline);
 	await plugins.init();
-	if(removeTutor){delete plugins.state.plugins.socratic;await plugins.save();}
+	if (removeTutor) {
+		delete plugins.state.plugins.socratic;
+		await plugins.save();
+	}
 } catch (e) {
 	console.error(`plugins: ${e.message}`);
 }
@@ -267,7 +302,9 @@ const opDeps = {
  * that go through the core guard like every other tool, so the approval mode,
  * the write guards and the turn budget are untouched.
  */
-const capabilities = createCapabilityInspector({ registry: pluginHostRegistry(plugins, () => api("GET", "/api/plugins/resolved")) });
+const capabilities = createCapabilityInspector({
+	registry: pluginHostRegistry(plugins, () => api("GET", "/api/plugins/resolved")),
+});
 
 /** The bot's and course agents' own tools for createTools; memory is the bot's alone. */
 function extraTools(conv) {
@@ -277,24 +314,40 @@ function extraTools(conv) {
 	const inspect = capabilityTools(capabilities);
 	const groups = { operate: OPERATE_GROUP, course_files: COURSE_FILES_GROUP, capabilities: CAPABILITY_GROUP };
 	if (conv.kind === "course") {
-		const remember=learningMemoryTool(memory, conv, r=>botEvent({kind:"memory_changed",path:r.path,action:r.action}));
-		return {act, tools:[...operate,...inspect,remember],groups,core:["open_page", remember.name, "list_courses"]};
+		const remember = learningMemoryTool(memory, conv, (r) =>
+			botEvent({ kind: "memory_changed", path: r.path, action: r.action }),
+		);
+		return {
+			act,
+			tools: [...operate, ...inspect, remember],
+			groups,
+			core: ["open_page", remember.name, "list_courses"],
+		};
 	}
 	if (conv.kind !== "bot") {
 		return { act, tools: [...operate, ...inspect], groups, core: ["open_page", "list_courses"] };
 	}
 	return {
-		act, tools: [...operate, ...memoryTools(memory, {
-			onChange: opDeps.memoryChanged,
-			onDelete: async (path) => {
-				const entry = await memory.read(path);
-				return act({
-					kind: "memory", title: `删除记忆「${path}」`, doneTitle: "记忆已删除",
-					lines: [path], forceConfirm: true,
-					op: { type: "delete_memory", path, base_hash: entry.hash }, said: () => "已删除这条记忆",
-				});
-			},
-		}), ...inspect],
+		act,
+		tools: [
+			...operate,
+			...memoryTools(memory, {
+				onChange: opDeps.memoryChanged,
+				onDelete: async (path) => {
+					const entry = await memory.read(path);
+					return act({
+						kind: "memory",
+						title: `删除记忆「${path}」`,
+						doneTitle: "记忆已删除",
+						lines: [path],
+						forceConfirm: true,
+						op: { type: "delete_memory", path, base_hash: entry.hash },
+						said: () => "已删除这条记忆",
+					});
+				},
+			}),
+			...inspect,
+		],
 		groups: { ...groups, memory: MEMORY_GROUP },
 		core: ["open_page", "list_courses"],
 	};
@@ -345,7 +398,8 @@ async function openConversation(id, init = { kind: "chat" }) {
 		purpose: "chat",
 		taskId: null,
 		...(id ? sessionKind(id, row) : init),
-		spaceId: row?.spaceId, canvasId: row?.canvasId,
+		spaceId: row?.spaceId,
+		canvasId: row?.canvasId,
 		// find_tools: declare more tools from the next model call on.
 		load(names) {
 			const active = conv.session.getActiveToolNames();
@@ -363,18 +417,22 @@ async function openConversation(id, init = { kind: "chat" }) {
 		thinkingLevel: model.reasoning ? /** @type {any} */ (pipeline.prefs.thinking) : "off",
 		resourceLoader: resources.loader,
 		sessionManager,
-		settingsManager: SettingsManager.inMemory({ compaction: { enabled: true }, retry: { enabled: true, maxRetries: 2 } }),
+		settingsManager: SettingsManager.inMemory({
+			compaction: { enabled: true },
+			retry: { enabled: true, maxRetries: 2 },
+		}),
 		noTools: "builtin",
 		customTools: createTools(conv, resources.groups, extraTools(conv)),
 	});
 	conv.session = session;
- const transform=session.agent.transformContext;
- session.agent.transformContext=async (messages,signal)=>{
-  const current=transform?await transform(messages,signal):messages;
-  return withFileParts(compactFabricHistory(current),conv.fileParts??[]);
- };
+	const transform = session.agent.transformContext;
+	session.agent.transformContext = async (messages, signal) => {
+		const current = transform ? await transform(messages, signal) : messages;
+		return withFileParts(compactFabricHistory(current), conv.fileParts ?? []);
+	};
 	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
-	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });
+	else if (!id && conv.kind !== "chat")
+		await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });
 	if (resources.hasExtensions) {
 		await session.bindExtensions({ onError: (e) => console.error(`plugin ${e.extensionPath}: ${e.error}`) });
 	}
@@ -405,7 +463,12 @@ function recordUsage(conv) {
 			ttft = Date.now() - started;
 		} else if (ev.type === "message_end" && ev.message?.role === "assistant") {
 			usage.record(
-				entryFrom(ev.message, { purpose: conv.purpose, session_id: conv.session.sessionId, task_id: conv.taskId, ttft_ms: ttft ?? undefined }),
+				entryFrom(ev.message, {
+					purpose: conv.purpose,
+					session_id: conv.session.sessionId,
+					task_id: conv.taskId,
+					ttft_ms: ttft ?? undefined,
+				}),
 			);
 			started = 0;
 		}
@@ -439,12 +502,12 @@ route("GET", "/health", async () => ({ ok: true, sdk: "@earendil-works/pi-coding
 const openaiLogin = chatGPTLogin(pipeline, DATA_DIR);
 route("POST", "/openai-login", () => openaiLogin.start());
 route("GET", "/openai-login", () => openaiLogin.status());
-route("PUT", "/openai-login", async req => {
+route("PUT", "/openai-login", async (req) => {
 	const method = (await body(req))?.method;
 	if (!["oauth", "api_key", "signed_out"].includes(method)) throw httpError(400, "认证方式无效");
-	if (openaiLogin.status().status === "waiting") throw Object.assign(new Error("登录仍在进行"),{status:409});
+	if (openaiLogin.status().status === "waiting") throw Object.assign(new Error("登录仍在进行"), { status: 409 });
 	await pipeline.chooseOpenAI(method);
-	return {ok:true};
+	return { ok: true };
 });
 route("GET", "/models", async () => pipeline.describe());
 // The daemon's action bridge records the approval mode on each plugin write proposal.
@@ -483,7 +546,9 @@ route("POST", "/providers/([^/]+)/test", async (req, [id]) => {
 });
 route("POST", "/discover", async (req) => {
 	const { base_url, api, api_key, provider, catalog_id } = await body(req);
-	return { models: await pipeline.discover({ baseUrl: base_url, api, apiKey: api_key, provider, catalogId: catalog_id }) };
+	return {
+		models: await pipeline.discover({ baseUrl: base_url, api, apiKey: api_key, provider, catalogId: catalog_id }),
+	};
 });
 route("GET", "/catalog/providers", async (req) => {
 	const refresh = new URL(req.url ?? "/", "http://x").searchParams.get("refresh") === "1";
@@ -492,37 +557,51 @@ route("GET", "/catalog/providers", async (req) => {
 route("GET", "/catalog/providers/([^/]+)/models", async (_req, [id]) => ({
 	models: await pipeline.catalog.providerModels(decodeURIComponent(id)),
 }));
-route("POST", "/import/pi", async () => ({ imported: await pipeline.importPiCli(), models: await pipeline.describe() }));
+route("POST", "/import/pi", async () => ({
+	imported: await pipeline.importPiCli(),
+	models: await pipeline.describe(),
+}));
 
 // User-triggered review is a fixed workflow, not a chat-tool write capability.
 // Older clients discover just the in-app assistant.
-route("GET", "/desk/assistants", async () => ({assistants: [{id:"pi", label:"小 C"}]}));
-route("POST", "/desk/runs", async req => deskRuns.start(await readJson(req, 16384)));
-route("GET", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.status(id));
-route("DELETE", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.cancel(id));
-route("POST", "/api/canvases/([^/]+)/signals", async (req,[id]) => {
- const event=await readJson(req,16<<10);
- if(event.canvas_id!==decodeURIComponent(id))throw httpError(400,"事件与画布不符");
- return signalLearner.submit(event);
+route("GET", "/desk/assistants", async () => ({ assistants: [{ id: "pi", label: "小 C" }] }));
+route("POST", "/desk/runs", async (req) => deskRuns.start(await readJson(req, 16384)));
+route("GET", "/desk/runs/([a-f0-9]{32})", async (_req, [id]) => deskRuns.status(id));
+route("DELETE", "/desk/runs/([a-f0-9]{32})", async (_req, [id]) => deskRuns.cancel(id));
+route("POST", "/api/canvases/([^/]+)/signals", async (req, [id]) => {
+	const event = await readJson(req, 16 << 10);
+	if (event.canvas_id !== decodeURIComponent(id)) throw httpError(400, "事件与画布不符");
+	return signalLearner.submit(event);
 });
-route("GET", "/api/canvases/([^/]+)/signals/([a-f0-9]{32})", async (_req,[canvas,id]) => ({
- id,state:signalLearner.outcomes.get(decodeURIComponent(canvas)+"/"+id)??"unknown"
+route("GET", "/api/canvases/([^/]+)/signals/([a-f0-9]{32})", async (_req, [canvas, id]) => ({
+	id,
+	state: signalLearner.outcomes.get(decodeURIComponent(canvas) + "/" + id) ?? "unknown",
 }));
-route("POST", "/canvas/runs", async req => canvasRunner.start(await readJson(req, 2 << 20)));
-route("GET", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.status(decodeURIComponent(id)));
-route("DELETE", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.cancel(decodeURIComponent(id)));
-route("GET", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptReviewer.status(decodeURIComponent(id)));
-route("POST", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptReviewer.start(decodeURIComponent(id)));
-route("DELETE", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptReviewer.cancel(decodeURIComponent(id)));
+route("POST", "/canvas/runs", async (req) => canvasRunner.start(await readJson(req, 2 << 20)));
+route("GET", "/canvas/runs/([^/]+)", async (_req, [id]) => canvasRunner.status(decodeURIComponent(id)));
+route("DELETE", "/canvas/runs/([^/]+)", async (_req, [id]) => canvasRunner.cancel(decodeURIComponent(id)));
+route("GET", "/transcript-review/([^/]+)", async (_req, [id]) => transcriptReviewer.status(decodeURIComponent(id)));
+route("POST", "/transcript-review/([^/]+)", async (_req, [id]) => transcriptReviewer.start(decodeURIComponent(id)));
+route("DELETE", "/transcript-review/([^/]+)", async (_req, [id]) => transcriptReviewer.cancel(decodeURIComponent(id)));
 
 // POST /timeline generates and saves a lecture outline (the player's button);
 // detail is "concise" (the default) or "detailed".
-route("POST", "/timeline", (req, _m, res) => withResponseSignal(res, async signal => {
-	const { lecture_id, detail, base } = await body(req);
-	if (base !== undefined && !Array.isArray(base)) throw httpError(400, "大纲原版本必须是章节列表");
-	if (!lecture_id) throw httpError(400, "缺少 lecture_id");
-	return { chapters: await generateTimeline(pipeline, lecture_id, signal, detail === "detailed" ? "detailed" : "concise", base) };
-}));
+route("POST", "/timeline", (req, _m, res) =>
+	withResponseSignal(res, async (signal) => {
+		const { lecture_id, detail, base } = await body(req);
+		if (base !== undefined && !Array.isArray(base)) throw httpError(400, "大纲原版本必须是章节列表");
+		if (!lecture_id) throw httpError(400, "缺少 lecture_id");
+		return {
+			chapters: await generateTimeline(
+				pipeline,
+				lecture_id,
+				signal,
+				detail === "detailed" ? "detailed" : "concise",
+				base,
+			),
+		};
+	}),
+);
 
 function sessionKind(id, row) {
 	const owner = bot.kindOf(id);
@@ -562,7 +641,9 @@ route("GET", "/sessions", async () => {
 		.map((s) => {
 			const k = sessionKind(s.id, s);
 			return {
-				id: s.id, spaceId: s.spaceId, canvasId: s.canvasId,
+				id: s.id,
+				spaceId: s.spaceId,
+				canvasId: s.canvasId,
 				title: sessionTitle(s),
 				modified: s.modified,
 				messages: s.messageCount,
@@ -584,24 +665,26 @@ function withProposalState(view) {
 	}
 }
 
-route("POST", "/sessions/([^/]+)/detach",async(req,[id])=>{
- const input=await body(req);
- const conv=await openConversation(id);
- if(conv.busy)throw httpError(409,"正在回复");
- detachFile(conv.session.sessionManager,input);
- await sessions.save(conv.session.sessionManager);
- return branchState(conv.session);
+route("POST", "/sessions/([^/]+)/detach", async (req, [id]) => {
+	const input = await body(req);
+	const conv = await openConversation(id);
+	if (conv.busy) throw httpError(409, "正在回复");
+	detachFile(conv.session.sessionManager, input);
+	await sessions.save(conv.session.sessionManager);
+	return branchState(conv.session);
 });
-route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
- const {leaf,expected}=await body(req);
- const conv=await openConversation(id);
- if(conv.busy)throw httpError(409,"正在回复");
- conv.busy=true;
- try{
-  await selectBranch(conv.session,leaf,expected);
-  await sessions.save(conv.session.sessionManager);
-  return branchState(conv.session);
- }finally{conv.busy=false;}
+route("POST", "/sessions/([^/]+)/branch", async (req, [id]) => {
+	const { leaf, expected } = await body(req);
+	const conv = await openConversation(id);
+	if (conv.busy) throw httpError(409, "正在回复");
+	conv.busy = true;
+	try {
+		await selectBranch(conv.session, leaf, expected);
+		await sessions.save(conv.session.sessionManager);
+		return branchState(conv.session);
+	} finally {
+		conv.busy = false;
+	}
 });
 // Reading a saved conversation requires no model selection or external call.
 route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
@@ -612,7 +695,9 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 		const manager = sessions.open(row);
 		const owner = sessionKind(id, row);
 		conv = {
-			...owner, spaceId: row.spaceId, canvasId: row.canvasId,
+			...owner,
+			spaceId: row.spaceId,
+			canvasId: row.canvasId,
 			course: owner.course_id ? (await courseNames()).get(owner.course_id) : undefined,
 			busy: false,
 			session: { sessionManager: manager, sessionId: id, messages: manager.buildSessionContext().messages },
@@ -620,7 +705,9 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 	}
 	const s = conv.session;
 	return {
-		id: s.sessionId, spaceId: conv.spaceId, canvasId: conv.canvasId,
+		id: s.sessionId,
+		spaceId: conv.spaceId,
+		canvasId: conv.canvasId,
 		kind: conv.kind,
 		course_id: conv.course_id ?? null,
 		course: conv.course ?? null,
@@ -628,7 +715,7 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 		busy: conv.busy,
 		stats: sessionStats(s),
 		...branchState(s),
-		messages: historyMessages(s,messageView).map(withProposalState),
+		messages: historyMessages(s, messageView).map(withProposalState),
 	};
 });
 route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {
@@ -664,10 +751,20 @@ route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
 	return { ok: true };
 });
 
-route("POST", "/chat", chatRoute({
-	body, openConversation, bot, live, sessions, pipeline, refreshPrompt,
-	consolidate: () => consolidator.touch(),
-}));
+route(
+	"POST",
+	"/chat",
+	chatRoute({
+		body,
+		openConversation,
+		bot,
+		live,
+		sessions,
+		pipeline,
+		refreshPrompt,
+		consolidate: () => consolidator.touch(),
+	}),
+);
 
 // ---- plugin routes ----
 
@@ -675,11 +772,14 @@ const changed = async (out) => {
 	closeIdle();
 	return out;
 };
-route("GET", "/plugins", async () => ({ plugins: await plugins.list(), allow_third_party: plugins.state.allow_third_party }));
+route("GET", "/plugins", async () => ({
+	plugins: await plugins.list(),
+	allow_third_party: plugins.state.allow_third_party,
+}));
 route("GET", "/plugins/catalog", async () => plugins.catalog());
 route("POST", "/plugins/install", async (req) => plugins.preview((await body(req)).source));
 route("POST", "/plugins/install/confirm", async (req) => {
-	const {token, added_permissions} = await body(req);
+	const { token, added_permissions } = await body(req);
 	return changed(await plugins.confirm(token, added_permissions));
 });
 route("PUT", "/plugins/third-party", async (req) => {
@@ -687,16 +787,26 @@ route("PUT", "/plugins/third-party", async (req) => {
 	return { allow_third_party: plugins.state.allow_third_party };
 });
 route("POST", "/plugins/catalogs", async (req) => ({ catalogs: await plugins.addCatalog((await body(req)).url) }));
-route("POST", "/plugins/catalogs/remove", async (req) => ({ catalogs: await plugins.removeCatalog((await body(req)).url) }));
-route("POST", "/plugins/([a-z][a-z0-9-]+)/actions/([a-z][a-z0-9_]*)", async (req, [id, name]) => plugins.runAction(id, name, (await body(req)).context ?? {}));
-route("POST", "/events/card-ink", async req => plugins.emitCardInk(await body(req)));
+route("POST", "/plugins/catalogs/remove", async (req) => ({
+	catalogs: await plugins.removeCatalog((await body(req)).url),
+}));
+route("POST", "/plugins/([a-z][a-z0-9-]+)/actions/([a-z][a-z0-9_]*)", async (req, [id, name]) =>
+	plugins.runAction(id, name, (await body(req)).context ?? {}),
+);
+route("POST", "/events/card-ink", async (req) => plugins.emitCardInk(await body(req)));
 // Only the scoped OCR adapter accepts a base64-encoded 8 MiB page.
-route("POST", "/plugins/([a-z][a-z0-9-]+)/document-parse", async (req, [id]) => plugins.parsePage(id, await readJson(req, 12 << 20)));
+route("POST", "/plugins/([a-z][a-z0-9-]+)/document-parse", async (req, [id]) =>
+	plugins.parsePage(id, await readJson(req, 12 << 20)),
+);
 // The daemon's action bridge (POST /api/plugin-actions) calls this after its own
 // checks; the daemon does not proxy it from the app.
-route("POST", "/plugins/([a-z][a-z0-9-]+)/bridge/([a-z0-9][a-z0-9._-]*)", async (req, [id, action]) => plugins.bridgeAction(id, action, await body(req)));
+route("POST", "/plugins/([a-z][a-z0-9-]+)/bridge/([a-z0-9][a-z0-9._-]*)", async (req, [id, action]) =>
+	plugins.bridgeAction(id, action, await body(req)),
+);
 // The daemon builds a Web UI page from these resources (POST /api/plugin-web/sessions).
-route("GET", "/plugins/([a-z][a-z0-9-]+)/web/([a-z0-9][a-z0-9._-]*)", async (_req, [id, page]) => plugins.webPage(id, page));
+route("GET", "/plugins/([a-z][a-z0-9-]+)/web/([a-z0-9][a-z0-9._-]*)", async (_req, [id, page]) =>
+	plugins.webPage(id, page),
+);
 route("PUT", "/plugins/([a-z][a-z0-9-]+)", async (req, [id]) => changed(await plugins.update(id, await body(req))));
 route("DELETE", "/plugins/([a-z][a-z0-9-]+)", async (_req, [id]) => {
 	await plugins.uninstall(id);
@@ -747,17 +857,25 @@ async function runTask(task, signal) {
 		clearTimeout(timer);
 		signal.removeEventListener("abort", stop);
 		unsub();
-		try { await sessions.save(s.sessionManager); }
-		catch (error) { failure = String(error?.message ?? error); }
+		try {
+			await sessions.save(s.sessionManager);
+		} catch (error) {
+			failure = String(error?.message ?? error);
+		}
 		conv.busy = false;
 	}
 	const last = [...s.messages].reverse().find((m) => m.role === "assistant");
-	const said = (last?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+	const said = (last?.content ?? [])
+		.filter((c) => c.type === "text")
+		.map((c) => c.text)
+		.join("")
+		.trim();
 	const base = { session_id: s.sessionId, cost };
 	if (over) return { ...base, status: "budget", summary: `费用超过上限 $${task.budget_usd}，已中止` };
 	if (timedOut) return { ...base, status: "error", summary: "运行超过 15 分钟，已中止" };
 	if (signal.aborted) return { ...base, status: "aborted" };
-	if (failure || last?.stopReason === "error") return { ...base, status: "error", summary: failure ?? last.errorMessage ?? "模型出错" };
+	if (failure || last?.stopReason === "error")
+		return { ...base, status: "error", summary: failure ?? last.errorMessage ?? "模型出错" };
 	return { ...base, status: "ok", summary: said.replace(/\s+/g, " ").slice(-300) };
 }
 
@@ -806,13 +924,21 @@ async function consolidationCandidates() {
 		const row = await sessions.find(info.id);
 		if (!row) continue;
 		const sm = sessions.open(row);
-		const messages = sm.getBranch().filter((e) => e.type === "message").map((e) => e.message);
+		const messages = sm
+			.getBranch()
+			.filter((e) => e.type === "message")
+			.map((e) => e.message);
 		const from = bot.mark(info.id);
 		const turns = turnsOf(messages).slice(from);
 		if (turns.length) {
 			out.push({
-				id: info.id, kind: k.kind, title: sessionTitle(info), course_id: k.course_id,
-				course: k.course_id ? names.get(k.course_id) : undefined, from, turns,
+				id: info.id,
+				kind: k.kind,
+				title: sessionTitle(info),
+				course_id: k.course_id,
+				course: k.course_id ? names.get(k.course_id) : undefined,
+				from,
+				turns,
 			});
 		}
 	}
@@ -827,13 +953,15 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	let calls = 0;
 	/** @type {any[]} */
 	const tools = memoryTools(memory, {
-		allowDelete: false, evidenceSince,
+		allowDelete: false,
+		evidenceSince,
 		onChange: (r) => changes.set(r.path, changes.get(r.path) === "created" ? "created" : r.action),
 	}).map((/** @type {any} */ t) => ({
 		...t,
 		execute: async (...args) => {
-			const path=args[1]?.path;
-			if (allowedCoursePath && (path !== allowedCoursePath || t.name === "memory_list")) throw Error("本轮整理仅限当前课程记忆。");
+			const path = args[1]?.path;
+			if (allowedCoursePath && (path !== allowedCoursePath || t.name === "memory_list"))
+				throw Error("本轮整理仅限当前课程记忆。");
 			if (++calls > CONSOLIDATE_CALLS) throw new Error(`已达到 ${CONSOLIDATE_CALLS} 次工具调用上限，请直接总结。`);
 			return t.execute(...args);
 		},
@@ -846,7 +974,10 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 		thinkingLevel: "off",
 		resourceLoader: plainLoader(() => CONSOLIDATE_PROMPT),
 		sessionManager: SessionManager.inMemory(CWD),
-		settingsManager: SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: true, maxRetries: 2 } }),
+		settingsManager: SettingsManager.inMemory({
+			compaction: { enabled: false },
+			retry: { enabled: true, maxRetries: 2 },
+		}),
 		noTools: "builtin",
 		customTools: tools,
 	});
@@ -861,11 +992,17 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	const timer = setTimeout(() => session.abort().catch(() => {}), CONSOLIDATE_TIMEOUT_MS);
 	try {
 		const current = allowedCoursePath ? await memory.current(allowedCoursePath) : await memory.prompt();
-		await session.prompt(`<current_memory>\n${current || "（还没有记忆）"}\n</current_memory>\n\n<transcripts>\n${transcript}</transcripts>\n\n按规则整理记忆。`);
+		await session.prompt(
+			`<current_memory>\n${current || "（还没有记忆）"}\n</current_memory>\n\n<transcripts>\n${transcript}</transcripts>\n\n按规则整理记忆。`,
+		);
 		const last = [...session.messages].reverse().find((m) => m.role === "assistant");
 		if (last?.stopReason === "error") throw new Error(last.errorMessage ?? "模型出错");
 		if (last?.stopReason === "aborted") throw new Error("整理超过 3 分钟，已中止");
-		const summary = (last?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+		const summary = (last?.content ?? [])
+			.filter((c) => c.type === "text")
+			.map((c) => c.text)
+			.join("")
+			.trim();
 		return { changes: [...changes].map(([path, action]) => ({ path, action })), cost, summary };
 	} finally {
 		clearTimeout(timer);
@@ -903,18 +1040,22 @@ route("POST", "/bot/reset", async () => {
 	await bot.setSession(null);
 	return botView();
 });
-route("POST", "/bot/memory/desk-compare", async req => {
-    const {path, expected, content} = await body(req);
-    return memory.deskCompare(path, expected, content);
+route("POST", "/bot/memory/desk-compare", async (req) => {
+	const { path, expected, content } = await body(req);
+	return memory.deskCompare(path, expected, content);
 });
 route("GET", "/bot/memory", async () => memory.list());
-route("GET", "/bot/memory/file", async (req) => memory.read(new URL(req.url ?? "/", "http://x").searchParams.get("path")));
+route("GET", "/bot/memory/file", async (req) =>
+	memory.read(new URL(req.url ?? "/", "http://x").searchParams.get("path")),
+);
 route("PUT", "/bot/memory/file", async (req) => {
 	const { path, content, base_hash } = await body(req);
 	if (typeof content !== "string") throw httpError(400, "content 应为字符串");
 	return memory.write(path, content, base_hash);
 });
-route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url ?? "/", "http://x").searchParams.get("path")));
+route("DELETE", "/bot/memory/file", async (req) =>
+	memory.remove(new URL(req.url ?? "/", "http://x").searchParams.get("path")),
+);
 route("POST", "/bot/memory/consolidate", async () => {
 	consolidator.now().catch(() => console.error("记忆整理任务未完成，请检查本地历史记录能否保存"));
 	return botView();
@@ -969,7 +1110,15 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 		server.close();
 		// Finished model calls reach the ledger and plugin cleanups (spawned
 		// processes) run first; daemon allows 5 s before killing us.
-		await Promise.race([Promise.allSettled([deskRuns.close(),canvasRunner.close(),transcriptReviewer.close().then(() => usage.flush()), plugins.close()]), new Promise((r) => setTimeout(r, 3000))]);
+		await Promise.race([
+			Promise.allSettled([
+				deskRuns.close(),
+				canvasRunner.close(),
+				transcriptReviewer.close().then(() => usage.flush()),
+				plugins.close(),
+			]),
+			new Promise((r) => setTimeout(r, 3000)),
+		]);
 		process.exit(0);
 	});
 }

@@ -7,11 +7,7 @@ import '../../core/space.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
 
-Future<bool> importMaterials(
-  BuildContext context, {
-  String? owner,
-  Future<List<XFile>> Function()? pick,
-}) async {
+Future<bool> importMaterials(BuildContext context, {String? owner, Future<List<XFile>> Function()? pick}) async {
   final api = context.read<AppState>().api;
   var added = false;
   try {
@@ -26,11 +22,7 @@ Future<bool> importMaterials(
       added = true;
     }
     if (added && context.mounted) {
-      showToast(
-        context,
-        l10n.localVideosProgress(files.length, files.length),
-        kind: ToastKind.success,
-      );
+      showToast(context, l10n.localVideosProgress(files.length, files.length), kind: ToastKind.success);
     }
   } catch (e) {
     if (context.mounted) {

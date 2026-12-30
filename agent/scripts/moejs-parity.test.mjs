@@ -13,7 +13,9 @@ export async function pilotResults() {
 	const { cases } = JSON.parse(await readFile(new URL("cases.json", dir), "utf8"));
 	const out = {};
 	for (const c of cases) {
-		const input = c.inputFile ? { ...JSON.parse(await readFile(new URL(c.inputFile, dir), "utf8")), ...c.merge } : c.input;
+		const input = c.inputFile
+			? { ...JSON.parse(await readFile(new URL(c.inputFile, dir), "utf8")), ...c.merge }
+			: c.input;
 		out[c.name] = pilot[c.action](input);
 	}
 	return out;

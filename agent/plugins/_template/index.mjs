@@ -5,7 +5,9 @@ export function activate(coursive) {
 	// A v3 action answers the daemon's action bridge with one result form:
 	// notification, statePatch, navigation or viewPatch.
 	coursive.action("hello", async (args) => ({
-		notification: { text: `${coursive.settings().greeting ?? "Hello"} from the template (${args?.selection?.quote ?? args?.from ?? "action"})` },
+		notification: {
+			text: `${coursive.settings().greeting ?? "Hello"} from the template (${args?.selection?.quote ?? args?.from ?? "action"})`,
+		},
 	}));
 }
 

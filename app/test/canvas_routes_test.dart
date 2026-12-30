@@ -6,9 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Flutter canvas requests match the shared HTTP contract', () async {
-    final fixture = jsonDecode(
-      await File('../daemon/internal/server/testdata/canvas-routes.json').readAsString(),
-    ) as Map;
+    final fixture =
+        jsonDecode(await File('../daemon/internal/server/testdata/canvas-routes.json').readAsString()) as Map;
     final seen = <String>[];
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

@@ -19,9 +19,24 @@ const kCoursewareExts = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'pn
 /// Lets the user pick documents and uploads them to a lecture. daemon queues
 /// MinerU parsing when automatic parsing is on.
 Future<int> pickAndUploadCourseware(BuildContext context, String lectureId) async {
-  final files = await openFiles(acceptedTypeGroups: [XTypeGroup(label: l10n.assetCourseware, extensions: kCoursewareExts,
-    uniformTypeIdentifiers: const ['com.adobe.pdf', 'public.image', 'com.microsoft.powerpoint.ppt', 'com.microsoft.word.doc', 'com.microsoft.excel.xls',
-      'org.openxmlformats.presentationml.presentation', 'org.openxmlformats.wordprocessingml.document', 'org.openxmlformats.spreadsheetml.sheet'])]);
+  final files = await openFiles(
+    acceptedTypeGroups: [
+      XTypeGroup(
+        label: l10n.assetCourseware,
+        extensions: kCoursewareExts,
+        uniformTypeIdentifiers: const [
+          'com.adobe.pdf',
+          'public.image',
+          'com.microsoft.powerpoint.ppt',
+          'com.microsoft.word.doc',
+          'com.microsoft.excel.xls',
+          'org.openxmlformats.presentationml.presentation',
+          'org.openxmlformats.wordprocessingml.document',
+          'org.openxmlformats.spreadsheetml.sheet',
+        ],
+      ),
+    ],
+  );
   if (files.isEmpty || !context.mounted) return 0;
   final api = context.read<AppState>().api;
   var ok = 0;
@@ -29,14 +44,23 @@ Future<int> pickAndUploadCourseware(BuildContext context, String lectureId) asyn
   for (final f in files) {
     try {
       final file = File(f.path);
-      final r = await api.upload('/api/lectures/$lectureId/courseware', {'name': p.basename(f.path)}, file.openRead(), await file.length());
+      final r = await api.upload(
+        '/api/lectures/$lectureId/courseware',
+        {'name': p.basename(f.path)},
+        file.openRead(),
+        await file.length(),
+      );
       ok++;
       queued = queued || (r is Map && r['parse_queued'] == true);
     } catch (e) {
-      if (context.mounted) showToast(context, l10n.coursewareUploadFailed(p.basename(f.path), e), kind: ToastKind.error);
+      if (context.mounted) {
+        showToast(context, l10n.coursewareUploadFailed(p.basename(f.path), e), kind: ToastKind.error);
+      }
     }
   }
-  if (ok > 0 && context.mounted) showToast(context, queued ? l10n.coursewareUploadedParsing(ok) : l10n.coursewareUploaded(ok));
+  if (ok > 0 && context.mounted) {
+    showToast(context, queued ? l10n.coursewareUploadedParsing(ok) : l10n.coursewareUploaded(ok));
+  }
   return ok;
 }
 
@@ -68,7 +92,10 @@ class FileBadge extends StatelessWidget {
           bottomRight: Radius.circular(Corners.xs),
         ),
       ),
-      child: Text(ext.toUpperCase(), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w700, fontSize: 10)),
+      child: Text(
+        ext.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w700, fontSize: 10),
+      ),
     );
   }
 }
@@ -108,32 +135,45 @@ class CoursewareList extends StatelessWidget {
     }
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return ListView(padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.xxl), children: [
-      Row(children: [
-        Expanded(
-          child: Text(parsing ? job.stage.isEmpty ? l10n.coursewareParsing : job.stage : l10n.commonFilesCount(files.length), style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.xxl),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                parsing
+                    ? job.stage.isEmpty
+                          ? l10n.coursewareParsing
+                          : job.stage
+                    : l10n.commonFilesCount(files.length),
+                style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                if (await pickAndUploadCourseware(context, lectureId) > 0) onChanged();
+              },
+              icon: const Icon(Icons.upload_rounded, size: 18),
+              label: Text(l10n.commonUpload),
+            ),
+          ],
         ),
-        TextButton.icon(
-          onPressed: () async {
-            if (await pickAndUploadCourseware(context, lectureId) > 0) onChanged();
-          },
-          icon: const Icon(Icons.upload_rounded, size: 18),
-          label: Text(l10n.commonUpload),
-        ),
-      ]),
-      if (parsing) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: LinearProgressIndicator(value: job.progress > 0 ? job.progress : null, borderRadius: BorderRadius.circular(2))),
-      for (final f in files)
-        Padding(
-          padding: const EdgeInsets.only(bottom: Space.sm),
-          child: _FileCard(
-            lectureId: lectureId,
-            file: f,
-            parsing: parsing,
-            onChanged: onChanged,
-            onRef: onRef,
+        if (parsing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.sm),
+            child: LinearProgressIndicator(
+              value: job.progress > 0 ? job.progress : null,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
-        ),
-    ]);
+        for (final f in files)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.sm),
+            child: _FileCard(lectureId: lectureId, file: f, parsing: parsing, onChanged: onChanged, onRef: onRef),
+          ),
+      ],
+    );
   }
 }
 
@@ -166,12 +206,7 @@ class _FileCard extends StatelessWidget {
       if (context.mounted) showToast(context, l10n.coursewareParseQueuedToast);
     }
 
-    Future<void> readParsed() => openCoursewareReader(
-      context,
-      file,
-      lectureId: lectureId,
-      onRef: onRef,
-    );
+    Future<void> readParsed() => openCoursewareReader(context, file, lectureId: lectureId, onRef: onRef);
 
     return Material(
       color: cs.surfaceContainerHigh,
@@ -181,62 +216,88 @@ class _FileCard extends StatelessWidget {
         onTap: file.parsed ? readParsed : () => openPath('${app.daemon.libraryRoot}/${file.path}'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.md),
-          child: Row(children: [
-            FileBadge(ext: file.ext),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
-                const SizedBox(height: 2),
-                Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: fmtBytes(file.bytes)),
-                    const TextSpan(text: ' · '),
-                    TextSpan(text: status, style: TextStyle(color: color)),
-                  ]),
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-                if (file.parseState == 'failed' && file.parseError.isNotEmpty)
-                  Text(file.parseError, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.error)),
-              ]),
-            ),
-            if (!file.parsed && !parsing) IconButton(tooltip: l10n.coursewareParseTooltip, onPressed: parse, icon: const Icon(Icons.document_scanner_outlined)),
-            PopupMenuButton<String>(
-              tooltip: l10n.commonMore,
-              onSelected: (v) async {
-                switch (v) {
-                  case 'read':
-                    readParsed();
-                  case 'open':
-                    openPath('${app.daemon.libraryRoot}/${file.path}');
-                  case 'parse':
-                    parse();
-                  case 'delete':
-                    final yes = await showDialog<bool>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        title: Text(l10n.coursewareDeleteTitle),
-                        content: Text(l10n.coursewareDeleteBody(file.name)),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
-                          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.commonDelete)),
+          child: Row(
+            children: [
+              FileBadge(ext: file.ext),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: fmtBytes(file.bytes)),
+                          const TextSpan(text: ' · '),
+                          TextSpan(
+                            text: status,
+                            style: TextStyle(color: color),
+                          ),
                         ],
                       ),
-                    );
-                    if (yes == true) {
-                      await app.api.delete('/api/lectures/$lectureId/courseware?path=${Uri.encodeQueryComponent(file.path)}');
-                      onChanged();
-                    }
-                }
-              },
-              itemBuilder: (_) => [
-                if (file.parsed) PopupMenuItem(value: 'read', child: Text(l10n.coursewareReadParsed)),
-                PopupMenuItem(value: 'open', child: Text(l10n.coursewareOpenOriginal)),
-                if (!parsing) PopupMenuItem(value: 'parse', child: Text(file.parsed ? l10n.coursewareReparse : l10n.coursewareParse)),
-                PopupMenuItem(value: 'delete', child: Text(l10n.commonDelete)),
-              ],
-            ),
-          ]),
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    if (file.parseState == 'failed' && file.parseError.isNotEmpty)
+                      Text(
+                        file.parseError,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.bodySmall?.copyWith(color: cs.error),
+                      ),
+                  ],
+                ),
+              ),
+              if (!file.parsed && !parsing)
+                IconButton(
+                  tooltip: l10n.coursewareParseTooltip,
+                  onPressed: parse,
+                  icon: const Icon(Icons.document_scanner_outlined),
+                ),
+              PopupMenuButton<String>(
+                tooltip: l10n.commonMore,
+                onSelected: (v) async {
+                  switch (v) {
+                    case 'read':
+                      readParsed();
+                    case 'open':
+                      openPath('${app.daemon.libraryRoot}/${file.path}');
+                    case 'parse':
+                      parse();
+                    case 'delete':
+                      final yes = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: Text(l10n.coursewareDeleteTitle),
+                          content: Text(l10n.coursewareDeleteBody(file.name)),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
+                            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.commonDelete)),
+                          ],
+                        ),
+                      );
+                      if (yes == true) {
+                        await app.api.delete(
+                          '/api/lectures/$lectureId/courseware?path=${Uri.encodeQueryComponent(file.path)}',
+                        );
+                        onChanged();
+                      }
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (file.parsed) PopupMenuItem(value: 'read', child: Text(l10n.coursewareReadParsed)),
+                  PopupMenuItem(value: 'open', child: Text(l10n.coursewareOpenOriginal)),
+                  if (!parsing)
+                    PopupMenuItem(
+                      value: 'parse',
+                      child: Text(file.parsed ? l10n.coursewareReparse : l10n.coursewareParse),
+                    ),
+                  PopupMenuItem(value: 'delete', child: Text(l10n.commonDelete)),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

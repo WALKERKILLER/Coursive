@@ -1,4 +1,5 @@
 import '../../core/api.dart' show Api, errorText;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -44,10 +45,7 @@ Future<void> createDocument(BuildContext context, String courseId) async {
   );
   if (canvas == null || !context.mounted || !canOpenCanvas(context)) return;
   if (!canvas) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.create(courseId)),
-    );
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.create(courseId)));
     return;
   }
   await createBlankCanvas(context, courseId);
@@ -69,14 +67,9 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
           },
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(l10n.commonCancel),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialog), child: Text(l10n.commonCancel)),
           FilledButton(
-            onPressed: title.isEmpty
-                ? null
-                : () => Navigator.pop(dialog, title),
+            onPressed: title.isEmpty ? null : () => Navigator.pop(dialog, title),
             child: Text(l10n.documentCreate),
           ),
         ],
@@ -85,7 +78,7 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
   );
   if (name == null || !context.mounted || !canOpenCanvas(context)) return;
   try {
-    final created=await context.read<AppState>().api.createCanvas(title:name,packIds:[courseId]);
+    final created = await context.read<AppState>().api.createCanvas(title: name, packIds: [courseId]);
     if (context.mounted) {
       await openNotebook(context, created['id'] as String, name);
     }
@@ -104,10 +97,7 @@ Future<void> startCanvas(
 }) async {
   if (!canOpenCanvas(context)) return;
   try {
-    final created = await context.read<AppState>().api.createCanvas(
-      title: title,
-      packIds: packIds,
-    ) as Map;
+    final created = await context.read<AppState>().api.createCanvas(title: title, packIds: packIds) as Map;
     if (!context.mounted) return;
     await openNotebook(
       context,
@@ -136,13 +126,7 @@ Future<void> openNotebook(
   final settled = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
       settings: routeSettings,
-      builder: (_) => _NotebookPage(
-        api: api,
-        id: raw,
-        title: title,
-        initialCardId: initialCardId,
-        files: files,
-      ),
+      builder: (_) => _NotebookPage(api: api, id: raw, title: title, initialCardId: initialCardId, files: files),
     ),
   );
   // The daemon keeps the notebook unless it is still untitled and blank; a

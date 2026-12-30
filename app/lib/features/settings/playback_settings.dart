@@ -21,18 +21,11 @@ class SettingsPlayerSettings extends StatelessWidget {
               Expanded(child: Text(l10n.settingsLectureView)),
               SegmentedButton<bool>(
                 segments: [
-                  ButtonSegment(
-                    value: true,
-                    label: Text(l10n.settingsLectureViewCanvas),
-                  ),
-                  ButtonSegment(
-                    value: false,
-                    label: Text(l10n.settingsLectureViewPlayer),
-                  ),
+                  ButtonSegment(value: true, label: Text(l10n.settingsLectureViewCanvas)),
+                  ButtonSegment(value: false, label: Text(l10n.settingsLectureViewPlayer)),
                 ],
                 selected: {p.lectureCanvas},
-                onSelectionChanged: (s) =>
-                    p.update((x) => x.lectureCanvas = s.single),
+                onSelectionChanged: (s) => p.update((x) => x.lectureCanvas = s.single),
               ),
             ],
           ),
@@ -44,8 +37,7 @@ class SettingsPlayerSettings extends StatelessWidget {
           max: 3,
           divisions: 10,
           label: '${p.defaultSpeed}×',
-          onChanged: (v) =>
-              p.update((x) => x.defaultSpeed = (v * 4).round() / 4),
+          onChanged: (v) => p.update((x) => x.defaultSpeed = (v * 4).round() / 4),
         ),
         SettingsSliderTile(
           title: l10n.settingsBoostSpeed,
@@ -96,10 +88,8 @@ class SettingsPlayerSettings extends StatelessWidget {
         const SizedBox(height: Space.sm),
         Text(
           l10n.settingsShortcutsBody,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            height: 1.6,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
         ),
       ],
     );

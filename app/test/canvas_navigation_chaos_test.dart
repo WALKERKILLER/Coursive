@@ -9,31 +9,15 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
 void main() {
-  testWidgets('two quick backs then forward restore the middle stop', (
-    t,
-  ) async {
+  testWidgets('two quick backs then forward restore the middle stop', (t) async {
     final camera = CameraController(t, () {}), d = sheet();
     addTearDown(camera.dispose);
     addTearDown(d.dispose);
     for (final x in [100.0, 200.0]) {
-      camera.flyTo(
-        d,
-        Offset(x, 0),
-        1,
-        reduceMotion: true,
-        isCurrent: () => true,
-      );
+      camera.flyTo(d, Offset(x, 0), 1, reduceMotion: true, isCurrent: () => true);
     }
     for (final forward in [false, false, true]) {
-      expect(
-        camera.visit(
-          d,
-          forward: forward,
-          reduceMotion: false,
-          isCurrent: () => true,
-        ),
-        isTrue,
-      );
+      expect(camera.visit(d, forward: forward, reduceMotion: false, isCurrent: () => true), isTrue);
     }
     await t.pumpAndSettle();
     expect(d.camera, const Offset(100, 0));
@@ -45,19 +29,8 @@ void main() {
         final camera = CameraController(t, () {}), d = sheet()..zoom = z;
         addTearDown(camera.dispose);
         addTearDown(d.dispose);
-        camera.flyTo(
-          d,
-          const Offset(80, 0),
-          1,
-          reduceMotion: true,
-          isCurrent: () => true,
-        );
-        bool visit(bool forward) => camera.visit(
-          d,
-          forward: forward,
-          reduceMotion: true,
-          isCurrent: () => true,
-        );
+        camera.flyTo(d, const Offset(80, 0), 1, reduceMotion: true, isCurrent: () => true);
+        bool visit(bool forward) => camera.visit(d, forward: forward, reduceMotion: true, isCurrent: () => true);
         expect(visit(false), isTrue);
         const focus = Offset(700.5, 310.75);
         if (kind == 'keys') {
@@ -81,23 +54,13 @@ void main() {
     });
   }
 
-  testWidgets('cancelled pan and pinch do not erase a return journey', (
-    t,
-  ) async {
+  testWidgets('cancelled pan and pinch do not erase a return journey', (t) async {
     final source = sheet();
     addTearDown(source.dispose);
-    final key = await fixture.open(
-      t,
-      fixture.FixtureApi(source.json()),
-      notebook: true,
-    );
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
     final d = key.currentState!.document!;
     const p = Offset(730, 570);
-    final move = await t.startGesture(
-      p,
-      kind: PointerDeviceKind.mouse,
-      buttons: kMiddleMouseButton,
-    );
+    final move = await t.startGesture(p, kind: PointerDeviceKind.mouse, buttons: kMiddleMouseButton);
     await move.moveBy(const Offset(80, 30));
     await move.up();
     await t.pumpAndSettle();
@@ -121,40 +84,23 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('seeded rapid navigation follows the discrete list of visits', (
-    t,
-  ) async {
+  testWidgets('seeded rapid navigation follows the discrete list of visits', (t) async {
     const seed = int.fromEnvironment('CANVAS_SEED', defaultValue: 12019);
     final rng = Random(seed);
     final d = sheet(), camera = CameraController(t, () {});
     addTearDown(camera.dispose);
     addTearDown(d.dispose);
-    final stops = [
-      (Offset.zero, 1.0),
-      for (int i = 1; i < 48; i++) (Offset(8.5 * i, -13.0 * i), .2 + i / 10),
-    ];
+    final stops = [(Offset.zero, 1.0), for (int i = 1; i < 48; i++) (Offset(8.5 * i, -13.0 * i), .2 + i / 10)];
     for (final stop in stops.skip(1)) {
-      camera.flyTo(
-        d,
-        stop.$1,
-        stop.$2,
-        reduceMotion: true,
-        isCurrent: () => true,
-      );
+      camera.flyTo(d, stop.$1, stop.$2, reduceMotion: true, isCurrent: () => true);
     }
     var index = stops.length - 1;
     for (var i = 0; i < 1000; i++) {
       final forward = rng.nextBool();
       final proposed = index + (forward ? 1 : -1);
-      final available =
-          proposed >= stops.length - 33 && proposed < stops.length;
+      final available = proposed >= stops.length - 33 && proposed < stops.length;
       final immediate = rng.nextInt(6) == 0;
-      final moved = camera.visit(
-        d,
-        forward: forward,
-        reduceMotion: immediate,
-        isCurrent: () => true,
-      );
+      final moved = camera.visit(d, forward: forward, reduceMotion: immediate, isCurrent: () => true);
       final trace = 'seed=$seed step=$i index=$index forward=$forward';
       expect(moved, available, reason: trace);
       if (moved) index = proposed;

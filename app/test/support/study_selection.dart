@@ -12,12 +12,7 @@ class ToolsApi extends FixtureApi {
   Uint8List? uploaded;
   int starts = 0;
   @override
-  Future<dynamic> importStudyAsset(
-    String id,
-    String name,
-    Stream<List<int>> data,
-    int length,
-  ) async {
+  Future<dynamic> importStudyAsset(String id, String name, Stream<List<int>> data, int length) async {
     final b = BytesBuilder();
     await for (final c in data) {
       b.add(c);
@@ -25,12 +20,7 @@ class ToolsApi extends FixtureApi {
     uploaded = b.toBytes();
     return {
       'objects': [
-        StudyCard(
-          id: 'capture',
-          type: 'image',
-          layer: 'main',
-          rect: const Rect.fromLTWH(0, 0, 320, 240),
-        ).json(),
+        StudyCard(id: 'capture', type: 'image', layer: 'main', rect: const Rect.fromLTWH(0, 0, 320, 240)).json(),
       ],
     };
   }
@@ -40,21 +30,11 @@ class ToolsApi extends FixtureApi {
     'sources': [
       for (final key in q['objects'] as List? ?? [])
         {
-          'anchor': {
-            'id': 'object-$key',
-            'kind': 'text',
-            'objectId': key,
-            'page': 3,
-          },
+          'anchor': {'id': 'object-$key', 'kind': 'text', 'objectId': key, 'page': 3},
         },
       if (((q['selection'] as Map?)?['stroke_ids'] as List? ?? []).isNotEmpty)
         {
-          'anchor': {
-            'id': 'selected-ink',
-            'kind': 'ink',
-            'objectId': '',
-            'stroke_ids': q['selection']['stroke_ids'],
-          },
+          'anchor': {'id': 'selected-ink', 'kind': 'ink', 'objectId': '', 'stroke_ids': q['selection']['stroke_ids']},
         },
     ],
   };
@@ -66,10 +46,7 @@ class ToolsApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> canvasRun(String id) async => {
-    'state': 'done',
-    'answer': 'Recognized writing',
-  };
+  Future<dynamic> canvasRun(String id) async => {'state': 'done', 'answer': 'Recognized writing'};
   @override
   Future<dynamic> cancelCanvasRun(String id) async => {'state': 'cancelled'};
 }
@@ -81,8 +58,7 @@ class SelectionApi extends FixtureApi {
   bool failUpload = false;
   Map<String, dynamic>? answerResult;
   @override
-  Future<dynamic> canvasRun(String id) async =>
-      answerResult ?? await super.canvasRun(id);
+  Future<dynamic> canvasRun(String id) async => answerResult ?? await super.canvasRun(id);
   @override
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
     selection = query;
@@ -119,11 +95,7 @@ class SelectionApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> uploadStudyAttachment(
-    String lecture,
-    Uint8List bytes,
-    Map selection,
-  ) async {
+  Future<dynamic> uploadStudyAttachment(String lecture, Uint8List bytes, Map selection) async {
     uploads.add(Uint8List.fromList(bytes));
     metadata.add(jsonDecode(jsonEncode(selection)) as Map);
     if (failUpload) throw Exception('upload failed');

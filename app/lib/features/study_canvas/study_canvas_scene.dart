@@ -106,124 +106,120 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     // Renderer availability changes independently of the installed plugin list.
     context.watch<UiSlotRegistry?>();
 
-    return WidgetWorkbench(owner: canvasScope, child: LayoutBuilder(
-      builder: (_, size) {
-        final previousViewport = canvasScope.viewport.size;
-        canvasScope.viewport.motion.viewport = Size(size.maxWidth, size.maxHeight);
-        canvasScope.edits.measureSelectionControls();
-        canvasScope.edits.selectionToolbarDocked =
-            !canvasScope.transfer.snapshotting &&
-            !canvasScope.edits.selectionDragging &&
-            canvasScope.edits.selectionTransform.transformSession == null &&
-            canvasScope.edits.selectionReady &&
-            canvasScope.tools.activeTool == StudyTool.region &&
-            canvasScope.edits.selectionBounds != null &&
-            canvasScope.edits.selectionMenuRect() == null;
-        if (canvasScope.edits.selectionToolbarDocked) {
-          canvasScope.viewport.motion.viewport = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
-        }
-        if (canvasScope.viewport.size != previousViewport) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) unawaited(canvasScope.repository.touchExternalDesk());
-          });
-        }
-        final reader = canvasScope.reader.focusedMaterial;
-        final previousReader = canvasScope.reader.returnToMaterial;
-        final canvas = Column(
-          children: [
-            Expanded(child: _canvas(d)),
-            if (canvasScope.edits.selectionToolbarDocked)
-              SizedBox(height: 56, child: canvasScope.edits.selectionToolbar(docked: true)),
-          ],
-        );
-        final overlay = widget.fullscreen
-            ? widget.video
-            : reader != null
-            ? canvasScope.reader.materialReader(reader)
-            : null;
-        final workspace = Stack(
-          fit: StackFit.expand,
-          children: [
-            TickerMode(
-              enabled: overlay == null,
-              child: ExcludeFocus(
-                excluding: overlay != null,
-                child: Offstage(
-                  offstage: overlay != null,
-                  child: PlatformDropTarget(
-                    enable:
-                        overlay == null &&
-                        !canvasScope.repository.importing &&
-                        ModalRoute.isCurrentOf(context) == true,
-                    onDragDone: (details) {
-                      final files = details.files.whereType<DropItemFile>().toList();
-                      if (files.isNotEmpty) {
-                        unawaited(
-                          canvasScope.transfer.importDroppedFiles(
-                            files,
-                            canvasScope.viewport.toWorld(details.localPosition),
-                          ),
-                        );
-                      }
-                    },
-                    child: canvas,
-                  ),
-                ),
-              ),
-            ),
-            if (previousReader != null)
+    return WidgetWorkbench(
+      owner: canvasScope,
+      child: LayoutBuilder(
+        builder: (_, size) {
+          final previousViewport = canvasScope.viewport.size;
+          canvasScope.viewport.motion.viewport = Size(size.maxWidth, size.maxHeight);
+          canvasScope.edits.measureSelectionControls();
+          canvasScope.edits.selectionToolbarDocked =
+              !canvasScope.transfer.snapshotting &&
+              !canvasScope.edits.selectionDragging &&
+              canvasScope.edits.selectionTransform.transformSession == null &&
+              canvasScope.edits.selectionReady &&
+              canvasScope.tools.activeTool == StudyTool.region &&
+              canvasScope.edits.selectionBounds != null &&
+              canvasScope.edits.selectionMenuRect() == null;
+          if (canvasScope.edits.selectionToolbarDocked) {
+            canvasScope.viewport.motion.viewport = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
+          }
+          if (canvasScope.viewport.size != previousViewport) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(canvasScope.repository.touchExternalDesk());
+            });
+          }
+          final reader = canvasScope.reader.focusedMaterial;
+          final previousReader = canvasScope.reader.returnToMaterial;
+          final canvas = Column(
+            children: [
+              Expanded(child: _canvas(d)),
+              if (canvasScope.edits.selectionToolbarDocked)
+                SizedBox(height: 56, child: canvasScope.edits.selectionToolbar(docked: true)),
+            ],
+          );
+          final overlay = widget.fullscreen
+              ? widget.video
+              : reader != null
+              ? canvasScope.reader.materialReader(reader)
+              : null;
+          final workspace = Stack(
+            fit: StackFit.expand,
+            children: [
               TickerMode(
-                enabled: false,
+                enabled: overlay == null,
                 child: ExcludeFocus(
-                  child: Offstage(offstage: true, child: canvasScope.reader.materialReader(previousReader)),
+                  excluding: overlay != null,
+                  child: Offstage(
+                    offstage: overlay != null,
+                    child: PlatformDropTarget(
+                      enable:
+                          overlay == null &&
+                          !canvasScope.repository.importing &&
+                          ModalRoute.isCurrentOf(context) == true,
+                      onDragDone: (details) {
+                        final files = details.files.whereType<DropItemFile>().toList();
+                        if (files.isNotEmpty) {
+                          unawaited(
+                            canvasScope.transfer.importDroppedFiles(
+                              files,
+                              canvasScope.viewport.toWorld(details.localPosition),
+                            ),
+                          );
+                        }
+                      },
+                      child: canvas,
+                    ),
+                  ),
                 ),
               ),
-            if (overlay != null)
-              if (Platform.isMacOS && !widget.fullscreen)
-                ColoredBox(
-                  color: Theme.of(context).colorScheme.surface,
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: canvasScope.bars.topBarsInset,
-                        child: const CanvasMacWindowDragStrip(),
-                      ),
-                      Expanded(child: overlay),
-                    ],
+              if (previousReader != null)
+                TickerMode(
+                  enabled: false,
+                  child: ExcludeFocus(
+                    child: Offstage(offstage: true, child: canvasScope.reader.materialReader(previousReader)),
                   ),
-                )
-              else
-                overlay,
-            if (!widget.fullscreen)
-              CanvasDrawer(
-                key: canvasScope.drawer.panelKey,
-                owner: canvasScope,
-                onWidthChanged: () => _drawerLayout.value++,
-              ),
-            if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
-          ],
-        );
-        // A drawer backdrop samples the entire moving workspace. Only an
-        // empty mobile notebook needs to observe pinch changes here.
-        final mobile = defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS;
-        final emptyGlass = mobile && overlay == null && d.cards.isEmpty &&
-            !denseScene && !canvasScope.viewport.writing;
-        return ValueListenableBuilder<bool>(
-          valueListenable: emptyGlass ? canvasScope.input.pinching : const AlwaysStoppedAnimation(false),
-          child: workspace,
-          builder: (_, pinching, child) => GlassBackdropScope(
-            enabled: overlay != null || !mobile || (emptyGlass && !pinching),
-            child: child!,
-          ),
-        );
-      },
-    ));
+                ),
+              if (overlay != null)
+                if (Platform.isMacOS && !widget.fullscreen)
+                  ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: Column(
+                      children: [
+                        SizedBox(height: canvasScope.bars.topBarsInset, child: const CanvasMacWindowDragStrip()),
+                        Expanded(child: overlay),
+                      ],
+                    ),
+                  )
+                else
+                  overlay,
+              if (!widget.fullscreen)
+                CanvasDrawer(
+                  key: canvasScope.drawer.panelKey,
+                  owner: canvasScope,
+                  onWidthChanged: () => _drawerLayout.value++,
+                ),
+              if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
+            ],
+          );
+          // A drawer backdrop samples the entire moving workspace. Only an
+          // empty mobile notebook needs to observe pinch changes here.
+          final mobile = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+          final emptyGlass =
+              mobile && overlay == null && d.cards.isEmpty && !denseScene && !canvasScope.viewport.writing;
+          return ValueListenableBuilder<bool>(
+            valueListenable: emptyGlass ? canvasScope.input.pinching : const AlwaysStoppedAnimation(false),
+            child: workspace,
+            builder: (_, pinching, child) =>
+                GlassBackdropScope(enabled: overlay != null || !mobile || (emptyGlass && !pinching), child: child!),
+          );
+        },
+      ),
+    );
   }
 
   @override
-  bool runningAside(StudyCard card) =>
-      card.canvasAside && canvasScope.drawer.threadSessions[card.id]?.busy == true;
+  bool runningAside(StudyCard card) => card.canvasAside && canvasScope.drawer.threadSessions[card.id]?.busy == true;
 
   Widget _canvasWorld(StudyDocument d, Widget Function(StudyCard) cardLayer) {
     final mounted = _mountedCards(d, canvasScope.viewport.visibleWorld);
@@ -236,9 +232,11 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final c in mounted) if (c.isSection) _placedCard(c, stage, cardLayer),
+          for (final c in mounted)
+            if (c.isSection) _placedCard(c, stage, cardLayer),
           ..._worldLinks(d, stage),
-          for (final c in mounted) if (!c.isSection) _placedCard(c, stage, cardLayer),
+          for (final c in mounted)
+            if (!c.isSection) _placedCard(c, stage, cardLayer),
           for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
           for (final preview in [false, true])
             ValueListenableBuilder<int>(
@@ -284,7 +282,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       if (input.drawingPointer != null && input.inkGesture.anchor.isNotEmpty) input.inkGesture.anchor,
       ?canvasScope.media.activeLocalVideo,
       if (widget.player?.playing == true)
-        for (final card in d.cards) if (card.type == 'lecture') card.id,
+        for (final card in d.cards)
+          if (card.type == 'lecture') card.id,
     };
     cardHeaderActions.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.reader.pdfBodies.removeWhere((id, _) => d.cardById(id) == null);
@@ -296,10 +295,16 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     final cards = canvasScope.viewport.visibility.layout(view, d, retain: retained, lesson: lesson);
     final theme = Theme.of(context);
     final appearance = [
-      widget.notebookId, defaultTargetPlatform, theme.brightness,
-      theme.colorScheme.primary.toARGB32(), chrome.paper.toARGB32(),
-      canvasScope.tools.paperColor, canvasScope.tools.paperStyle,
-      Localizations.localeOf(context), MediaQuery.textScalerOf(context).scale(16), denseScene,
+      widget.notebookId,
+      defaultTargetPlatform,
+      theme.brightness,
+      theme.colorScheme.primary.toARGB32(),
+      chrome.paper.toARGB32(),
+      canvasScope.tools.paperColor,
+      canvasScope.tools.paperStyle,
+      Localizations.localeOf(context),
+      MediaQuery.textScalerOf(context).scale(16),
+      denseScene,
     ].join('|');
     rasters.prepare(d, cards, view, retained, appearance, progressive: lesson);
     if (canvasScope.edits.newText) cards.add(canvasScope.edits.textCard!);
@@ -338,31 +343,25 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           excludeFromSemantics: true,
           gestures: {
             if (canvasScope.tools.activeTool == StudyTool.select)
-              _CompactTap: GestureRecognizerFactoryWithHandlers<_CompactTap>(
-                _CompactTap.new,
-                (tap) {
-                  tap.enabled = compact;
-                  tap.onTapUp = (_) {
-                    update(() {
-                      canvasScope.edits.selection
-                        ..clear()
-                        ..add(card.id);
-                      canvasScope.edits.detail.clear();
-                      canvasScope.edits.selectionReady = false;
-                      canvasScope.edits.regionSelection = canvasScope.edits.selectionBounds = null;
-                      canvasScope.edits.selectionPolygon = [];
-                    });
-                  };
-                },
-              ),
+              _CompactTap: GestureRecognizerFactoryWithHandlers<_CompactTap>(_CompactTap.new, (tap) {
+                tap.enabled = compact;
+                tap.onTapUp = (_) {
+                  update(() {
+                    canvasScope.edits.selection
+                      ..clear()
+                      ..add(card.id);
+                    canvasScope.edits.detail.clear();
+                    canvasScope.edits.selectionReady = false;
+                    canvasScope.edits.regionSelection = canvasScope.edits.selectionBounds = null;
+                    canvasScope.edits.selectionPolygon = [];
+                  });
+                };
+              }),
             if (!canvasScope.viewport.inking && canvasScope.tools.activeTool != StudyTool.eraser)
-              _CompactDoubleTap: GestureRecognizerFactoryWithHandlers<_CompactDoubleTap>(
-                _CompactDoubleTap.new,
-                (tap) {
-                  tap.enabled = compact;
-                  tap.onDoubleTap = () => canvasScope.viewport.centerCard(card);
-                },
-              ),
+              _CompactDoubleTap: GestureRecognizerFactoryWithHandlers<_CompactDoubleTap>(_CompactDoubleTap.new, (tap) {
+                tap.enabled = compact;
+                tap.onDoubleTap = () => canvasScope.viewport.centerCard(card);
+              }),
           },
           child: face,
         ),
@@ -413,8 +412,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           animation: canvasScope.edits.links,
           builder: (_, _) => CanvasConnectionSurface(
             hoverEnabled:
-                canvasScope.tools.activeTool == StudyTool.select &&
-                canvasScope.edits.links.draggingId == null,
+                canvasScope.tools.activeTool == StudyTool.select && canvasScope.edits.links.draggingId == null,
             painter: CanvasConnectionPainter(
               d,
               stage,
@@ -457,47 +455,40 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   // build scope so changing the readout or a stroke stays inside that layer.
   Widget _isolateUpdates(Widget child) => RepaintBoundary(child: LayoutBuilder(builder: (_, _) => child));
 
-  Widget _worldInk(StudyDocument d, Rect stage, CanvasRasterBudget budget, {required bool preview}) =>
-      IgnorePointer(
-        child: _isolateUpdates(
-          ListenableBuilder(
-            listenable: preview
-                ? canvasScope.input.inkGesture.prefixRevision
-                : Listenable.merge([revision, canvasScope.viewport.visibility.pictures.eraseRevision]),
-            builder: (_, _) {
-              final session = canvasScope.edits.transformSession;
-              final raw = preview
-                  ? canvasScope.input.inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
-                  : d.inkIn(stage, include: session?.strokeIds ?? const [], markdown: false);
-              final inline = canvasScope.reader.inlinePDF;
-              final paper = inkPaperTone(context, canvasScope.tools.paperColor);
-              final ink = CanvasInkScene.visible(d, raw, inline, paper);
-              if (preview && ink.isEmpty) return const SizedBox.shrink();
-              if (!preview && session != null && session.originalInk.isNotEmpty) {
-                return CanvasInkScene.dragging(
-                  ink,
-                  stage,
-                  session,
-                  canvasScope.viewport.visibility.pictures,
-                );
-              }
-              final history = _inkLayers(d, stage, ink, budget, preview: preview);
-              if (preview) return history;
-              return RetainedInk(
-                stage: stage,
-                pictures: canvasScope.viewport.visibility.pictures,
-                changes: d.inkChanges.world,
-                history: RepaintBoundary(child: history),
-                project: (added) => [
-                  for (final (mark, tone) in CanvasInkScene.visible(d, added, inline, paper))
-                    if (d.worldStroke(mark) case final world when world.bounds.overlaps(stage))
-                      (world, tone),
-                ],
-              );
-            },
-          ),
-        ),
-      );
+  Widget _worldInk(StudyDocument d, Rect stage, CanvasRasterBudget budget, {required bool preview}) => IgnorePointer(
+    child: _isolateUpdates(
+      ListenableBuilder(
+        listenable: preview
+            ? canvasScope.input.inkGesture.prefixRevision
+            : Listenable.merge([revision, canvasScope.viewport.visibility.pictures.eraseRevision]),
+        builder: (_, _) {
+          final session = canvasScope.edits.transformSession;
+          final raw = preview
+              ? canvasScope.input.inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
+              : d.inkIn(stage, include: session?.strokeIds ?? const [], markdown: false);
+          final inline = canvasScope.reader.inlinePDF;
+          final paper = inkPaperTone(context, canvasScope.tools.paperColor);
+          final ink = CanvasInkScene.visible(d, raw, inline, paper);
+          if (preview && ink.isEmpty) return const SizedBox.shrink();
+          if (!preview && session != null && session.originalInk.isNotEmpty) {
+            return CanvasInkScene.dragging(ink, stage, session, canvasScope.viewport.visibility.pictures);
+          }
+          final history = _inkLayers(d, stage, ink, budget, preview: preview);
+          if (preview) return history;
+          return RetainedInk(
+            stage: stage,
+            pictures: canvasScope.viewport.visibility.pictures,
+            changes: d.inkChanges.world,
+            history: RepaintBoundary(child: history),
+            project: (added) => [
+              for (final (mark, tone) in CanvasInkScene.visible(d, added, inline, paper))
+                if (d.worldStroke(mark) case final world when world.bounds.overlaps(stage)) (world, tone),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 
   Widget _inkLayers(
     StudyDocument d,
@@ -539,11 +530,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         children: [
           // Bound camera semantics at viewport size. The unscaled stage can
           // be smaller than the hit area of a magnified reader.
-          Semantics(
-            container: true,
-            explicitChildNodes: true,
-            child: _paperInput(d, _paperLayers(d)),
-          ),
+          Semantics(container: true, explicitChildNodes: true, child: _paperInput(d, _paperLayers(d))),
           if (!canvasScope.transfer.snapshotting)
             if (canvasScope.bars.openOverlay case final overlay?) overlayPanel(d, overlay),
           if (widget.standalone)
@@ -594,10 +581,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
 
   // Keep chrome in this build only. The workspace is rebuilt on theme, document
   // or settings changes. Moving the selection alone never alters tool buttons.
-  Widget _editingControls(StudyDocument d) => ListenableBuilder(
-    listenable: _drawerLayout,
-    builder: (_, _) => _chromeControls(d),
-  );
+  Widget _editingControls(StudyDocument d) =>
+      ListenableBuilder(listenable: _drawerLayout, builder: (_, _) => _chromeControls(d));
 
   Widget _chromeControls(StudyDocument d) {
     final palette = CanvasDockGroup(
@@ -615,21 +600,24 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         // Retain the existing menu through a translation, but do not
         // create one on first contact. Editing content rebuilds this scope.
         final direct =
-            canvasScope.tools.activeTool == StudyTool.select ||
-            canvasScope.tools.activeTool == StudyTool.region;
+            canvasScope.tools.activeTool == StudyTool.select || canvasScope.tools.activeTool == StudyTool.region;
         final card = direct && !canvasScope.edits.selectionReady ? canvasScope.edits.singleFrameCard : null;
         if (card != selected) {
           selected = card;
           actions = null;
         }
         if (card != null && canvasScope.edits.transformSession == null) {
-          actions ??= KeyedSubtree(key:canvasScope.edits.cardActionsKey,
-            child:canvasScope.edits.selectionBar(directCard:card));
+          actions ??= KeyedSubtree(
+            key: canvasScope.edits.cardActionsKey,
+            child: canvasScope.edits.selectionBar(directCard: card),
+          );
         }
-        if (card == null && direct && !canvasScope.edits.selectionReady &&
+        if (card == null &&
+            direct &&
+            !canvasScope.edits.selectionReady &&
             canvasScope.edits.transformSession == null &&
             (canvasScope.edits.selection.isNotEmpty || canvasScope.edits.detail.strokeIds.isNotEmpty)) {
-          actions = KeyedSubtree(key:canvasScope.edits.cardActionsKey,child:canvasScope.edits.selectionBar());
+          actions = KeyedSubtree(key: canvasScope.edits.cardActionsKey, child: canvasScope.edits.selectionBar());
         } else if (card == null) {
           actions = null;
         }
@@ -643,8 +631,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             if (canvasScope.edits.singleFrameCard case final target? when !canvasScope.transfer.snapshotting)
               canvasScope.edits.compactActions(d, target),
             canvasScope.edits.cardLinkPreview(d),
-            if (canvasScope.edits.editingConnectionId != null &&
-                canvasScope.tools.activeTool == StudyTool.select)
+            if (canvasScope.edits.editingConnectionId != null && canvasScope.tools.activeTool == StudyTool.select)
               canvasScope.edits.connectionControls(d),
             bars,
           ],
@@ -685,8 +672,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           e,
           d.camera,
           d.zoom,
-          reading:
-              canvasScope.tools.activeTool != StudyTool.pan && canvasScope.input.overReader(e.localPosition),
+          reading: canvasScope.tools.activeTool != StudyTool.pan && canvasScope.input.overReader(e.localPosition),
         );
         if (accepted) canvasScope.viewport.motion.interrupt();
       },
@@ -718,11 +704,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       final geometry = (card.rect.size, card.rotation, card.quarterTurns, card.contentScale);
       final cached = layers[card];
       if (cached != null && cached.$1 == geometry) return cached.$2;
-      final child = Semantics(
-        container: true,
-        explicitChildNodes: true,
-        child: _cardLayer(d, card, buildCard(card)),
-      );
+      final child = Semantics(container: true, explicitChildNodes: true, child: _cardLayer(d, card, buildCard(card)));
       layers[card] = (geometry, child);
       return child;
     }

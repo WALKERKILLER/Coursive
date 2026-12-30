@@ -32,20 +32,14 @@ Widget fabricRef(BuildContext context, FabricBinding view) {
   final theme = Theme.of(context);
   final muted = theme.colorScheme.onSurfaceVariant;
   return Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: Space.md,
-      vertical: Space.sm + Space.xxs,
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm + Space.xxs),
     decoration: fabricSurface(context, radius: Corners.md, tint: .6),
     child: Row(
       children: [
         Icon(Icons.link_off_rounded, size: 18, color: muted),
         const SizedBox(width: Space.sm),
         Expanded(
-          child: Text(
-            l10n.fabricMissing,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
+          child: Text(l10n.fabricMissing, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
         ),
       ],
     ),

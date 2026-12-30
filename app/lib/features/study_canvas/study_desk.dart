@@ -60,8 +60,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
         builder: (ctx) => SimpleDialog(
           title: Text(l10n.bridgeSessions),
           children: [
-            if (sessions.isEmpty)
-              Padding(padding: const EdgeInsets.all(24), child: Text(l10n.bridgeSessionsEmpty)),
+            if (sessions.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(l10n.bridgeSessionsEmpty)),
             if (sessions.isNotEmpty)
               Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(l10n.deskTrustRevoke)),
             for (final session in sessions)
@@ -125,8 +124,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
       update(() {
         deskDrafts = drafts;
         if (activeDeskDraft == null) {
-          deskPreview =
-              drafts.where((d) => d['decision']?['state'] == 'pending').firstOrNull?['id'] as String?;
+          deskPreview = drafts.where((d) => d['decision']?['state'] == 'pending').firstOrNull?['id'] as String?;
         }
       });
       return true;
@@ -170,12 +168,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
       }
     } on ApiError catch (e) {
       if (recoverUntil != null && DateTime.now().millisecondsSinceEpoch < recoverUntil) return;
-      if (e.status == 404 &&
-          mounted &&
-          deskRun == task &&
-          await loadDeskDrafts() &&
-          mounted &&
-          deskRun == task) {
+      if (e.status == 404 && mounted && deskRun == task && await loadDeskDrafts() && mounted && deskRun == task) {
         final staged = deskDrafts.any((v) => v['id'] == task);
         await _finishDesk(task, keepPrompt: !staged);
       }
@@ -225,19 +218,11 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
       final grant = await api.post('$path/sessions', {});
       task = grant['task'] as String;
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString(
-        pref,
-        jsonEncode({'task': task, 'prompt': prompt, 'recoverUntil': recoverUntil}),
-      )) {
+      if (!await prefs.setString(pref, jsonEncode({'task': task, 'prompt': prompt, 'recoverUntil': recoverUntil}))) {
         throw StateError(l10n.deskSaveFailed);
       }
       submitted = true;
-      await api.post('/agent/desk/runs', {
-        'key': grant['key'],
-        'task': task,
-        'assistant': 'pi',
-        'prompt': prompt,
-      });
+      await api.post('/agent/desk/runs', {'key': grant['key'], 'task': task, 'assistant': 'pi', 'prompt': prompt});
       if (mounted) {
         _deskRetry = prompt;
         _trackDesk(task);
@@ -314,10 +299,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
               )
               .clamp(.08, 4.0)
               .toDouble();
-          canvasScope.viewport.flyTo(
-            canvasScope.viewport.size.center(Offset.zero) - region.center * zoom,
-            zoom,
-          );
+          canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - region.center * zoom, zoom);
         }
       }
     } else if (action == 'undone') {
@@ -474,8 +456,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
           return Stack(
             children: [
               for (final MapEntry(key: id, value: reader) in deskReading.entries)
-                if (doc.cards.where((c) => c.id == id && c.onCanvas && doc.visible(c.layer)).firstOrNull
-                    case final c?)
+                if (doc.cards.where((c) => c.id == id && c.onCanvas && doc.visible(c.layer)).firstOrNull case final c?)
                   Positioned(
                     left: doc.camera.dx + c.rect.left * doc.zoom,
                     top: doc.camera.dy + c.rect.top * doc.zoom,
@@ -525,10 +506,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
           final point = doc.camera + region.topCenter * doc.zoom;
           const reviewWidth = 306.0;
           final width = math.min(reviewWidth, math.max(1.0, canvasScope.viewport.size.width - 8));
-          final left = (point.dx - width / 2).clamp(
-            4.0,
-            math.max(4.0, canvasScope.viewport.size.width - width - 4),
-          );
+          final left = (point.dx - width / 2).clamp(4.0, math.max(4.0, canvasScope.viewport.size.width - width - 4));
           final top = (point.dy - 48).clamp(
             math.min(74.0, canvasScope.viewport.size.height / 3),
             math.max(78.0, canvasScope.viewport.size.height - 99),
@@ -538,13 +516,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: _DeskPreviewPainter(
-                      layout,
-                      doc.camera,
-                      doc.zoom,
-                      colors.primary,
-                      colors.surface,
-                    ),
+                    painter: _DeskPreviewPainter(layout, doc.camera, doc.zoom, colors.primary, colors.surface),
                   ),
                 ),
               ),
@@ -566,10 +538,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            l10n.deskChangeCount(
-                              _deskDraftOrigin(draft),
-                              (draft['operations'] as List).length,
-                            ),
+                            l10n.deskChangeCount(_deskDraftOrigin(draft), (draft['operations'] as List).length),
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: draft['origin'] == 'external' ? colors.primary : null),
                           ),
@@ -756,10 +725,7 @@ class _DeskLayout {
       final rect =
           Offset(x.toDouble(), y.toDouble()) &
           (old?.size ??
-              Size(
-                (op['initial_width'] as num? ?? 360).toDouble(),
-                (op['initial_height'] as num? ?? 180).toDouble(),
-              ));
+              Size((op['initial_width'] as num? ?? 360).toDouble(), (op['initial_height'] as num? ?? 180).toDouble()));
       final move = op['op'] == 'move';
       final name = move ? doc.cards.where((c) => c.id == op['id']).firstOrNull?.title : op['title'] ?? target?.title;
       final title = move ? l10n.deskMoveCard('${name ?? l10n.coursesViewCards}') : '${name ?? ''}';
@@ -860,9 +826,5 @@ class _DeskPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DeskPreviewPainter old) =>
-      old.layout != layout ||
-      old.camera != camera ||
-      old.zoom != zoom ||
-      old.color != color ||
-      old.surface != surface;
+      old.layout != layout || old.camera != camera || old.zoom != zoom || old.color != color || old.surface != surface;
 }

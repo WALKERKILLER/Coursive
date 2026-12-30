@@ -16,8 +16,12 @@ bool get canOpenFolders => MobilePlatform.desktop;
 Future<bool> openPath(String path) async {
   if (MobilePlatform.mobile) {
     final uri = Uri.tryParse(path);
-    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) return launchUrl(uri, mode: LaunchMode.externalApplication);
-    return MobilePlatform.embedded ? MobilePlatform.share(p.normalize(path)) : AndroidBridge.openFile(p.normalize(path));
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+    return MobilePlatform.embedded
+        ? MobilePlatform.share(p.normalize(path))
+        : AndroidBridge.openFile(p.normalize(path));
   }
   path = p.normalize(path);
   try {
@@ -29,8 +33,8 @@ Future<bool> openPath(String path) async {
     final r = Platform.isLinux
         ? await Process.run('xdg-open', [path])
         : Platform.isMacOS
-            ? await Process.run('open', [path])
-            : null;
+        ? await Process.run('open', [path])
+        : null;
     return r != null && r.exitCode == 0;
   } catch (_) {
     return false;
@@ -72,9 +76,33 @@ Future<bool> revealPath(String path) async {
 
 // Unknown formats are selected in the desktop file manager for inspection.
 const _viewableOriginals = {
-  '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.odp',
-  '.txt', '.md', '.csv', '.rtf', '.jpg', '.jpeg', '.png', '.gif', '.webp',
-  '.heic', '.tiff', '.mp4', '.mov', '.mkv', '.webm', '.mp3', '.m4a', '.wav',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.ppt',
+  '.pptx',
+  '.xls',
+  '.xlsx',
+  '.odt',
+  '.odp',
+  '.txt',
+  '.md',
+  '.csv',
+  '.rtf',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.gif',
+  '.webp',
+  '.heic',
+  '.tiff',
+  '.mp4',
+  '.mov',
+  '.mkv',
+  '.webm',
+  '.mp3',
+  '.m4a',
+  '.wav',
 };
 
 /// Resolves an original the library keeps for its canvases. Returns null for an
@@ -97,5 +125,5 @@ Future<String?> libraryOriginal(String library, String source) async {
 
 Future<bool> openStudyOriginal(String file) =>
     Platform.isAndroid || _viewableOriginals.contains(p.extension(file).toLowerCase())
-        ? openPath(file)
-        : revealPath(file);
+    ? openPath(file)
+    : revealPath(file);

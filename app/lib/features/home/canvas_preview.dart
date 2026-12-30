@@ -104,26 +104,11 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
           pinned ? l10n.canvasUnpin : l10n.canvasPin,
         ),
       ),
-      PopupMenuItem(
-        value: 'rename',
-        child: row(Icons.edit_outlined, l10n.commonRename),
-      ),
-      PopupMenuItem(
-        value: 'export',
-        child: row(Icons.ios_share_rounded, l10n.bundleShare),
-      ),
-      PopupMenuItem(
-        value: 'export-private',
-        child: row(Icons.devices, l10n.bundlePrivate),
-      ),
-      PopupMenuItem(
-        value: 'export-media',
-        child: row(Icons.movie_outlined, l10n.bundleArchive),
-      ),
-      PopupMenuItem(
-        value: 'delete',
-        child: row(Icons.delete_outline_rounded, l10n.commonDelete, cs.error),
-      ),
+      PopupMenuItem(value: 'rename', child: row(Icons.edit_outlined, l10n.commonRename)),
+      PopupMenuItem(value: 'export', child: row(Icons.ios_share_rounded, l10n.bundleShare)),
+      PopupMenuItem(value: 'export-private', child: row(Icons.devices, l10n.bundlePrivate)),
+      PopupMenuItem(value: 'export-media', child: row(Icons.movie_outlined, l10n.bundleArchive)),
+      PopupMenuItem(value: 'delete', child: row(Icons.delete_outline_rounded, l10n.commonDelete, cs.error)),
     ];
   }
 
@@ -131,10 +116,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final action = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        globalPos & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
+      position: RelativeRect.fromRect(globalPos & const Size(1, 1), Offset.zero & overlay.size),
       items: _menu(Theme.of(context).colorScheme),
     );
     if (mounted && action != null) _handleAction(action);
@@ -150,25 +132,15 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
     final drafts = item['pending_drafts'] as int? ?? 0;
     final pinned = item['pinned'] == true;
     final isLecture = item['kind'] == 'lecture';
-    final packs = [
-      for (final id in (item['pack_ids'] as List?) ?? const [])
-        widget.app.course('$id'),
-    ];
+    final packs = [for (final id in (item['pack_ids'] as List?) ?? const []) widget.app.course('$id')];
     final course = packs.whereType<Course>().firstOrNull;
-    final packName =
-        course?.title ??
-        (packs.isEmpty ? null : '${(item['pack_ids'] as List).first}');
+    final packName = course?.title ?? (packs.isEmpty ? null : '${(item['pack_ids'] as List).first}');
     final lastOpened = (item['last_opened_at'] as num?)?.toInt() ?? 0;
     final updated = (item['updated_at'] as num?)?.toInt() ?? 0;
     final updatedSec = lastOpened > 0 ? lastOpened : updated;
-    final updatedLabel = updatedSec > 0
-        ? fmtRelative(DateTime.fromMillisecondsSinceEpoch(updatedSec * 1000))
-        : '';
+    final updatedLabel = updatedSec > 0 ? fmtRelative(DateTime.fromMillisecondsSinceEpoch(updatedSec * 1000)) : '';
     final scheme = _canvasScheme(context, title, course);
-    final meta = [
-      packName ?? l10n.canvasCardCount(cardCount),
-      if (updatedLabel.isNotEmpty) updatedLabel,
-    ].join(' · ');
+    final meta = [packName ?? l10n.canvasCardCount(cardCount), if (updatedLabel.isNotEmpty) updatedLabel].join(' · ');
 
     // A row: the desk in a small square, then its title and what it holds.
     Widget dense(double h) => Padding(
@@ -199,11 +171,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                 Row(
                   children: [
                     if (pinned) ...[
-                      Icon(
-                        Icons.push_pin_rounded,
-                        size: 14,
-                        color: scheme.primary,
-                      ),
+                      Icon(Icons.push_pin_rounded, size: 14, color: scheme.primary),
                       const SizedBox(width: 3),
                     ],
                     Flexible(
@@ -222,9 +190,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                 const SizedBox(height: 2),
                 Text(
                   drafts > 0 ? l10n.canvasDraftCount(drafts) : meta,
-                  style: tt.bodySmall?.copyWith(
-                    color: drafts > 0 ? scheme.tertiary : cs.onSurfaceVariant,
-                  ),
+                  style: tt.bodySmall?.copyWith(color: drafts > 0 ? scheme.tertiary : cs.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -253,16 +219,10 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
             builder: (context, h, _) => Transform.translate(
               offset: Offset(0, -3 * h),
               child: Material(
-                color: Color.lerp(
-                  cs.surfaceContainerLowest,
-                  scheme.surfaceContainerLowest,
-                  0.5,
-                ),
+                color: Color.lerp(cs.surfaceContainerLowest, scheme.surfaceContainerLowest, 0.5),
                 elevation: h * 4,
                 shadowColor: scheme.shadow.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(
-                  widget.dense ? Corners.lg : Corners.lgIncreased,
-                ),
+                borderRadius: BorderRadius.circular(widget.dense ? Corners.lg : Corners.lgIncreased),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: widget.onTap,
@@ -294,11 +254,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                                       left: Space.sm,
                                       child: _Pill(
                                         color: scheme.primary,
-                                        child: Icon(
-                                          Icons.push_pin_rounded,
-                                          size: 13,
-                                          color: scheme.onPrimary,
-                                        ),
+                                        child: Icon(Icons.push_pin_rounded, size: 13, color: scheme.onPrimary),
                                       ),
                                     ),
                                   if (isLecture)
@@ -310,18 +266,11 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(
-                                              Icons.play_arrow_rounded,
-                                              size: 14,
-                                              color: scheme.onTertiaryContainer,
-                                            ),
+                                            Icon(Icons.play_arrow_rounded, size: 14, color: scheme.onTertiaryContainer),
                                             const SizedBox(width: 2),
                                             Text(
                                               l10n.canvasLectureBadge,
-                                              style: tt.labelSmall?.copyWith(
-                                                color:
-                                                    scheme.onTertiaryContainer,
-                                              ),
+                                              style: tt.labelSmall?.copyWith(color: scheme.onTertiaryContainer),
                                             ),
                                           ],
                                         ),
@@ -349,24 +298,17 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                                       opacity: 0.72 + 0.28 * h,
                                       duration: Motion.short4,
                                       child: Material(
-                                        color: cs.surfaceContainerLowest
-                                            .withValues(alpha: 0.92),
+                                        color: cs.surfaceContainerLowest.withValues(alpha: 0.92),
                                         shape: const CircleBorder(),
                                         clipBehavior: Clip.antiAlias,
                                         child: PopupMenuButton<String>(
                                           tooltip: l10n.commonMore,
                                           padding: EdgeInsets.zero,
                                           iconSize: 18,
-                                          constraints: const BoxConstraints(
-                                            minWidth: 28,
-                                            minHeight: 28,
-                                          ),
+                                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                                           onSelected: _handleAction,
                                           itemBuilder: (_) => _menu(cs),
-                                          icon: Icon(
-                                            Icons.more_horiz_rounded,
-                                            color: cs.onSurfaceVariant,
-                                          ),
+                                          icon: Icon(Icons.more_horiz_rounded, color: cs.onSurfaceVariant),
                                         ),
                                       ),
                                     ),
@@ -375,12 +317,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                Space.md,
-                                Space.sm,
-                                Space.md,
-                                Space.md,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.md),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -388,11 +325,7 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                                     title,
                                     style: tt.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w600,
-                                      color: Color.lerp(
-                                        cs.onSurface,
-                                        scheme.primary,
-                                        h,
-                                      ),
+                                      color: Color.lerp(cs.onSurface, scheme.primary, h),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -403,18 +336,13 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
                                       Container(
                                         width: 8,
                                         height: 8,
-                                        decoration: BoxDecoration(
-                                          color: scheme.primary,
-                                          shape: BoxShape.circle,
-                                        ),
+                                        decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
                                       ),
                                       const SizedBox(width: Space.xs + 2),
                                       Expanded(
                                         child: Text(
                                           meta,
-                                          style: tt.bodySmall?.copyWith(
-                                            color: cs.onSurfaceVariant,
-                                          ),
+                                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -443,10 +371,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(Corners.full),
-    ),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Corners.full)),
     child: child,
   );
 }

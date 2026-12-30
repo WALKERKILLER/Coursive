@@ -173,10 +173,7 @@ class _DrawerTopicPanelState extends State<DrawerTopicPanel> {
                         for (final row in widget.group) _preview(context, row, archive),
                         Text('${l10n.drawerPanelSources} · ${anchors.length}', style: tt.labelLarge),
                         if (anchors.isEmpty)
-                          Text(
-                            l10n.drawerPanelNoSources,
-                            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                          ),
+                          Text(l10n.drawerPanelNoSources, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                         for (final anchor in anchors) _source(context, anchor),
                       ],
                     ),
@@ -188,10 +185,7 @@ class _DrawerTopicPanelState extends State<DrawerTopicPanel> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          _saving ? l10n.drawerPanelSaving : l10n.drawerPanelProgress,
-                          style: tt.labelLarge,
-                        ),
+                        child: Text(_saving ? l10n.drawerPanelSaving : l10n.drawerPanelProgress, style: tt.labelLarge),
                       ),
                       if (!_saving) TextButton(onPressed: widget.stop, child: Text(l10n.commonStop)),
                     ],
@@ -254,9 +248,7 @@ class _DrawerTopicPanelState extends State<DrawerTopicPanel> {
                   children: [
                     Text(
                       '${row['question']}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: active ? cs.onSurface : cs.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.labelLarge?.copyWith(color: active ? cs.onSurface : cs.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

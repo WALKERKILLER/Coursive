@@ -27,18 +27,14 @@ import 'course_header.dart';
 
 /// Creates a course on this device and opens it. [onCreated] runs once the
 /// course exists, before it opens.
-Future<void> startLocalCourse(
-  BuildContext context, {
-  ValueChanged<String>? onCreated,
-}) async {
+Future<void> startLocalCourse(BuildContext context, {ValueChanged<String>? onCreated}) async {
   final app = context.read<AppState>();
   final id = await openLocalCourseDialog(context, app.api);
   if (!context.mounted || id == null) return;
   onCreated?.call(id);
   await app.loadCourses();
   if (!context.mounted) return;
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: id)));
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: id)));
 }
 
 class CoursePage extends StatefulWidget {
@@ -75,9 +71,7 @@ class _CoursePageState extends State<CoursePage> {
     _sub = context.read<AppState>().events.listen((e) {
       final d = e['data'];
       if (e.concerns(const {'library_changed'}) ||
-          e['type'] == 'lecture_changed' &&
-              d is Map &&
-              d['course_id'] == widget.courseId) {
+          e['type'] == 'lecture_changed' && d is Map && d['course_id'] == widget.courseId) {
         _load(quiet: true);
       }
     });
@@ -100,9 +94,7 @@ class _CoursePageState extends State<CoursePage> {
       if (!mounted) return;
       setState(() {
         _course = Course((r['course'] as Map).cast<String, dynamic>());
-        _lectures = jsonList(r['lectures'])
-            .map((e) => Lecture((e as Map).cast<String, dynamic>()))
-            .toList();
+        _lectures = jsonList(r['lectures']).map((e) => Lecture((e as Map).cast<String, dynamic>())).toList();
         _error = null;
       });
     } catch (e) {
@@ -120,10 +112,7 @@ class _CoursePageState extends State<CoursePage> {
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
       .push(
         MaterialPageRoute<void>(
-          builder: (_) => PlayerPage(
-            lectureId: l.id,
-            startInCanvas: context.read<UiPrefs>().lectureCanvas,
-          ),
+          builder: (_) => PlayerPage(lectureId: l.id, startInCanvas: context.read<UiPrefs>().lectureCanvas),
         ),
       )
       .then((_) => _load(quiet: true));
@@ -139,16 +128,10 @@ class _CoursePageState extends State<CoursePage> {
     final pad = compact ? Space.lg : Space.xl;
 
     final prefs = context.watch<UiPrefs>();
-    final newestFirst = course?.isLocal == true
-        ? _localNewestFirst
-        : prefs.lecturesNewestFirst;
+    final newestFirst = course?.isLocal == true ? _localNewestFirst : prefs.lecturesNewestFirst;
     // Lectures are numbered from the first to the last, whichever way they are shown.
     final ordered = [..._lectures]
-      ..sort(
-        (a, b) => a.beginAt != b.beginAt
-            ? a.beginAt - b.beginAt
-            : a.id.compareTo(b.id),
-      );
+      ..sort((a, b) => a.beginAt != b.beginAt ? a.beginAt - b.beginAt : a.id.compareTo(b.id));
     final ordinal = {for (final (i, l) in ordered.indexed) l.id: i + 1};
     final list = newestFirst ? ordered.reversed.toList() : ordered;
     final playable = list.where((l) => l.hasPlayback).toList();
@@ -163,9 +146,7 @@ class _CoursePageState extends State<CoursePage> {
     } else {
       final l = chrono[lastIdx];
       final done = l.durationS > 0 && l.positionMs >= l.durationS * 900;
-      resume = done
-          ? (lastIdx + 1 < chrono.length ? chrono[lastIdx + 1] : null)
-          : l;
+      resume = done ? (lastIdx + 1 < chrono.length ? chrono[lastIdx + 1] : null) : l;
     }
     // Interleave month headings with lectures.
     final rows = <Object>[];
@@ -209,17 +190,11 @@ class _CoursePageState extends State<CoursePage> {
                 title: AnimatedSwitcher(
                   duration: Motion.durationOf(context, Motion.short4),
                   child: _selecting
-                      ? Text(
-                          l10n.courseSelectedCount(_sel.length),
-                          key: const ValueKey(1),
-                        )
+                      ? Text(l10n.courseSelectedCount(_sel.length), key: const ValueKey(1))
                       : const SizedBox.shrink(key: ValueKey(0)),
                 ),
                 leading: _selecting
-                    ? IconButton(
-                        onPressed: () => setState(_sel.clear),
-                        icon: const Icon(Icons.close_rounded),
-                      )
+                    ? IconButton(onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close_rounded))
                     : null,
                 actions: _selecting
                     ? [
@@ -228,23 +203,13 @@ class _CoursePageState extends State<CoursePage> {
                           icon: const Icon(Icons.add_to_photos_outlined),
                           onPressed: _sel.isEmpty
                               ? null
-                              : () => addCourseItems(
-                                  context,
-                                  widget.courseId,
-                                  lectures: _sel.toList(),
-                                ),
+                              : () => addCourseItems(context, widget.courseId, lectures: _sel.toList()),
                         ),
                         TextButton(
                           onPressed: () => setState(
-                            () => _sel.length == list.length
-                                ? _sel.clear()
-                                : _sel.addAll(list.map((l) => l.id)),
+                            () => _sel.length == list.length ? _sel.clear() : _sel.addAll(list.map((l) => l.id)),
                           ),
-                          child: Text(
-                            _sel.length == list.length
-                                ? l10n.commonDeselectAll
-                                : l10n.commonSelectAll,
-                          ),
+                          child: Text(_sel.length == list.length ? l10n.commonDeselectAll : l10n.commonSelectAll),
                         ),
                       ]
                     : [
@@ -253,11 +218,7 @@ class _CoursePageState extends State<CoursePage> {
                             tooltip: l10n.localVideosAdd,
                             icon: const Icon(Icons.video_call_outlined),
                             onPressed: () async {
-                              await openLocalCourseDialog(
-                                context,
-                                app.api,
-                                courseId: widget.courseId,
-                              );
+                              await openLocalCourseDialog(context, app.api, courseId: widget.courseId);
                               if (!mounted) return;
                               await _load();
                               await app.loadCourses(quiet: true);
@@ -269,11 +230,7 @@ class _CoursePageState extends State<CoursePage> {
                           Padding(
                             padding: const EdgeInsets.only(right: Space.xs),
                             child: FilledButton.tonalIcon(
-                              onPressed: () => openCourseAssistant(
-                                context,
-                                widget.courseId,
-                                course.title,
-                              ),
+                              onPressed: () => openCourseAssistant(context, widget.courseId, course.title),
                               icon: const Icon(Icons.forum_outlined, size: 18),
                               label: Text(l10n.courseAssistant),
                             ),
@@ -285,9 +242,7 @@ class _CoursePageState extends State<CoursePage> {
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                  ),
+                                  child: CircularProgressIndicator(strokeWidth: 2.5),
                                 )
                               : const Icon(Icons.sync_rounded),
                         ),
@@ -303,13 +258,7 @@ class _CoursePageState extends State<CoursePage> {
                               tooltip: l10n.commonMore,
                               onPressed: () {
                                 final box = ctx.findRenderObject() as RenderBox;
-                                showCourseMenu(
-                                  context,
-                                  course,
-                                  box.localToGlobal(
-                                    box.size.bottomCenter(Offset.zero),
-                                  ),
-                                );
+                                showCourseMenu(context, course, box.localToGlobal(box.size.bottomCenter(Offset.zero)));
                               },
                               icon: const Icon(Icons.more_vert_rounded),
                             ),
@@ -339,10 +288,7 @@ class _CoursePageState extends State<CoursePage> {
                   child: ContentWidth(
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: pad),
-                      child: CourseDocuments(
-                        key: ValueKey(widget.courseId),
-                        courseId: widget.courseId,
-                      ),
+                      child: CourseDocuments(key: ValueKey(widget.courseId), courseId: widget.courseId),
                     ),
                   ),
                 ),
@@ -358,84 +304,48 @@ class _CoursePageState extends State<CoursePage> {
                 child: ContentWidth(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
-                    child: UiSlotOutlet(
-                      target: 'course.detail.sections',
-                      context_: {'course_id': widget.courseId},
-                    ),
+                    child: UiSlotOutlet(target: 'course.detail.sections', context_: {'course_id': widget.courseId}),
                   ),
                 ),
               ),
               if (_loading && !_slow)
                 const SliverToBoxAdapter(child: SizedBox.shrink())
               else if (_loading)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: CenteredLoader(label: l10n.courseLoadingSchedule),
-                )
+                SliverFillRemaining(hasScrollBody: false, child: CenteredLoader(label: l10n.courseLoadingSchedule))
               else if (_error != null && list.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: ErrorState(
-                    error: _error!,
-                    onRetry: () => _load(sync: true),
-                  ),
+                  child: ErrorState(error: _error!, onRetry: () => _load(sync: true)),
                 )
               else ...[
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        Space.sm,
-                        pad - Space.sm,
-                        Space.sm,
-                      ),
+                      padding: EdgeInsets.fromLTRB(pad, Space.sm, pad - Space.sm, Space.sm),
                       child: Row(
                         children: [
-                          Text(
-                            l10n.courseLectureTotal(list.length),
-                            style: tt.titleMedium,
-                          ),
+                          Text(l10n.courseLectureTotal(list.length), style: tt.titleMedium),
                           const Spacer(),
                           TextButton.icon(
                             onPressed: () => course?.isLocal == true
-                                ? setState(
-                                    () => _localNewestFirst = !newestFirst,
-                                  )
-                                : prefs.update(
-                                    (p) => p.lecturesNewestFirst = !newestFirst,
-                                  ),
+                                ? setState(() => _localNewestFirst = !newestFirst)
+                                : prefs.update((p) => p.lecturesNewestFirst = !newestFirst),
                             icon: AnimatedRotation(
                               turns: newestFirst ? 0 : 0.5,
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.medium2,
-                              ),
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
-                              child: const Icon(
-                                Icons.arrow_downward_rounded,
-                                size: 18,
-                              ),
+                              child: const Icon(Icons.arrow_downward_rounded, size: 18),
                             ),
-                            label: Text(
-                              newestFirst
-                                  ? l10n.courseNewestFirst
-                                  : l10n.courseOldestFirst,
-                            ),
+                            label: Text(newestFirst ? l10n.courseNewestFirst : l10n.courseOldestFirst),
                           ),
                           TextButton.icon(
                             onPressed: playable.isEmpty
                                 ? null
                                 : () {
                                     // Start with the lectures that have nothing downloaded; when all have something, with all of them.
-                                    final missing = playable.where(
-                                      (l) => l.assets.isEmpty,
-                                    );
+                                    final missing = playable.where((l) => l.assets.isEmpty);
                                     setState(
-                                      () => _sel.addAll(
-                                        (missing.isEmpty ? playable : missing)
-                                            .map((l) => l.id),
-                                      ),
+                                      () => _sel.addAll((missing.isEmpty ? playable : missing).map((l) => l.id)),
                                     );
                                   },
                             icon: const Icon(Icons.checklist_rounded, size: 18),
@@ -455,27 +365,15 @@ class _CoursePageState extends State<CoursePage> {
                       if (row is String) {
                         return ContentWidth(
                           child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              Space.xs,
-                              i == 0 ? 0 : Space.lg,
-                              0,
-                              Space.sm,
-                            ),
+                            padding: EdgeInsets.fromLTRB(Space.xs, i == 0 ? 0 : Space.lg, 0, Space.sm),
                             child: Row(
                               children: [
-                                Text(
-                                  row,
-                                  style: tt.labelLarge?.copyWith(
-                                    color: s.primary,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
+                                Text(row, style: tt.labelLarge?.copyWith(color: s.primary, letterSpacing: 0.3)),
                                 const SizedBox(width: Space.md),
                                 Expanded(
                                   child: Divider(
                                     height: 1,
-                                    color: base.colorScheme.outlineVariant
-                                        .withValues(alpha: 0.6),
+                                    color: base.colorScheme.outlineVariant.withValues(alpha: 0.6),
                                   ),
                                 ),
                               ],
@@ -493,24 +391,14 @@ class _CoursePageState extends State<CoursePage> {
                           selected: _sel.contains(l.id),
                           onTap: () {
                             if (_selecting) {
-                              setState(
-                                () => _sel.contains(l.id)
-                                    ? _sel.remove(l.id)
-                                    : _sel.add(l.id),
-                              );
+                              setState(() => _sel.contains(l.id) ? _sel.remove(l.id) : _sel.add(l.id));
                             } else if (l.hasStudyMaterial) {
                               _open(l);
                             }
                           },
                           onLongPress: () => setState(() => _sel.add(l.id)),
-                          onAdd: () => addCourseItems(
-                            context,
-                            widget.courseId,
-                            lectures: [l.id],
-                          ),
-                          onDownload: () => showDownloadSheet(context, [
-                            l.id,
-                          ], title: l.shortTitle),
+                          onAdd: () => addCourseItems(context, widget.courseId, lectures: [l.id]),
+                          onDownload: () => showDownloadSheet(context, [l.id], title: l.shortTitle),
                         ),
                       );
                     },
@@ -524,18 +412,13 @@ class _CoursePageState extends State<CoursePage> {
             child: AnimatedScale(
               scale: _selecting ? 1 : 0,
               duration: Motion.durationOf(context, Motion.medium2),
-              curve: _selecting
-                  ? Motion.emphasizedDecelerate
-                  : Motion.emphasizedAccelerate,
+              curve: _selecting ? Motion.emphasizedDecelerate : Motion.emphasizedAccelerate,
               child: FloatingActionButton.extended(
                 heroTag: null,
                 onPressed: !playable.any((l) => _sel.contains(l.id))
                     ? null
                     : () async {
-                        final ids = playable
-                            .where((l) => _sel.contains(l.id))
-                            .map((l) => l.id)
-                            .toList();
+                        final ids = playable.where((l) => _sel.contains(l.id)).map((l) => l.id).toList();
                         if (ids.isEmpty) return;
                         await showDownloadSheet(context, ids);
                         if (mounted) setState(_sel.clear);
@@ -582,15 +465,14 @@ class _LectureTileState extends State<_LectureTile> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final app = context.watch<AppState>();
-    final active = ['video', 'slides', 'courseware', 'transcript']
-        .map((k) => app.jobFor(l.id, k))
-        .whereType<Job>()
-        .where((j) => j.active)
-        .toList();
+    final active = [
+      'video',
+      'slides',
+      'courseware',
+      'transcript',
+    ].map((k) => app.jobFor(l.id, k)).whereType<Job>().where((j) => j.active).toList();
     final d = l.begin;
-    final watched = l.durationS > 0 && l.positionMs > 0
-        ? (l.positionMs / (l.durationS * 1000)).clamp(0.0, 1.0)
-        : 0.0;
+    final watched = l.durationS > 0 && l.positionMs > 0 ? (l.positionMs / (l.durationS * 1000)).clamp(0.0, 1.0) : 0.0;
     final disabled = !l.hasStudyMaterial;
 
     return Padding(
@@ -607,9 +489,7 @@ class _LectureTileState extends State<_LectureTile> {
                 : _hover && !disabled
                 ? cs.surfaceContainerHigh
                 : cs.surfaceContainer,
-            borderRadius: BorderRadius.circular(
-              widget.selected ? Corners.xl : Corners.lg,
-            ),
+            borderRadius: BorderRadius.circular(widget.selected ? Corners.xl : Corners.lg),
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -620,26 +500,17 @@ class _LectureTileState extends State<_LectureTile> {
               child: Opacity(
                 opacity: disabled ? 0.55 : 1,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.md,
-                    Space.md,
-                    Space.sm,
-                    Space.md,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),
                   child: Row(
                     children: [
                       AnimatedSwitcher(
                         duration: Motion.durationOf(context, Motion.short4),
-                        transitionBuilder: (c, a) =>
-                            ScaleTransition(scale: a, child: c),
+                        transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
                         child: widget.selecting
                             ? SizedBox(
                                 key: const ValueKey('cb'),
                                 width: 52,
-                                child: Checkbox(
-                                  value: widget.selected,
-                                  onChanged: (_) => widget.onTap(),
-                                ),
+                                child: Checkbox(value: widget.selected, onChanged: (_) => widget.onTap()),
                               )
                             : _DateBlock(key: const ValueKey('date'), date: d),
                       ),
@@ -648,12 +519,7 @@ class _LectureTileState extends State<_LectureTile> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              l.shortTitle,
-                              style: tt.titleSmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            Text(l.shortTitle, style: tt.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                             const SizedBox(height: 2),
                             Text(
                               [
@@ -661,23 +527,15 @@ class _LectureTileState extends State<_LectureTile> {
                                 if (d != null) fmtLectureDate(d),
                                 if (l.durationS > 0) fmtDuration(l.durationS),
                                 if (l.room.isNotEmpty) l.room,
-                                if (disabled)
-                                  (l.upcoming
-                                      ? l10n.lectureNotStarted
-                                      : l10n.lectureNoReplay),
+                                if (disabled) (l.upcoming ? l10n.lectureNotStarted : l10n.lectureNoReplay),
                               ].join(' · '),
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
+                              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             if (l.assets.isNotEmpty || l.segments > 0) ...[
                               const SizedBox(height: Space.xs),
-                              AssetBadges(
-                                assets: l.assets,
-                                segments: l.segments,
-                              ),
+                              AssetBadges(assets: l.assets, segments: l.segments),
                             ],
                             if (watched > 0) ...[
                               const SizedBox(height: Space.sm),
@@ -691,23 +549,13 @@ class _LectureTileState extends State<_LectureTile> {
                               ),
                             ],
                             AnimatedSize(
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.medium2,
-                              ),
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               child: active.isEmpty
                                   ? const SizedBox(width: double.infinity)
                                   : Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: Space.sm,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          for (final j in active)
-                                            JobProgressLine(job: j),
-                                        ],
-                                      ),
+                                      padding: const EdgeInsets.only(top: Space.sm),
+                                      child: Column(children: [for (final j in active) JobProgressLine(job: j)]),
                                     ),
                             ),
                           ],
@@ -753,19 +601,13 @@ class _DateBlock extends StatelessWidget {
     return Container(
       width: 52,
       height: 56,
-      decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(Corners.md),
-      ),
+      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(Corners.md)),
       child: date == null
           ? Icon(Icons.play_circle_outline, color: cs.onPrimaryContainer)
           : Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  l10n.dateMonth(date!.month),
-                  style: tt.labelSmall?.copyWith(color: cs.onPrimaryContainer),
-                ),
+                Text(l10n.dateMonth(date!.month), style: tt.labelSmall?.copyWith(color: cs.onPrimaryContainer)),
                 Text(
                   '${date!.day}',
                   style: tt.titleLarge?.copyWith(

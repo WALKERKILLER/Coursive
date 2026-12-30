@@ -30,10 +30,7 @@ class HomeSnapshot {
 
   static Map<String, dynamic> _canvas(Map item) {
     final id = item['id'], title = item['title'];
-    if (id is! String ||
-        !_validId(id) ||
-        title is! String ||
-        title.length > 512) {
+    if (id is! String || !_validId(id) || title is! String || title.length > 512) {
       throw const FormatException();
     }
     return {
@@ -41,19 +38,8 @@ class HomeSnapshot {
       'title': title,
       'kind': item['kind'] == 'lecture' ? 'lecture' : 'notebook',
       'pinned': item['pinned'] == true,
-      'pack_ids':
-          (item['pack_ids'] as List?)
-              ?.whereType<String>()
-              .where(_validId)
-              .take(8)
-              .toList() ??
-          [],
-      for (final k in [
-        'card_count',
-        'pending_drafts',
-        'updated_at',
-        'last_opened_at',
-      ])
+      'pack_ids': (item['pack_ids'] as List?)?.whereType<String>().where(_validId).take(8).toList() ?? [],
+      for (final k in ['card_count', 'pending_drafts', 'updated_at', 'last_opened_at'])
         if (item[k] case final int n when n >= 0 && n < 8640000000000) k: n,
     };
   }
@@ -84,16 +70,10 @@ class HomeSnapshot {
       final raw = _prefs.getString(_key);
       if (raw == null || raw.length > _limit) return;
       final data = jsonDecode(raw) as Map;
-      if (data['version'] != 1 ||
-          data['library'] != id ||
-          !Tabs.names.contains(data['page'])) {
+      if (data['version'] != 1 || data['library'] != id || !Tabs.names.contains(data['page'])) {
         return;
       }
-      final rows = (data['canvases'] as List)
-          .cast<Map>()
-          .take(40)
-          .map(_canvas)
-          .toList();
+      final rows = (data['canvases'] as List).cast<Map>().take(40).map(_canvas).toList();
       final packs = (data['courses'] as List)
           .cast<Map<String, dynamic>>()
           .take(384)

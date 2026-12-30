@@ -30,7 +30,9 @@ void main() {
       expect((data.top - data.bottom).isFinite, isTrue);
     }
     final marked = PlotSamples(
-      [MathExpression.compile('x', variables: {'x'})],
+      [
+        MathExpression.compile('x', variables: {'x'}),
+      ],
       {},
       '-1..1',
       ['( 0.5, 2 )', '(0.25)'],
@@ -43,11 +45,7 @@ void main() {
         home: Scaffold(
           body: CoursiveMarkdown(
             '```ui:formula\nexpr: A * 2\nparam A: 1 (0..2, 0.5) amp\n```',
-            fabric: UiFabricContext(
-              UiFabricSurface.reader,
-              scopeId: 'f',
-              store: UiFabricSessionStore(),
-            ),
+            fabric: UiFabricContext(UiFabricSurface.reader, scopeId: 'f', store: UiFabricSessionStore()),
           ),
         ),
       ),
@@ -61,9 +59,7 @@ void main() {
     expect(plotTicks(0, 1, 4).digits, 2);
   });
   for (final wide in [true, false]) {
-    testWidgets('live formula, plot and restored sliders, wide=$wide', (
-      t,
-    ) async {
+    testWidgets('live formula, plot and restored sliders, wide=$wide', (t) async {
       final store = UiFabricSessionStore();
       const text =
           '```ui:formula\ntex: \$a^2\$\nexpr: a^2\nparam a: 2 (1..3, 1) side\n```\n```ui:plot\nexpr: x^2\nexpr: sin(x)\nmark: 0,0\n```';
@@ -105,9 +101,7 @@ void main() {
       await t.tap(plot);
       await t.pumpAndSettle();
       final p = t
-          .widgetList<CustomPaint>(
-            find.descendant(of: plot, matching: find.byType(CustomPaint)),
-          )
+          .widgetList<CustomPaint>(find.descendant(of: plot, matching: find.byType(CustomPaint)))
           .map((w) => w.painter)
           .whereType<FabricPlotPainter>()
           .single;

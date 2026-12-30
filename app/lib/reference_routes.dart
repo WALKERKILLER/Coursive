@@ -1,9 +1,11 @@
 import 'core/api.dart' show errorText;
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'core/app_state.dart';
 
+import 'core/app_state.dart';
 
 import 'core/study_reference.dart';
 import 'widgets/coursive_markdown.dart' show openLibraryFile;
@@ -26,9 +28,10 @@ void routeReference(
   void Function(String, int)? onPlay,
 }) {
   if (ref is LectureRef) {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => PlayerPage(lectureId: ref.lectureId)),
-    );
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => PlayerPage(lectureId: ref.lectureId)));
     return;
   }
   if (ref is NoteRef) {
@@ -38,9 +41,12 @@ void routeReference(
     ).push(MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note(ref.noteId)));
     return;
   }
-  if (ref is LibraryRef){_openLibraryLink(context,ref.uri);return;}
+  if (ref is LibraryRef) {
+    _openLibraryLink(context, ref.uri);
+    return;
+  }
   if (ref is CanvasRef) {
-    _openLibraryLink(context,ref.external);
+    _openLibraryLink(context, ref.external);
     return;
   }
   if (ref is FileRef) {
@@ -48,20 +54,39 @@ void routeReference(
     if (citation == null) {
       openLibraryFile(context, ref.path);
     } else {
-      final source = context.read<AppState>().api.get('/api/desk-bridge/material-citation',citation);
-      showDialog<void>(context:context,builder:(ctx) => AlertDialog(
-        title: Text(ref.path),
-        content: SizedBox(width:700,child:FutureBuilder<dynamic>(future:source,builder:(ctx,snapshot){
-          if(snapshot.hasError) return SelectableText(errorText(snapshot.error!));
-          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
-          final data=snapshot.data as Map;
-          return SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, children:[
-            if(data['data'] case final String png) Image.memory(base64Decode(png)),
-            SelectableText(data['text'] as String? ?? ''),
-          ]));
-        })),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(MaterialLocalizations.of(ctx).closeButtonLabel))],
-      ));
+      final source = context.read<AppState>().api.get('/api/desk-bridge/material-citation', citation);
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(ref.path),
+          content: SizedBox(
+            width: 700,
+            child: FutureBuilder<dynamic>(
+              future: source,
+              builder: (ctx, snapshot) {
+                if (snapshot.hasError) return SelectableText(errorText(snapshot.error!));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                final data = snapshot.data as Map;
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (data['data'] case final String png) Image.memory(base64Decode(png)),
+                      SelectableText(data['text'] as String? ?? ''),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
+            ),
+          ],
+        ),
+      );
     }
     return;
   }
@@ -69,11 +94,7 @@ void routeReference(
     if (onSeek != null) {
       onSeek(ref);
     } else {
-      seekOrOpen(
-        context,
-        ref.lectureId.isNotEmpty ? ref.lectureId : lectureId,
-        ref.seconds,
-      );
+      seekOrOpen(context, ref.lectureId.isNotEmpty ? ref.lectureId : lectureId, ref.seconds);
     }
     return;
   }
@@ -100,15 +121,21 @@ void routeReference(
   );
 }
 
-
 Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
   if (uri.host == 'quiz') {
     await showModalBottomSheet<void>(
-      context: context, useRootNavigator: true, useSafeArea:true, isScrollControlled:true,
-      builder:(sheet)=>FractionallySizedBox(heightFactor:.85,child:InlinePractice(
-        quizId:uri.pathSegments.single, initialItem: int.tryParse(uri.queryParameters['q'] ?? '') ?? 0,
-        onClose:()=>Navigator.pop(sheet),
-      )),
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => FractionallySizedBox(
+        heightFactor: .85,
+        child: InlinePractice(
+          quizId: uri.pathSegments.single,
+          initialItem: int.tryParse(uri.queryParameters['q'] ?? '') ?? 0,
+          onClose: () => Navigator.pop(sheet),
+        ),
+      ),
     );
     return;
   }
@@ -122,9 +149,11 @@ Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
     final page = int.tryParse(q['page'] ?? '');
     final navigator = Navigator.of(context, rootNavigator: true);
     if (lecture != null && start != null) {
-      await navigator.push(MaterialPageRoute<void>(
-        builder: (_) => PlayerPage(lectureId: lecture, startMs:start),
-      ));
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlayerPage(lectureId: lecture, startMs: start),
+        ),
+      );
       return;
     }
     switch (target['kind']) {
@@ -132,22 +161,30 @@ Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
         final metadata = await api.canvasSummary(target['canvasId'] as String);
         final object = target['objectId'] as String?;
         if (context.mounted) {
-          await openCanvasSummary(context, metadata,
-          initialCardId: q['ink'] == '1' ? 'ink/$object' :
-              object != null && (q.containsKey('page')||q.containsKey('t'))
-                  ? (target['uri'] as String) : object);
+          await openCanvasSummary(
+            context,
+            metadata,
+            initialCardId: q['ink'] == '1'
+                ? 'ink/$object'
+                : object != null && (q.containsKey('page') || q.containsKey('t'))
+                ? (target['uri'] as String)
+                : object,
+          );
         }
       case 'material':
         final path = target['path'] as String;
         if (lecture != null && page != null && page > 0) {
-          routeReference(context, CoursewareRef(lecture,path,'',page:page));
+          routeReference(context, CoursewareRef(lecture, path, '', page: page));
         } else {
           await openLibraryFile(context, path);
         }
       case 'space':
         final course = target['courseId'] as String?;
-        await navigator.push(MaterialPageRoute<void>(builder: (_) =>
-          course==null ? const MaterialsPage() : CoursePage(courseId:course)));
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => course == null ? const MaterialsPage() : CoursePage(courseId: course),
+          ),
+        );
     }
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(errorText(e))));

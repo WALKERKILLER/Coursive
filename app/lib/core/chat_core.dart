@@ -28,8 +28,7 @@ class ConversationStore {
   }
 
   // The daemon caps both the stored nodes and their order, including forks.
-  bool canAppend(List turns, [int count = 1]) =>
-      max(order.length, turns.length + inactive.length) + count <= 300;
+  bool canAppend(List turns, [int count = 1]) => max(order.length, turns.length + inactive.length) + count <= 300;
 
   void startThread(List turns) {
     turns.clear();

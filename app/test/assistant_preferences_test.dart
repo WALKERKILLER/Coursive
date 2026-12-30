@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
+
 import 'support/assistant_models.dart';
 
 Future<void> tick() => Future<void>.delayed(Duration.zero);
@@ -22,7 +23,12 @@ void main() {
   test('provider views follow the latest model response and ignore non-object entries', () {
     expect(controller.providers, isEmpty);
     controller.models = {
-      'providers': [null, {'id': 'first'}, 7, {'id': 'second'}],
+      'providers': [
+        null,
+        {'id': 'first'},
+        7,
+        {'id': 'second'},
+      ],
     };
     expect(controller.providers.map((p) => p['id']), ['first', 'second']);
     controller.models = {'providers': null};
@@ -79,24 +85,21 @@ void main() {
     await write({'thinking': 'low'});
     await expectLater(controller.waitForPreferences(), throwsStateError);
   });
-  test(
-    'a failed preference save blocks sending until a successful reselection',
-    () async {
-      final write = controller.setPrefs({'model': 'new'});
-      final rejected = expectLater(write, throwsStateError);
-      await tick();
-      api.writes.single.completeError(StateError('save failed'));
-      await rejected;
-      await controller.send('hello');
-      expect(controller.messages.single.error, contains('模型选择未能保存'));
-      expect(controller.busy, isFalse);
-      final retry = controller.setPrefs({'model': 'new'});
-      await tick();
-      api.writes.last.complete({
-        'selected': {'provider': 'demo', 'model': 'new'},
-      });
-      await retry;
-      expect(controller.modelsError, isNull);
-    },
-  );
+  test('a failed preference save blocks sending until a successful reselection', () async {
+    final write = controller.setPrefs({'model': 'new'});
+    final rejected = expectLater(write, throwsStateError);
+    await tick();
+    api.writes.single.completeError(StateError('save failed'));
+    await rejected;
+    await controller.send('hello');
+    expect(controller.messages.single.error, contains('模型选择未能保存'));
+    expect(controller.busy, isFalse);
+    final retry = controller.setPrefs({'model': 'new'});
+    await tick();
+    api.writes.last.complete({
+      'selected': {'provider': 'demo', 'model': 'new'},
+    });
+    await retry;
+    expect(controller.modelsError, isNull);
+  });
 }

@@ -37,13 +37,7 @@ String _focus(Iterable items) => jsonEncode([
     ],
 ]);
 
-String topicFor(
-  List<Map<String, dynamic>> history,
-  List selection,
-  Object? ambient,
-  String question,
-  String id,
-) {
+String topicFor(List<Map<String, dynamic>> history, List selection, Object? ambient, String question, String id) {
   if (history.isEmpty ||
       RegExp(r'^(换个话题|另一个问题|新问题|换个问题|new topic\b)', caseSensitive: false).hasMatch(question.trimLeft())) {
     return id;

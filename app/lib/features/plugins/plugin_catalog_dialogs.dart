@@ -34,11 +34,7 @@ class _SourceDialogState extends State<PluginSourceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final hints = [
-      '/home/me/my-plugin',
-      '@scope/coursive-plugin@1.0.0',
-      'https://github.com/me/plugin#v1.0.0',
-    ];
+    final hints = ['/home/me/my-plugin', '@scope/coursive-plugin@1.0.0', 'https://github.com/me/plugin#v1.0.0'];
     return AlertDialog(
       title: Text(l10n.pluginsInstallOther),
       content: SizedBox(
@@ -49,11 +45,7 @@ class _SourceDialogState extends State<PluginSourceDialog> {
           children: [
             SegmentedButton<int>(
               segments: [
-                ButtonSegment(
-                  value: 0,
-                  label: Text(l10n.commonFolder),
-                  icon: Icon(Icons.folder_outlined),
-                ),
+                ButtonSegment(value: 0, label: Text(l10n.commonFolder), icon: Icon(Icons.folder_outlined)),
                 ButtonSegment(value: 1, label: Text('npm')),
                 ButtonSegment(value: 2, label: Text('Git')),
               ],
@@ -72,10 +64,7 @@ class _SourceDialogState extends State<PluginSourceDialog> {
                         tooltip: l10n.pickerChooseFolder,
                         icon: const Icon(Icons.folder_open_outlined),
                         onPressed: () async {
-                          final dir = await pickDirectory(
-                            context,
-                            initial: _text.text.trim(),
-                          );
+                          final dir = await pickDirectory(context, initial: _text.text.trim());
                           if (dir != null) _text.text = dir;
                         },
                       )
@@ -86,10 +75,7 @@ class _SourceDialogState extends State<PluginSourceDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
         ListenableBuilder(
           listenable: _text,
           builder: (context, _) => FilledButton(
@@ -138,10 +124,7 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
       final c = await context.read<PluginStore>().catalog();
       if (!mounted) return;
       setState(() {
-        _catalogs = [
-          for (final x in jsonList(c['catalogs']))
-            (x as Map).cast<String, dynamic>(),
-        ];
+        _catalogs = [for (final x in jsonList(c['catalogs'])) (x as Map).cast<String, dynamic>()];
         _errors = jsonList(c['errors']);
       });
     } catch (e) {
@@ -183,17 +166,11 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.public_rounded),
-                title: Text(
-                  '${c['url']}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                title: Text('${c['url']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: _errors.any((e) => e is Map && e['url'] == c['url'])
                     ? Text(
                         l10n.pluginsLoadFailed(
-                          (_errors.firstWhere(
-                            (e) => e is Map && e['url'] == c['url'],
-                          ) as Map)['error'] as Object,
+                          (_errors.firstWhere((e) => e is Map && e['url'] == c['url']) as Map)['error'] as Object,
                         ),
                         style: TextStyle(color: cs.error),
                       )
@@ -201,9 +178,7 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
                 trailing: IconButton(
                   tooltip: l10n.commonRemove,
                   icon: const Icon(Icons.delete_outline_rounded),
-                  onPressed: _busy
-                      ? null
-                      : () => _run(() => store.removeCatalog('${c['url']}')),
+                  onPressed: _busy ? null : () => _run(() => store.removeCatalog('${c['url']}')),
                 ),
               ),
             const SizedBox(height: Space.sm),
@@ -226,12 +201,7 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonFinished),
-        ),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonFinished))],
     );
   }
 }

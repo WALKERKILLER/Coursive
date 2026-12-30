@@ -67,7 +67,10 @@ final _schemes = <(String, Brightness), ColorScheme>{};
 ColorScheme _schemeOf(ColorScheme cs, String key) {
   final i = kBotColorKeys.indexOf(key);
   if (i <= 0) return cs;
-  return _schemes.putIfAbsent((key, cs.brightness), () => ColorScheme.fromSeed(seedColor: kSeedPalette[i - 1].$2, brightness: cs.brightness));
+  return _schemes.putIfAbsent((
+    key,
+    cs.brightness,
+  ), () => ColorScheme.fromSeed(seedColor: kSeedPalette[i - 1].$2, brightness: cs.brightness));
 }
 
 typedef BotPalette = ({Color body, Color ink, Color eye, Color blush, Color trim, Color leaf});
@@ -179,7 +182,13 @@ class _BotAvatarState extends State<BotAvatar> with SingleTickerProviderStateMix
   late Float64List _from;
   double _morphAt = -1;
   // Blink, gaze, squint and ear-flick schedules (seconds of ticker time).
-  double _nextBlink = 1.5, _blinkAt = -1, _nextGaze = 0.8, _nextSquint = 7, _squintAt = -9, _nextFlick = 3, _flickAt = -1;
+  double _nextBlink = 1.5,
+      _blinkAt = -1,
+      _nextGaze = 0.8,
+      _nextSquint = 7,
+      _squintAt = -9,
+      _nextFlick = 3,
+      _flickAt = -1;
   int _flickSide = 1;
   Offset _gazeTarget = Offset.zero;
   Offset? _pointer;
@@ -383,7 +392,9 @@ class _BotAvatarState extends State<BotAvatar> with SingleTickerProviderStateMix
         if (_rand.nextDouble() < 0.18) _nextBlink = t + 0.34; // a double blink now and then
       }
       final u = t - _blinkAt;
-      if (_blinkAt >= 0 && u < 0.2) close = u < 0.08 ? math.sin(math.pi / 2 * u / 0.08) : math.cos(math.pi / 2 * (u - 0.08) / 0.12);
+      if (_blinkAt >= 0 && u < 0.2) {
+        close = u < 0.08 ? math.sin(math.pi / 2 * u / 0.08) : math.cos(math.pi / 2 * (u - 0.08) / 0.12);
+      }
     }
     if (!still && t >= _nextFlick) {
       _flickAt = t;
@@ -473,7 +484,8 @@ Path _roundedPoly(List<Offset> pts, double radius) {
 }
 
 class _BotPainter extends CustomPainter {
-  _BotPainter(this.p, Listenable frame, {required this.pal, required this.accent, required this.shadow}) : super(repaint: frame);
+  _BotPainter(this.p, Listenable frame, {required this.pal, required this.accent, required this.shadow})
+    : super(repaint: frame);
   final _Pose p;
   final BotPalette pal;
   final Color accent, shadow;
@@ -491,7 +503,11 @@ class _BotPainter extends CustomPainter {
     // Contact shadow: tighter and darker when the body is down, fainter as it lifts.
     final up = (-p.lift).clamp(0.0, 0.2) / 0.2;
     canvas.drawOval(
-      Rect.fromCenter(center: c + Offset(0, b.bottom + r * 0.05), width: b.width * 0.66 * (1 - 0.25 * up) * p.sx, height: r * 0.15 * (1 - 0.3 * up)),
+      Rect.fromCenter(
+        center: c + Offset(0, b.bottom + r * 0.05),
+        width: b.width * 0.66 * (1 - 0.25 * up) * p.sx,
+        height: r * 0.15 * (1 - 0.3 * up),
+      ),
       Paint()
         ..color = shadow.withValues(alpha: 0.16 * (1 - 0.5 * up))
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, math.max(1, r * 0.06)),
@@ -562,7 +578,11 @@ class _BotPainter extends CustomPainter {
     if (fine) {
       // Glass: a faint reflection across the upper left.
       canvas.drawOval(
-        Rect.fromCenter(center: vc + Offset(-0.28 * vr.width, -0.52 * vr.height), width: vr.width * 0.9, height: vr.height * 0.5),
+        Rect.fromCenter(
+          center: vc + Offset(-0.28 * vr.width, -0.52 * vr.height),
+          width: vr.width * 0.9,
+          height: vr.height * 0.5,
+        ),
         Paint()..color = Colors.white.withValues(alpha: 0.06),
       );
     }
@@ -598,7 +618,11 @@ class _BotPainter extends CustomPainter {
       for (var i = 0; i < 3; i++) {
         final ph = (p.time / 2.8 + i / 3) % 1;
         final o = c + Offset(r * (0.62 + ph * 0.45), r * (f.top * 0.7 - ph * 0.6));
-        canvas.drawCircle(o, r * (0.045 + 0.04 * ph), Paint()..color = pal.trim.withValues(alpha: p.dream * (1 - ph) * 0.7));
+        canvas.drawCircle(
+          o,
+          r * (0.045 + 0.04 * ph),
+          Paint()..color = pal.trim.withValues(alpha: p.dream * (1 - ph) * 0.7),
+        );
       }
     }
   }
@@ -614,7 +638,14 @@ class _BotPainter extends CustomPainter {
         ..color = pal.blush.withValues(alpha: 0.6 * p.blush.clamp(0.0, 1.0))
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, math.max(0.8, r * 0.04));
       for (final side in const [-1, 1]) {
-        canvas.drawOval(Rect.fromCenter(center: Offset(vc.dx + side * (dx + 0.07 * r), y + r * 0.21), width: r * 0.2, height: r * 0.08), bp);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(vc.dx + side * (dx + 0.07 * r), y + r * 0.21),
+            width: r * 0.2,
+            height: r * 0.08,
+          ),
+          bp,
+        );
       }
     }
     final bloom = Paint()
@@ -647,7 +678,11 @@ class _BotPainter extends CustomPainter {
       }
       if (p.lidB > 0.01) {
         final top = rect.bottom - h * p.lidB * 0.8;
-        eye = Path.combine(PathOperation.difference, eye, Path()..addOval(Rect.fromLTWH(ec.dx - w * 0.9, top, w * 1.8, h * 1.5)));
+        eye = Path.combine(
+          PathOperation.difference,
+          eye,
+          Path()..addOval(Rect.fromLTWH(ec.dx - w * 0.9, top, w * 1.8, h * 1.5)),
+        );
       }
       if (p.glow > 0.05) canvas.drawPath(eye, bloom);
       canvas.drawPath(eye, fill);
@@ -733,8 +768,10 @@ class _BotPainter extends CustomPainter {
       at,
       rad,
       Paint()
-        ..shader = RadialGradient(center: const Alignment(-0.4, -0.45), colors: [Color.lerp(lit, Colors.white, 0.45)!, lit])
-            .createShader(Rect.fromCircle(center: at, radius: rad)),
+        ..shader = RadialGradient(
+          center: const Alignment(-0.4, -0.45),
+          colors: [Color.lerp(lit, Colors.white, 0.45)!, lit],
+        ).createShader(Rect.fromCircle(center: at, radius: rad)),
     );
   }
 
@@ -768,8 +805,14 @@ class _BotPainter extends CustomPainter {
     final outer = Paint()..color = Color.lerp(pal.body, Colors.black, 0.04)!;
     final inner = Paint()..color = pal.blush.withValues(alpha: 0.85);
     if (cat) {
-      canvas.drawPath(_roundedPoly([Offset(-0.24 * r, 0.06 * r), Offset(0, -0.46 * r), Offset(0.24 * r, 0.06 * r)], 0.12 * r), outer);
-      canvas.drawPath(_roundedPoly([Offset(-0.12 * r, 0.02 * r), Offset(0, -0.3 * r), Offset(0.12 * r, 0.02 * r)], 0.06 * r), inner);
+      canvas.drawPath(
+        _roundedPoly([Offset(-0.24 * r, 0.06 * r), Offset(0, -0.46 * r), Offset(0.24 * r, 0.06 * r)], 0.12 * r),
+        outer,
+      );
+      canvas.drawPath(
+        _roundedPoly([Offset(-0.12 * r, 0.02 * r), Offset(0, -0.3 * r), Offset(0.12 * r, 0.02 * r)], 0.06 * r),
+        inner,
+      );
     } else {
       canvas.drawOval(Rect.fromCenter(center: Offset(0, -0.27 * r), width: 0.26 * r, height: 0.64 * r), outer);
       canvas.drawOval(Rect.fromCenter(center: Offset(0, -0.3 * r), width: 0.12 * r, height: 0.42 * r), inner);

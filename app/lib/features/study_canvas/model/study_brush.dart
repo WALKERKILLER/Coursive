@@ -18,18 +18,10 @@ class StudyBrush {
   final double opacity, pressure, smoothing;
   final bool squareTip;
   final double taperStart, taperEnd, velocityPressure;
-  static double _unit(Object? v) =>
-      v is num && v.isFinite ? v.toDouble().clamp(0, 1) : 0;
-  bool get tapered =>
-      (taperStart > 0 || taperEnd > 0) &&
-      family != 'highlighter' &&
-      family != 'ballpoint';
-  StudyBrush section(bool first, bool last) => !tapered || (first && last)
-      ? this
-      : copyWith(
-          taperStart: first ? taperStart : 0,
-          taperEnd: last ? taperEnd : 0,
-        );
+  static double _unit(Object? v) => v is num && v.isFinite ? v.toDouble().clamp(0, 1) : 0;
+  bool get tapered => (taperStart > 0 || taperEnd > 0) && family != 'highlighter' && family != 'ballpoint';
+  StudyBrush section(bool first, bool last) =>
+      !tapered || (first && last) ? this : copyWith(taperStart: first ? taperStart : 0, taperEnd: last ? taperEnd : 0);
   StudyBrush copyWith({
     String? family,
     double? opacity,
@@ -51,9 +43,7 @@ class StudyBrush {
   );
   double radiusScale(double raw) {
     if (family == 'ballpoint' || family == 'highlighter') return 1;
-    final shaped = math
-        .pow(raw.clamp(0, 1), family == 'brush' ? 1.6 : .85)
-        .toDouble();
+    final shaped = math.pow(raw.clamp(0, 1), family == 'brush' ? 1.6 : .85).toDouble();
     return (1 - pressure) + pressure * (.15 + .85 * shaped);
   }
 
@@ -68,14 +58,7 @@ class StudyBrush {
     if (velocityPressure != 0) 'velocity_pressure': _unit(velocityPressure),
   };
   factory StudyBrush.fromJson(Map m) => StudyBrush(
-    family:
-        const {
-          'ballpoint',
-          'fountain',
-          'pencil',
-          'brush',
-          'highlighter',
-        }.contains(m['family'])
+    family: const {'ballpoint', 'fountain', 'pencil', 'brush', 'highlighter'}.contains(m['family'])
         ? '${m['family']}'
         : 'fountain',
     opacity: ((m['opacity'] as num? ?? 1).toDouble()).clamp(.05, 1),
@@ -89,13 +72,7 @@ class StudyBrush {
 }
 
 class StudyPenPreset {
-  StudyPenPreset(
-    this.name,
-    this.color,
-    this.width,
-    this.brush, {
-    this.shapeAssist = true,
-  });
+  StudyPenPreset(this.name, this.color, this.width, this.brush, {this.shapeAssist = true});
   static const _calligraphy = 'preset.calligraphy';
   static const _practice = 'preset.practice';
 
@@ -150,46 +127,20 @@ class StudyPenPreset {
       _practice,
       0xff233954,
       3.6,
-      const StudyBrush(
-        pressure: .56,
-        smoothing: .26,
-        taperStart: .32,
-        taperEnd: .62,
-        velocityPressure: .48,
-      ),
+      const StudyBrush(pressure: .56, smoothing: .26, taperStart: .32, taperEnd: .62, velocityPressure: .48),
       shapeAssist: false,
     ),
   ];
   static List<StudyPenPreset> defaults() => [
     StudyPenPreset('钢笔', 0xff26354a, 3, const StudyBrush()),
-    StudyPenPreset(
-      '圆珠笔',
-      0xff6254d7,
-      2,
-      const StudyBrush(family: 'ballpoint', pressure: 0),
-    ),
-    StudyPenPreset(
-      '铅笔',
-      0xff4d5969,
-      4,
-      const StudyBrush(family: 'pencil', opacity: .9),
-    ),
-    StudyPenPreset(
-      '软笔',
-      0xffd65360,
-      7,
-      const StudyBrush(family: 'brush', pressure: .9, smoothing: .35),
-    ),
+    StudyPenPreset('圆珠笔', 0xff6254d7, 2, const StudyBrush(family: 'ballpoint', pressure: 0)),
+    StudyPenPreset('铅笔', 0xff4d5969, 4, const StudyBrush(family: 'pencil', opacity: .9)),
+    StudyPenPreset('软笔', 0xffd65360, 7, const StudyBrush(family: 'brush', pressure: .9, smoothing: .35)),
     StudyPenPreset(
       '荧光笔',
       0xffffd34f,
       22,
-      const StudyBrush(
-        family: 'highlighter',
-        opacity: .35,
-        pressure: 0,
-        squareTip: true,
-      ),
+      const StudyBrush(family: 'highlighter', opacity: .35, pressure: 0, squareTip: true),
     ),
     ...calligraphy(),
   ];

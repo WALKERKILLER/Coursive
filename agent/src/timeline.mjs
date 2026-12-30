@@ -80,7 +80,7 @@ ${slideTimes ? `PPT 换页时间（可作为分段参考）：${slideTimes}\n` :
  * @param {import("./models.mjs").ModelPipeline} pipeline
  */
 export async function generateTimeline(pipeline, lectureId, signal, detail, before) {
-	const base = before ?? await get(timelinePath(lectureId), { signal });
+	const base = before ?? (await get(timelinePath(lectureId), { signal }));
 	const text = await draftTimeline(pipeline, lectureId, signal, detail);
 	signal?.throwIfAborted();
 	return saveConfirmedTimeline(api, lectureId, text, base);
@@ -94,14 +94,23 @@ export async function draftTimeline(pipeline, lectureId, signal, detail = "conci
 	let slideTimes = "";
 	try {
 		const sl = await get(`/api/lectures/${enc(lectureId)}/slides`, { signal });
-		slideTimes = sl.filter((s) => s.is_key).map((s) => mmss(s.t_sec * 1000)).slice(0, 80).join(", ");
+		slideTimes = sl
+			.filter((s) => s.is_key)
+			.map((s) => mmss(s.t_sec * 1000))
+			.slice(0, 80)
+			.join(", ");
 	} catch {
 		// Slide timing is optional for an outline grounded in the transcript.
 		signal?.throwIfAborted();
 	}
 	const model = await pipeline.currentModel();
 	if (!model) throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
-	const sys = prompt({ course: r.course.title, lecture: r.lecture.title, date: r.lecture.date }, durMs, slideTimes, detail);
+	const sys = prompt(
+		{ course: r.course.title, lecture: r.lecture.title, date: r.lecture.date },
+		durMs,
+		slideTimes,
+		detail,
+	);
 	const body = transcriptDigest(segs);
 	const deadline = AbortSignal.timeout(180_000);
 	const sig = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -115,7 +124,12 @@ export async function draftTimeline(pipeline, lectureId, signal, detail = "conci
 				messages: [
 					{
 						role: "user",
-						content: [{ type: "text", text: attempt ? `${body}\n\n上一次输出无法解析。请严格按“MM:SS-MM:SS：阶段内容”逐行输出。` : body }],
+						content: [
+							{
+								type: "text",
+								text: attempt ? `${body}\n\n上一次输出无法解析。请严格按“MM:SS-MM:SS：阶段内容”逐行输出。` : body,
+							},
+						],
 						timestamp: Date.now(),
 					},
 				],
@@ -126,7 +140,10 @@ export async function draftTimeline(pipeline, lectureId, signal, detail = "conci
 		sig.throwIfAborted();
 		if (res.stopReason === "aborted") throw new Error("已取消生成大纲");
 		if (res.stopReason === "error") throw new Error(res.errorMessage ?? "模型请求失败");
-		text = res.content.filter((c) => c.type === "text").map((c) => c.text).join("");
+		text = res.content
+			.filter((c) => c.type === "text")
+			.map((c) => c.text)
+			.join("");
 		const lines = text.split("\n").filter((l) => /\d{1,3}:\d{2}\s*[-–—~～]\s*\d{1,3}:\d{2}/.test(l));
 		if (lines.length >= 2) break;
 	}

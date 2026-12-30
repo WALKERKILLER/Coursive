@@ -46,12 +46,8 @@ class FirstCoursePanel extends StatefulWidget {
   State<FirstCoursePanel> createState() => _FirstCoursePanelState();
 }
 
-class _FirstCoursePanelState extends State<FirstCoursePanel>
-    with SingleTickerProviderStateMixin {
-  late final _enter = AnimationController(
-    vsync: this,
-    duration: Motion.long4 * 1.5,
-  );
+class _FirstCoursePanelState extends State<FirstCoursePanel> with SingleTickerProviderStateMixin {
+  late final _enter = AnimationController(vsync: this, duration: Motion.long4 * 1.5);
   bool _hover = false, _assistantStep = false;
 
   void _next() {
@@ -94,37 +90,22 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 640;
-        final art = _Constellation(
-          enter: _enter,
-          lifted: _hover,
-          size: wide ? 232 : 176,
-        );
+        final art = _Constellation(enter: _enter, lifted: _hover, size: wide ? 232 : 176);
         final text = Column(
-          crossAxisAlignment: wide
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.center,
+          crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _assistantStep
-                  ? l10n.onboardAssistant
-                  : l10n.homeFirstCourseTitle,
-              style: (wide ? tt.headlineMedium : tt.headlineSmall)?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              _assistantStep ? l10n.onboardAssistant : l10n.homeFirstCourseTitle,
+              style: (wide ? tt.headlineMedium : tt.headlineSmall)?.copyWith(fontWeight: FontWeight.w500),
               textAlign: wide ? TextAlign.start : TextAlign.center,
             ),
             const SizedBox(height: Space.md),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Text(
-                _assistantStep
-                    ? l10n.onboardAssistantBody
-                    : l10n.homeFirstCourseBody,
-                style: tt.bodyLarge?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  height: 1.6,
-                ),
+                _assistantStep ? l10n.onboardAssistantBody : l10n.homeFirstCourseBody,
+                style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant, height: 1.6),
                 textAlign: wide ? TextAlign.start : TextAlign.center,
               ),
             ),
@@ -136,26 +117,16 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
               runSpacing: Space.md,
               children: [
                 FilledButton.icon(
-                  onPressed: _assistantStep
-                      ? _finish
-                      : () => importMaterials(context),
+                  onPressed: _assistantStep ? _finish : () => importMaterials(context),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   icon: Icon(_assistantStep ? Icons.arrow_forward : Icons.add),
-                  label: Text(
-                    _assistantStep ? l10n.onboardStart : l10n.spaceImport,
-                  ),
+                  label: Text(_assistantStep ? l10n.onboardStart : l10n.spaceImport),
                 ),
                 OutlinedButton(
                   onPressed: _assistantStep
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ModelsPage(),
-                          ),
-                        )
+                      ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelsPage()))
                       : () => startCanvas(context),
-                  child: Text(
-                    _assistantStep ? l10n.settingsModels : l10n.canvasStartNew,
-                  ),
+                  child: Text(_assistantStep ? l10n.settingsModels : l10n.canvasStartNew),
                 ),
               ],
             ),
@@ -167,19 +138,12 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     TextButton(
-                      onPressed: () =>
-                          startLocalCourse(context, onCreated: (_) => _next()),
+                      onPressed: () => startLocalCourse(context, onCreated: (_) => _next()),
                       child: Text(l10n.localCourseCreate),
                     ),
-                    TextButton(
-                      onPressed: _market,
-                      child: Text(l10n.homeFirstCourseConnect),
-                    ),
-                    const LibraryUpgradeActions(onboarding:true),
-                    TextButton(
-                      onPressed: _finish,
-                      child: Text(l10n.onboardExplore),
-                    ),
+                    TextButton(onPressed: _market, child: Text(l10n.homeFirstCourseConnect)),
+                    const LibraryUpgradeActions(onboarding: true),
+                    TextButton(onPressed: _finish, child: Text(l10n.onboardExplore)),
                   ],
                 ),
               ),
@@ -187,17 +151,11 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
+                Icon(Icons.lock_outline_rounded, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: Space.xs),
                 Flexible(
                   child: Text(
-                    _assistantStep
-                        ? l10n.onboardVideoHint
-                        : l10n.homeFirstCourseLocal,
+                    _assistantStep ? l10n.onboardVideoHint : l10n.homeFirstCourseLocal,
                     style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
@@ -214,14 +172,9 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
               borderRadius: Corners.all(Corners.xl),
               // A faint wash of the primary tone behind the shapes.
               gradient: RadialGradient(
-                center: wide
-                    ? const Alignment(0.72, -0.1)
-                    : const Alignment(0, -0.55),
+                center: wide ? const Alignment(0.72, -0.1) : const Alignment(0, -0.55),
                 radius: wide ? 0.9 : 1.1,
-                colors: [
-                  cs.primaryContainer.withValues(alpha: 0.55),
-                  cs.surfaceContainerLow,
-                ],
+                colors: [cs.primaryContainer.withValues(alpha: 0.55), cs.surfaceContainerLow],
               ),
             ),
             padding: EdgeInsets.all(wide ? Space.xxl + Space.sm : Space.xl),
@@ -251,11 +204,7 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
 /// transcript and the notes. They arrive one after another and lean in on
 /// hover.
 class _Constellation extends StatelessWidget {
-  const _Constellation({
-    required this.enter,
-    required this.lifted,
-    required this.size,
-  });
+  const _Constellation({required this.enter, required this.lifted, required this.size});
   final Animation<double> enter;
   final bool lifted;
   final double size;
@@ -302,18 +251,11 @@ class _Constellation extends StatelessWidget {
     Widget arrive(int i, Widget child) {
       final a = CurvedAnimation(
         parent: enter,
-        curve: Interval(
-          i * 0.14,
-          math.min(1, 0.55 + i * 0.14),
-          curve: Motion.emphasizedDecelerate,
-        ),
+        curve: Interval(i * 0.14, math.min(1, 0.55 + i * 0.14), curve: Motion.emphasizedDecelerate),
       );
       return FadeTransition(
         opacity: a,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.6, end: 1.0).animate(a),
-          child: child,
-        ),
+        child: ScaleTransition(scale: Tween(begin: 0.6, end: 1.0).animate(a), child: child),
       );
     }
 
@@ -331,15 +273,11 @@ class _Constellation extends StatelessWidget {
                 Container(
                   width: r * s,
                   height: r * s,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.5), shape: BoxShape.circle),
                 ),
               ),
             ),
-          for (final (i, (shape, fill, ink, icon, at, extent, turn))
-              in tiles.indexed)
+          for (final (i, (shape, fill, ink, icon, at, extent, turn)) in tiles.indexed)
             Positioned(
               left: (at.dx - extent / 2) * s,
               top: (at.dy - extent / 2) * s,
@@ -371,10 +309,8 @@ class _TilePainter extends CustomPainter {
   final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shapePath(shapeRadii(shape), Offset.zero & size),
-    Paint()..color = color,
-  );
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawPath(shapePath(shapeRadii(shape), Offset.zero & size), Paint()..color = color);
 
   @override
   bool shouldRepaint(_TilePainter o) => o.shape != shape || o.color != color;

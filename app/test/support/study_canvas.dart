@@ -19,8 +19,7 @@ class FixtureApi extends Api {
   // Widget tests run under a virtual clock. The real worker and HTTP body
   // are tested separately with a loopback daemon in real time.
   @override
-  Future<String> encodeCanvasText(Map<String, dynamic> document) async =>
-      jsonEncode(document);
+  Future<String> encodeCanvasText(Map<String, dynamic> document) async => jsonEncode(document);
 
   Map<String, dynamic> doc;
   final responses = <String, dynamic>{};
@@ -32,18 +31,10 @@ class FixtureApi extends Api {
   final syncEvents = StreamController<Map<String, dynamic>>.broadcast();
   Completer<Map<String, dynamic>>? nextRead;
   @override
-  Stream<Map<String, dynamic>> sse(
-    String path, {
-    String method = 'GET',
-    Object? body,
-  }) => syncEvents.stream;
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) => syncEvents.stream;
   Uint8List? uploadedSnapshot;
   @override
-  Future<dynamic> uploadStudyAttachment(
-    String lecture,
-    Uint8List bytes,
-    Map selection,
-  ) async {
+  Future<dynamic> uploadStudyAttachment(String lecture, Uint8List bytes, Map selection) async {
     uploadedSnapshot = bytes;
     return {
       'id': 'snapshot',
@@ -57,8 +48,7 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<List<String>> canvasSessions(String id) async =>
-      conversations.keys.toList();
+  Future<List<String>> canvasSessions(String id) async => conversations.keys.toList();
 
   Map? selection;
   Map? request;
@@ -75,14 +65,8 @@ class FixtureApi extends Api {
         'turns': <dynamic>[],
       };
   @override
-  Future<dynamic> saveStudyConversation(
-    String lecture,
-    String id,
-    Map data,
-  ) async {
-    conversations[id] = jsonDecode(
-      jsonEncode({...data, 'revision': (data['revision'] as int) + 1}),
-    ) as Map;
+  Future<dynamic> saveStudyConversation(String lecture, String id, Map data) async {
+    conversations[id] = jsonDecode(jsonEncode({...data, 'revision': (data['revision'] as int) + 1})) as Map;
     return conversations[id];
   }
 
@@ -94,12 +78,8 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<dynamic> saveStudyCanvas(
-    String id,
-    Map<String, dynamic> document,
-  ) async {
-    if (document['revision'] != doc['revision'] ||
-        (document['base_hash'] ?? '') != (doc['base_hash'] ?? '')) {
+  Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) async {
+    if (document['revision'] != doc['revision'] || (document['base_hash'] ?? '') != (doc['base_hash'] ?? '')) {
       throw ApiError(409, 'stale canvas');
     }
     final revision = (doc['revision'] as int) + 1;
@@ -145,11 +125,7 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<dynamic> canvasRun(String id) async => {
-    'state': 'error',
-    'error': '尚未配置模型，请到设置添加',
-    'trace': <dynamic>[],
-  };
+  Future<dynamic> canvasRun(String id) async => {'state': 'error', 'error': '尚未配置模型，请到设置添加', 'trace': <dynamic>[]};
 }
 
 class DelayedCanvasSaveApi extends FixtureApi {
@@ -167,10 +143,7 @@ class DelayedCanvasSaveApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> saveStudyCanvas(
-    String id,
-    Map<String, dynamic> document,
-  ) async {
+  Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) async {
     saveAttempts++;
     final write = nextWrite;
     final reply = nextReply;
@@ -198,7 +171,7 @@ class FixturePlayer implements LecturePlayer {
   @override
   Lecture? get lecture => null;
   @override
-  String get canvasId=>'lec:fixture';
+  String get canvasId => 'lec:fixture';
   @override
   List<CoursewareFile> get courseware => [];
   @override
@@ -282,28 +255,30 @@ Future<GlobalKey<StudyCanvasState>> open(
       home: Scaffold(
         body: StudyCanvasSurface(
           prefs: prefs,
-          child: notebook || notebookId != null ? StudyCanvas.notebook(
-            key: key,
-            api: api,
-            id: notebookId ?? 'fixture',
-            name: notebookId ?? 'Notebook',
-            onNewCanvas: onNewCanvas,
-            onBack: () {},
-          ) : StudyCanvas(
-            key: key,
-            api: api,
-            seedLessonMaterials: seedLessonMaterials,
-            fullscreen: fullscreen,
-            ctl: player ?? FixturePlayer(),
-            video: video ?? const Text('视频占位'),
-            readClipboardFiles: clipboard ?? () async => [],
-            readClipboardImage: clipboardImage ?? () async => null,
-            panel: const SizedBox(width: 240),
-            onClassic: onClassic ?? () {},
-            onNewCanvas: onNewCanvas,
-            onAsk: (_) {},
-            onBack: () {},
-          ),
+          child: notebook || notebookId != null
+              ? StudyCanvas.notebook(
+                  key: key,
+                  api: api,
+                  id: notebookId ?? 'fixture',
+                  name: notebookId ?? 'Notebook',
+                  onNewCanvas: onNewCanvas,
+                  onBack: () {},
+                )
+              : StudyCanvas(
+                  key: key,
+                  api: api,
+                  seedLessonMaterials: seedLessonMaterials,
+                  fullscreen: fullscreen,
+                  ctl: player ?? FixturePlayer(),
+                  video: video ?? const Text('视频占位'),
+                  readClipboardFiles: clipboard ?? () async => [],
+                  readClipboardImage: clipboardImage ?? () async => null,
+                  panel: const SizedBox(width: 240),
+                  onClassic: onClassic ?? () {},
+                  onNewCanvas: onNewCanvas,
+                  onAsk: (_) {},
+                  onBack: () {},
+                ),
         ),
       ),
     ),

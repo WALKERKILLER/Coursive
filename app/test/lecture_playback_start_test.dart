@@ -4,12 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('a handout timestamp takes priority when opening a lecture', () {
     int open({int? requested, bool autoResume = true, int duration = 9953000}) =>
-        playbackStartMs(
-          requested: requested,
-          saved: 6086750,
-          duration: duration,
-          autoResume: autoResume,
-        );
+        playbackStartMs(requested: requested, saved: 6086750, duration: duration, autoResume: autoResume);
 
     expect(open(requested: 83000), 83000);
     expect(open(requested: 0), 0);

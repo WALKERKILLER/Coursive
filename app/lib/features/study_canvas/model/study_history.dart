@@ -81,7 +81,7 @@ class HistorySnapshot extends DocumentUndo {
     d.layers = layers.map((a) => a.copy()).toList();
     d.cards = cards.map((a) => a.copy()).toList();
     d.strokes = strokes;
-    d.review.saved=groups;
+    d.review.saved = groups;
     d.connections = [for (final link in connections) link.copy()];
     if (!listEquals(pluginObjects, d.pluginObjects)) d.pluginRevision++;
     d.pluginObjects = List.of(pluginObjects);
@@ -93,7 +93,8 @@ class HistorySnapshot extends DocumentUndo {
 
   final List<InkBeautifyGroup> groups;
   HistorySnapshot(StudyHistoryTarget d)
-    : groups=d.review.saved, layers = d.layers.map((a) => a.copy()).toList(),
+    : groups = d.review.saved,
+      layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [for (final link in d.connections) link.copy()],
       strokes = d.committedInk.toList(),
@@ -107,21 +108,22 @@ class HistorySnapshot extends DocumentUndo {
 
 /// The preview needs the same geometry and aside rules as the real card.
 /// Never retain reader payloads, PDF glyph maps or answers in a transform.
-StudyCard captureTransform(StudyCard card) => StudyCard(
-  id: card.id,
-  type: card.type,
-  layer: card.layer,
-  rect: card.rect,
-  generation: card.generation,
-  rotation: card.rotation,
-  quarterTurns: card.quarterTurns,
-  contentScale: card.contentScale,
-  expandedH: card.expandedH,
-  collapsed: card.collapsed,
-  positionLocked: card.positionLocked,
-)
-  ..unfoldedLayoutWidth = card.unfoldedLayoutWidth
-  ..settledPlacement = card.settledPlacement;
+StudyCard captureTransform(StudyCard card) =>
+    StudyCard(
+        id: card.id,
+        type: card.type,
+        layer: card.layer,
+        rect: card.rect,
+        generation: card.generation,
+        rotation: card.rotation,
+        quarterTurns: card.quarterTurns,
+        contentScale: card.contentScale,
+        expandedH: card.expandedH,
+        collapsed: card.collapsed,
+        positionLocked: card.positionLocked,
+      )
+      ..unfoldedLayoutWidth = card.unfoldedLayoutWidth
+      ..settledPlacement = card.settledPlacement;
 
 /// Selection geometry and immutable ink are the entire write set of a drag.
 /// Keep unrelated card state and external receipt history out of this step.
@@ -173,7 +175,7 @@ class TransformUndo extends DocumentUndo {
 /// One ordered journal per contact. Each cut affects only the slots it hits.
 /// Replay in reverse slot/time order, including cuts through earlier fragments.
 class EraseUndo extends DocumentUndo {
-  EraseUndo(this.changes, [this._reverse = true,this.groups=const []]);
+  EraseUndo(this.changes, [this._reverse = true, this.groups = const []]);
   final List<InkBeautifyGroup> groups;
   final List<(int, List<StudyStroke>, List<StudyStroke>)> changes;
   final bool _reverse;
@@ -187,12 +189,12 @@ class EraseUndo extends DocumentUndo {
   }
 
   @override
-  EraseUndo inverse(StudyHistoryTarget d) => EraseUndo(changes, !_reverse,d.review.saved);
+  EraseUndo inverse(StudyHistoryTarget d) => EraseUndo(changes, !_reverse, d.review.saved);
 
   @override
   void restore(StudyHistoryTarget d) {
     apply(d.strokes);
-    d.review.saved=groups;
+    d.review.saved = groups;
     d.changed();
   }
 }

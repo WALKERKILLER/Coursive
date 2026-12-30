@@ -18,48 +18,13 @@ class ShellDestination {
 
 /// The shell's destinations, by tab index.
 final shellDestinations = [
-  ShellDestination(
-    l10n.navCanvas,
-    Icons.home_outlined,
-    Icons.home_rounded,
-    l10n.navCanvas,
-  ),
-  ShellDestination(
-    l10n.canvasMaterials,
-    Icons.folder_outlined,
-    Icons.folder,
-    l10n.canvasMaterials,
-  ),
-  ShellDestination(
-    l10n.commonSchedule,
-    Icons.event_note_outlined,
-    Icons.event_note,
-    l10n.commonSchedule,
-  ),
-  ShellDestination(
-    l10n.commonScheduledTasks,
-    Icons.schedule_outlined,
-    Icons.schedule,
-    l10n.commonScheduledTasks,
-  ),
-  ShellDestination(
-    l10n.commonDownload,
-    Icons.download_outlined,
-    Icons.download,
-    l10n.screenDownloads,
-  ),
-  ShellDestination(
-    l10n.commonPlugins,
-    Icons.extension_outlined,
-    Icons.extension,
-    l10n.commonPlugins,
-  ),
-  ShellDestination(
-    l10n.commonSettings,
-    Icons.settings_rounded,
-    Icons.settings,
-    l10n.commonSettings,
-  ),
+  ShellDestination(l10n.navCanvas, Icons.home_outlined, Icons.home_rounded, l10n.navCanvas),
+  ShellDestination(l10n.canvasMaterials, Icons.folder_outlined, Icons.folder, l10n.canvasMaterials),
+  ShellDestination(l10n.commonSchedule, Icons.event_note_outlined, Icons.event_note, l10n.commonSchedule),
+  ShellDestination(l10n.commonScheduledTasks, Icons.schedule_outlined, Icons.schedule, l10n.commonScheduledTasks),
+  ShellDestination(l10n.commonDownload, Icons.download_outlined, Icons.download, l10n.screenDownloads),
+  ShellDestination(l10n.commonPlugins, Icons.extension_outlined, Icons.extension, l10n.commonPlugins),
+  ShellDestination(l10n.commonSettings, Icons.settings_rounded, Icons.settings, l10n.commonSettings),
 ];
 
 /// Where each destination sits on the desktop rail and the phone dock. The
@@ -68,12 +33,7 @@ final shellDestinations = [
 /// and dock and links to automation, download history and plugins.
 abstract final class NavLayout {
   static const railDefaultMain = 3;
-  static const dockDefault = [
-    Tabs.home,
-    Tabs.materials,
-    Tabs.schedule,
-    Tabs.settings,
-  ];
+  static const dockDefault = [Tabs.home, Tabs.materials, Tabs.schedule, Tabs.settings];
   static const dockMin = 3, dockMax = 5;
 
   static List<int> _tabs(List<String>? names) => {
@@ -94,9 +54,7 @@ abstract final class NavLayout {
   }
 
   /// How many of [railOrder] carry labels.
-  static int railMain(UiPrefs p) => p.railOrder == null
-      ? railDefaultMain
-      : p.railMain.clamp(1, Tabs.rail.length);
+  static int railMain(UiPrefs p) => p.railOrder == null ? railDefaultMain : p.railMain.clamp(1, Tabs.rail.length);
 
   /// The dock's destinations: three to five, Settings among them.
   static List<int> dock(UiPrefs p) {
@@ -124,11 +82,7 @@ enum NavTarget { rail, dock }
 /// Opens the navigation editor on [target]; edits apply as they are made.
 Future<void> showNavEditor(BuildContext context, NavTarget target) {
   HapticFeedback.selectionClick();
-  return showAdaptiveSheet<void>(
-    context,
-    maxWidth: 460,
-    builder: (_) => _NavEditor(initial: target),
-  );
+  return showAdaptiveSheet<void>(context, maxWidth: 460, builder: (_) => _NavEditor(initial: target));
 }
 
 class _NavEditor extends StatefulWidget {
@@ -148,12 +102,7 @@ class _NavEditorState extends State<_NavEditor> {
     final cs = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.xl,
-          Space.lg,
-          Space.xl,
-          Space.lg,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,9 +127,7 @@ class _NavEditorState extends State<_NavEditor> {
             ),
             const SizedBox(height: Space.md),
             Text(
-              _target == NavTarget.rail
-                  ? l10n.navEditRailHint
-                  : l10n.navEditDockHint,
+              _target == NavTarget.rail ? l10n.navEditRailHint : l10n.navEditDockHint,
               style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: Space.md),
@@ -203,10 +150,7 @@ class _NavEditorState extends State<_NavEditor> {
                   label: Text(l10n.layoutReset),
                 ),
                 const Spacer(),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(l10n.commonFinished),
-                ),
+                FilledButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonFinished)),
               ],
             ),
           ],
@@ -261,8 +205,7 @@ class _DockList extends StatelessWidget {
   const _DockList({super.key, required this.prefs});
   final UiPrefs prefs;
 
-  void _set(List<int> tabs) =>
-      prefs.update((p) => p.dockTabs = [for (final t in tabs) Tabs.names[t]]);
+  void _set(List<int> tabs) => prefs.update((p) => p.dockTabs = [for (final t in tabs) Tabs.names[t]]);
 
   @override
   Widget build(BuildContext context) {
@@ -297,17 +240,11 @@ class _DockList extends StatelessWidget {
               trailing: dock[i] == Tabs.settings
                   ? Tooltip(
                       message: l10n.navEditSettingsStays,
-                      child: Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: cs.outline,
-                      ),
+                      child: Icon(Icons.lock_outline_rounded, size: 18, color: cs.outline),
                     )
                   : IconButton(
                       tooltip: l10n.commonRemove,
-                      onPressed: dock.length <= NavLayout.dockMin
-                          ? null
-                          : () => _set([...dock]..removeAt(i)),
+                      onPressed: dock.length <= NavLayout.dockMin ? null : () => _set([...dock]..removeAt(i)),
                       icon: const Icon(Icons.remove_circle_outline_rounded),
                     ),
             ),
@@ -322,9 +259,7 @@ class _DockList extends StatelessWidget {
                   ActionChip(
                     avatar: Icon(shellDestinations[t].icon, size: 18),
                     label: Text(shellDestinations[t].label),
-                    onPressed: full
-                        ? null
-                        : () => _set([...dock]..insert(dock.length - 1, t)),
+                    onPressed: full ? null : () => _set([...dock]..insert(dock.length - 1, t)),
                   ),
               ],
             ),
@@ -347,13 +282,7 @@ Widget _lift(Widget child, int index, Animation<double> a) => AnimatedBuilder(
 );
 
 class _DestRow extends StatelessWidget {
-  const _DestRow({
-    super.key,
-    required this.index,
-    required this.tab,
-    this.dense = false,
-    this.trailing,
-  });
+  const _DestRow({super.key, required this.index, required this.tab, this.dense = false, this.trailing});
   final int index, tab;
   final bool dense;
   final Widget? trailing;
@@ -378,16 +307,10 @@ class _DestRow extends StatelessWidget {
                 width: dense ? 36 : 56,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: dense
-                      ? cs.surfaceContainerHighest
-                      : cs.secondaryContainer,
+                  color: dense ? cs.surfaceContainerHighest : cs.secondaryContainer,
                   borderRadius: BorderRadius.circular(Corners.full),
                 ),
-                child: Icon(
-                  d.icon,
-                  size: 20,
-                  color: dense ? cs.onSurfaceVariant : cs.onSecondaryContainer,
-                ),
+                child: Icon(d.icon, size: 20, color: dense ? cs.onSurfaceVariant : cs.onSecondaryContainer),
               ),
               const SizedBox(width: Space.md),
               Expanded(child: Text(d.label)),
@@ -416,19 +339,12 @@ class _Separator extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             children: [
-              Expanded(
-                child: Divider(color: cs.primary.withValues(alpha: 0.5)),
-              ),
+              Expanded(child: Divider(color: cs.primary.withValues(alpha: 0.5))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                child: Text(
-                  l10n.navEditFoot,
-                  style: tt.labelMedium?.copyWith(color: cs.primary),
-                ),
+                child: Text(l10n.navEditFoot, style: tt.labelMedium?.copyWith(color: cs.primary)),
               ),
-              Expanded(
-                child: Divider(color: cs.primary.withValues(alpha: 0.5)),
-              ),
+              Expanded(child: Divider(color: cs.primary.withValues(alpha: 0.5))),
             ],
           ),
         ),
@@ -447,14 +363,8 @@ class _DockPreview extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.sm,
-        vertical: Space.sm,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Corners.full),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.sm),
+      decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.full)),
       child: Row(
         children: [
           for (final (i, t) in tabs.indexed)
@@ -471,13 +381,9 @@ class _DockPreview extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      i == 0
-                          ? shellDestinations[t].selected
-                          : shellDestinations[t].icon,
+                      i == 0 ? shellDestinations[t].selected : shellDestinations[t].icon,
                       size: 20,
-                      color: i == 0
-                          ? cs.onSecondaryContainer
-                          : cs.onSurfaceVariant,
+                      color: i == 0 ? cs.onSecondaryContainer : cs.onSurfaceVariant,
                     ),
                     Text(
                       shellDestinations[t].label,

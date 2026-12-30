@@ -14,12 +14,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../l10n/l10n.dart';
 
 class AssistantOutlineCard extends StatelessWidget {
-  const AssistantOutlineCard({
-    super.key,
-    required this.lectureId,
-    required this.chapters,
-    required this.onAction,
-  });
+  const AssistantOutlineCard({super.key, required this.lectureId, required this.chapters, required this.onAction});
   final String lectureId;
   final List chapters;
   final ValueChanged<Map<String, dynamic>> onAction;
@@ -30,19 +25,13 @@ class AssistantOutlineCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Space.xs),
       padding: const EdgeInsets.symmetric(vertical: Space.sm),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.xl)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.sm),
-            child: Text(
-              l10n.chatOutlineChapters(chapters.length),
-              style: tt.labelLarge?.copyWith(color: cs.primary),
-            ),
+            child: Text(l10n.chatOutlineChapters(chapters.length), style: tt.labelLarge?.copyWith(color: cs.primary)),
           ),
           for (final c in chapters.whereType<Map>())
             InkWell(

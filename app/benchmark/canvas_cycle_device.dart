@@ -53,22 +53,13 @@ class _ProbeApi extends Api {
   _ProbeApi() : super('http://127.0.0.1:9', 'fixture');
   final fixture = _sample();
   @override
-  Future<dynamic> studyCanvas(String id) async =>
-      jsonDecode(jsonEncode(fixture));
+  Future<dynamic> studyCanvas(String id) async => jsonDecode(jsonEncode(fixture));
   @override
-  Future<dynamic> saveStudyCanvas(
-    String id,
-    Map<String, dynamic> document,
-  ) async => document;
+  Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) async => document;
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
-      <String, dynamic>{};
+  Future<dynamic> get(String path, [Map<String, String>? query]) async => <String, dynamic>{};
   @override
-  Stream<Map<String, dynamic>> sse(
-    String path, {
-    String method = 'GET',
-    Object? body,
-  }) => const Stream.empty();
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) => const Stream.empty();
 }
 
 Future<int?> _heap() async {
@@ -78,18 +69,11 @@ Future<int?> _heap() async {
     if (base == null || !InternetAddress(base.host).isLoopback) return null;
     final url = base
         .resolve('getMemoryUsage')
-        .replace(
-          queryParameters: {
-            'isolateId': developer.Service.getIsolateId(Isolate.current),
-          },
-        );
+        .replace(queryParameters: {'isolateId': developer.Service.getIsolateId(Isolate.current)});
     final request = await client.getUrl(url);
     request.followRedirects = false;
     final res = await request.close();
-    return jsonDecode(
-          await res.transform(utf8.decoder).join(),
-        )['result']['heapUsage']
-        as int?;
+    return jsonDecode(await res.transform(utf8.decoder).join())['result']['heapUsage'] as int?;
   } catch (_) {
     return null;
   } finally {
@@ -116,10 +100,7 @@ Future<void> main() async {
     MaterialApp(
       theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
       home: Scaffold(
-        body: ValueListenableBuilder<Widget>(
-          valueListenable: canvas,
-          builder: (_, child, _) => child,
-        ),
+        body: ValueListenableBuilder<Widget>(valueListenable: canvas, builder: (_, child, _) => child),
       ),
     ),
   );
@@ -131,13 +112,7 @@ Future<void> main() async {
     final key = GlobalKey<StudyCanvasState>();
     canvas.value = StudyCanvasSurface(
       prefs: prefs,
-      child: StudyCanvas.notebook(
-        key: key,
-        api: api,
-        id: 'probe',
-        name: 'Fixture',
-        onBack: () {},
-      ),
+      child: StudyCanvas.notebook(key: key, api: api, id: 'probe', name: 'Fixture', onBack: () {}),
     );
     for (var i = 0; i < 180 && key.currentState?.document == null; i++) {
       await scheduler.endOfFrame;
@@ -165,10 +140,7 @@ Future<void> main() async {
     throw StateError('Invalid profile sample: $errors Flutter errors');
   }
   if (total.isEmpty) throw StateError('No profile frames');
-  Map<String, int> timings(
-    String label,
-    Duration Function(ui.FrameTiming) measure,
-  ) {
+  Map<String, int> timings(String label, Duration Function(ui.FrameTiming) measure) {
     final us = frames.map((f) => measure(f).inMicroseconds).toList()..sort();
     return {
       '${label}_p50_us': us[us.length ~/ 2],

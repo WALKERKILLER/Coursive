@@ -26,8 +26,7 @@ class StudyShapeHold {
 
   /// Once stationary, wait for two outside observations before admitting
   /// motion again. The first may be a single spurious stylus report.
-  bool suppress(Offset p) =>
-      frozen && (!_outside || (p - _origin!).distance <= _radius);
+  bool suppress(Offset p) => frozen && (!_outside || (p - _origin!).distance <= _radius);
 
   void observe(Offset point, Duration time, int count, bool Function() tryFit) {
     final previous = _window.lastOrNull;
@@ -51,8 +50,7 @@ class StudyShapeHold {
     if (frozen || _window.length < 6 || now - _window.first.us < 48000) return;
     // Sort only the bounded dwell window, never the entire stroke.
     final center = _median(_window);
-    final radii = [for (final s in _window) (s.point - center).distance]
-      ..sort();
+    final radii = [for (final s in _window) (s.point - center).distance]..sort();
     final n = _window.length ~/ 2;
     final delta = _median(_window.skip(n)) - _median(_window.take(n));
     final speed = delta.distance * 1e6 / (_window[n].us - _window.first.us);
@@ -60,12 +58,7 @@ class StudyShapeHold {
       _origin = center;
       // Do not trim an intentional short hook entering the dwell window.
       // Keep everything up to the first sample in the settled inner cluster.
-      _frozenCount = _window
-          .firstWhere(
-            (s) => (s.point - center).distance <= 2,
-            orElse: () => _window.last,
-          )
-          .count;
+      _frozenCount = _window.firstWhere((s) => (s.point - center).distance <= 2, orElse: () => _window.last).count;
     } else if (!far && speed > 90) {
       // A slow deliberate stroke can remain within the radius. Its filtered
       // direction still advances, unlike an isolated outlier or hand tremor.
@@ -110,11 +103,7 @@ class ShapeSnap {
     _frame = null;
   }
 
-  void start(
-    StudyShape shape,
-    List<Offset> raw,
-    void Function(List<Offset>) draw,
-  ) {
+  void start(StudyShape shape, List<Offset> raw, void Function(List<Offset>) draw) {
     cancel();
     final from = StudyShape.transitionSource(raw);
     final to = shape.transitionTarget(from);
@@ -127,10 +116,7 @@ class ShapeSnap {
         return;
       }
       final value = 1 - (1 - fraction) * (1 - fraction);
-      draw([
-        for (var i = 0; i < from.length; i++)
-          Offset.lerp(from[i], to[i], value)!,
-      ]);
+      draw([for (var i = 0; i < from.length; i++) Offset.lerp(from[i], to[i], value)!]);
       _frame = SchedulerBinding.instance.scheduleFrameCallback(tick);
     }
 
@@ -154,8 +140,7 @@ class ShapeWiggle {
   }
 
   bool add(Offset p, Duration stamp) {
-    if (_extreme == null ||
-        _start != null && (stamp - _start!).inMilliseconds > 450) {
+    if (_extreme == null || _start != null && (stamp - _start!).inMilliseconds > 450) {
       reset(p);
       return false;
     }

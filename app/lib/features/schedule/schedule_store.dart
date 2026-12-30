@@ -6,8 +6,7 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 
-String isoDate(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String isoDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -41,9 +40,7 @@ class ScheduleStore extends ChangeNotifier {
     try {
       final r = jsonList(await app.api.get('/api/schedule'));
       if (ticket != _request) return;
-      items = r
-          .map((e) => ScheduleItem((e as Map).cast<String, dynamic>()))
-          .toList();
+      items = r.map((e) => ScheduleItem((e as Map).cast<String, dynamic>())).toList();
       loaded = true;
       notifyListeners();
     } catch (_) {
@@ -58,8 +55,7 @@ class ScheduleStore extends ChangeNotifier {
     return null;
   }
 
-  List<ScheduleItem> forLecture(String lectureId) =>
-      items.where((i) => i.lectureId == lectureId).toList();
+  List<ScheduleItem> forLecture(String lectureId) => items.where((i) => i.lectureId == lectureId).toList();
 
   List<ScheduleItem> onDay(DateTime d) {
     final k = isoDate(d);
@@ -69,21 +65,14 @@ class ScheduleStore extends ChangeNotifier {
   /// Open items that are overdue or due within the next two days.
   int get dueSoon {
     final limit = isoDate(dayOf(DateTime.now()).add(const Duration(days: 2)));
-    return items
-        .where((i) => !i.done && i.dueDate.compareTo(limit) <= 0)
-        .length;
+    return items.where((i) => !i.done && i.dueDate.compareTo(limit) <= 0).length;
   }
 
   List<ScheduleItem> upcoming({int days = 14}) {
     final today = isoDate(dayOf(DateTime.now()));
     final limit = isoDate(dayOf(DateTime.now()).add(Duration(days: days)));
     return items
-        .where(
-          (i) =>
-              !i.done &&
-              i.dueDate.compareTo(limit) <= 0 &&
-              (i.dueDate.compareTo(today) >= 0 || i.overdue),
-        )
+        .where((i) => !i.done && i.dueDate.compareTo(limit) <= 0 && (i.dueDate.compareTo(today) >= 0 || i.overdue))
         .toList();
   }
 
@@ -94,17 +83,12 @@ class ScheduleStore extends ChangeNotifier {
     } else {
       items.add(it);
     }
-    items.sort(
-      (a, b) => a.dueDate != b.dueDate
-          ? a.dueDate.compareTo(b.dueDate)
-          : a.dueTime.compareTo(b.dueTime),
-    );
+    items.sort((a, b) => a.dueDate != b.dueDate ? a.dueDate.compareTo(b.dueDate) : a.dueTime.compareTo(b.dueTime));
     notifyListeners();
   }
 
   Future<ScheduleItem> add(Map<String, dynamic> fields) async {
-    final r = (await app.api.post('/api/schedule', fields) as Map)
-        .cast<String, dynamic>();
+    final r = (await app.api.post('/api/schedule', fields) as Map).cast<String, dynamic>();
     final it = ScheduleItem((r['item'] as Map).cast<String, dynamic>());
     _replace(it);
     return it;
@@ -122,10 +106,7 @@ class ScheduleStore extends ChangeNotifier {
       };
       _replace(
         ScheduleItem(
-          (await app.api.patch(
-            '$path/${Uri.encodeComponent(it.id)}',
-            patch,
-          ) as Map).cast<String, dynamic>(),
+          (await app.api.patch('$path/${Uri.encodeComponent(it.id)}', patch) as Map).cast<String, dynamic>(),
         ),
       );
     } catch (e) {
@@ -150,9 +131,8 @@ class ScheduleStore extends ChangeNotifier {
   Future<ScheduleItem> restore(ScheduleItem it) async {
     if (!it.isLms) return add({...it.j}..remove('id'));
     final back = ScheduleItem(
-      (await app.api.patch('/api/schedule/${Uri.encodeComponent(it.id)}', {
-        'hidden': false,
-      }) as Map).cast<String, dynamic>(),
+      (await app.api.patch('/api/schedule/${Uri.encodeComponent(it.id)}', {'hidden': false}) as Map)
+          .cast<String, dynamic>(),
     );
     _replace(back);
     return back;

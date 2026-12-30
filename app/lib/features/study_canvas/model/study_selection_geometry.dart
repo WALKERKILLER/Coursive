@@ -3,16 +3,7 @@ import 'dart:ui';
 
 // Independently implemented region editing. Reference observations are indexed
 // in docs/notein-input-reference.md; these handles change the crop, not objects.
-enum StudySelectionHandle {
-  topLeft,
-  top,
-  topRight,
-  right,
-  bottomRight,
-  bottom,
-  bottomLeft,
-  left,
-}
+enum StudySelectionHandle { topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left }
 
 Map<StudySelectionHandle, Offset> studySelectionHandles(Rect r) => {
   StudySelectionHandle.topLeft: r.topLeft,
@@ -25,11 +16,7 @@ Map<StudySelectionHandle, Offset> studySelectionHandles(Rect r) => {
   StudySelectionHandle.left: r.centerLeft,
 };
 
-StudySelectionHandle? studySelectionHandleAt(
-  Rect r,
-  Offset p,
-  double tolerance,
-) {
+StudySelectionHandle? studySelectionHandleAt(Rect r, Offset p, double tolerance) {
   // Choose the nearest visible handle, including on very small selections.
   final handles = studySelectionHandles(r).entries.toList()
     ..sort((a, b) => (a.value - p).distance.compareTo((b.value - p).distance));
@@ -47,27 +34,14 @@ StudySelectionHandle? studySelectionHandleAt(
   return null;
 }
 
-Rect studyResizeSelection(
-  Rect r,
-  StudySelectionHandle h,
-  Offset delta,
-  double minimum,
-) {
-  final left = [
-    StudySelectionHandle.left,
-    StudySelectionHandle.topLeft,
-    StudySelectionHandle.bottomLeft,
-  ].contains(h);
+Rect studyResizeSelection(Rect r, StudySelectionHandle h, Offset delta, double minimum) {
+  final left = [StudySelectionHandle.left, StudySelectionHandle.topLeft, StudySelectionHandle.bottomLeft].contains(h);
   final right = [
     StudySelectionHandle.right,
     StudySelectionHandle.topRight,
     StudySelectionHandle.bottomRight,
   ].contains(h);
-  final top = [
-    StudySelectionHandle.top,
-    StudySelectionHandle.topLeft,
-    StudySelectionHandle.topRight,
-  ].contains(h);
+  final top = [StudySelectionHandle.top, StudySelectionHandle.topLeft, StudySelectionHandle.topRight].contains(h);
   final bottom = [
     StudySelectionHandle.bottom,
     StudySelectionHandle.bottomLeft,
@@ -83,16 +57,9 @@ Rect studyResizeSelection(
 
 /// Find actual empty space; never clamp a toolbar back onto the selected area.
 /// A null result asks the host for a separate footer outside the canvas.
-Rect? studySelectionMenuRect(
-  Rect selection,
-  Rect viewport,
-  List<Rect> obstacles,
-) {
+Rect? studySelectionMenuRect(Rect selection, Rect viewport, List<Rect> obstacles) {
   var free = [viewport];
-  for (final blocked in [
-    selection.inflate(12),
-    ...obstacles.map((r) => r.inflate(6)),
-  ]) {
+  for (final blocked in [selection.inflate(12), ...obstacles.map((r) => r.inflate(6))]) {
     free = _maximal([for (final r in free) ..._subtract(r, blocked)]);
   }
   final choices = <Rect>[];
@@ -103,8 +70,7 @@ Rect? studySelectionMenuRect(
     final y = (selection.top - 60).clamp(r.top, r.bottom - 48);
     choices.add(Rect.fromLTWH(x, y, width, 48));
   }
-  double score(Rect r) =>
-      (r.center - selection.topCenter).distance + (600 - r.width) * .15;
+  double score(Rect r) => (r.center - selection.topCenter).distance + (600 - r.width) * .15;
   choices.sort((a, b) => score(a).compareTo(score(b)));
   return choices.firstOrNull;
 }
@@ -113,37 +79,19 @@ Rect? studySelectionMenuRect(
 /// centered above it if it can, otherwise as near to that as the free
 /// space allows, never over the selection or [obstacles]. Null when nothing
 /// fits.
-Offset? studyFloatingPosition(
-  Rect selection,
-  Rect viewport,
-  List<Rect> obstacles,
-  Size size, {
-  double gap = 8,
-}) {
+Offset? studyFloatingPosition(Rect selection, Rect viewport, List<Rect> obstacles, Size size, {double gap = 8}) {
   var free = [viewport];
-  for (final blocked in [
-    selection.inflate(gap),
-    ...obstacles.map((r) => r.inflate(6)),
-  ]) {
+  for (final blocked in [selection.inflate(gap), ...obstacles.map((r) => r.inflate(6))]) {
     free = _maximal([for (final r in free) ..._subtract(r, blocked)]);
   }
   if (viewport.width < size.width || viewport.height < size.height) return null;
   final visible = selection.intersect(viewport);
   final center = visible.isEmpty ? selection.center.dx : visible.center.dx;
-  final x = (center - size.width / 2).clamp(
-    viewport.left,
-    viewport.right - size.width,
-  );
+  final x = (center - size.width / 2).clamp(viewport.left, viewport.right - size.width);
   final ideal = Offset(x, selection.top - gap - size.height);
   for (final point in [ideal, Offset(x, selection.bottom + gap)]) {
     final bar = point & size;
-    if (free.any(
-      (r) =>
-          r.left <= bar.left &&
-          r.right >= bar.right &&
-          r.top <= bar.top &&
-          r.bottom >= bar.bottom,
-    )) {
+    if (free.any((r) => r.left <= bar.left && r.right >= bar.right && r.top <= bar.top && r.bottom >= bar.bottom)) {
       return point;
     }
   }
@@ -151,10 +99,7 @@ Offset? studyFloatingPosition(
   var distance = double.infinity;
   for (final r in free) {
     if (r.width < size.width || r.height < size.height) continue;
-    final p = Offset(
-      ideal.dx.clamp(r.left, r.right - size.width),
-      ideal.dy.clamp(r.top, r.bottom - size.height),
-    );
+    final p = Offset(ideal.dx.clamp(r.left, r.right - size.width), ideal.dy.clamp(r.top, r.bottom - size.height));
     if ((p - ideal).distance < distance) {
       distance = (p - ideal).distance;
       best = p;
@@ -199,15 +144,7 @@ Rect studyLinkTarget(List<Offset> points, int i, double cornerRadius) {
   final opposite = (points[(i + 2) % 4] + points[(i + 3) % 4]) / 2;
   final across = midpoint - opposite;
   final clearance = (a - b).distance / 2;
-  final radius = math.min(
-    18.0,
-    math.min(
-      math.max(6.0, clearance - cornerRadius),
-      math.max(6.0, across.distance / 3),
-    ),
-  );
-  final at = across.distance < 24 && across.distance > 0
-      ? midpoint + across / across.distance * 6
-      : midpoint;
+  final radius = math.min(18.0, math.min(math.max(6.0, clearance - cornerRadius), math.max(6.0, across.distance / 3)));
+  final at = across.distance < 24 && across.distance > 0 ? midpoint + across / across.distance * 6 : midpoint;
   return Rect.fromCircle(center: at, radius: radius);
 }

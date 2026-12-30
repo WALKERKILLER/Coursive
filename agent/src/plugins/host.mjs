@@ -7,7 +7,16 @@ import { join, sep } from "node:path";
 import { loadPluginModule } from "../plugin-module.mjs";
 import { PERMISSIONS, CATEGORIES, bad, PRIVATE, ID, ACTION_TIMEOUT_MS, MAX_PLAYBOOK } from "./policy.mjs";
 import { applySettings, validateManifest, publicManifest } from "./manifest.mjs";
-import { packageIndex, verifyFiles, missingGrants, approval, checkVersion, matchesInstallation, webIndex, readSkills } from "./assets.mjs";
+import {
+	packageIndex,
+	verifyFiles,
+	missingGrants,
+	approval,
+	checkVersion,
+	matchesInstallation,
+	webIndex,
+	readSkills,
+} from "./assets.mjs";
 import { execFileP, CatalogService } from "./catalog.mjs";
 import { PluginActions } from "./actions.mjs";
 import { runEffects, stubPi, RuntimeAPI } from "./runtime.mjs";
@@ -34,7 +43,20 @@ export class PluginHost {
 	 * @param {Function} [o.inkInterest] report whether any active observer can receive ink
 	 * @param {number} [o.actionTimeoutMs] how long an action may run
 	 */
-	constructor({ dataDir, libraryRoot, bundledDir, daemon, assist, hostDaemon = daemon, notify = () => {}, inkInterest = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
+	constructor({
+		dataDir,
+		libraryRoot,
+		bundledDir,
+		daemon,
+		assist,
+		hostDaemon = daemon,
+		notify = () => {},
+		inkInterest = () => {},
+		convOf = () => null,
+		guard = (_c, t) => t,
+		fetch = globalThis.fetch,
+		actionTimeoutMs = ACTION_TIMEOUT_MS,
+	}) {
 		this.root = join(dataDir, "plugins");
 		this.stateFile = join(dataDir, "plugins.json");
 		this.libraryRoot = libraryRoot;
@@ -64,11 +86,16 @@ export class PluginHost {
 		this.#stateReady = false;
 		const snapshot = await readStoredJSON(this.stateFile, {});
 		const state = { allow_third_party: false, plugins: {}, catalogs: [], ...snapshot };
-		if (!state.plugins || typeof state.plugins !== "object" || Array.isArray(state.plugins)
-			|| !Array.isArray(state.catalogs) || typeof state.allow_third_party !== "boolean") {
+		if (
+			!state.plugins ||
+			typeof state.plugins !== "object" ||
+			Array.isArray(state.plugins) ||
+			!Array.isArray(state.catalogs) ||
+			typeof state.allow_third_party !== "boolean"
+		) {
 			throw bad("助手状态文件格式无效：plugins.json");
 		}
-		await chmod(this.stateFile, PRIVATE).catch(error => {
+		await chmod(this.stateFile, PRIVATE).catch((error) => {
 			if (error.code !== "ENOENT") throw error;
 		});
 		this.state = state;
@@ -93,9 +120,11 @@ export class PluginHost {
 		for (const entry of await readdir(root, { withFileTypes: true })) {
 			const match = /^([a-z][a-z0-9-]{1,31})\.old-[a-f0-9]{24}$/.exec(entry.name);
 			if (!match || !entry.isDirectory() || (only && only !== match[1])) continue;
-			const id = match[1], saved = this.state.plugins[id];
+			const id = match[1],
+				saved = this.state.plugins[id];
 			if (!saved?.files || saved.source.startsWith("bundled:")) continue;
-			const target = join(root, id), backup = join(root, entry.name);
+			const target = join(root, id),
+				backup = join(root, entry.name);
 			if (await matchesInstallation(target, saved.files)) {
 				await rm(backup, { recursive: true });
 			} else if (await matchesInstallation(backup, saved.files)) {
@@ -131,48 +160,92 @@ export class PluginHost {
 		return m;
 	}
 
-
 	/** @type {any} the methods below pass their arguments on */
 	catalogService = new CatalogService(this);
-	officialCatalog(...args) { return this.catalogService.officialCatalog(...args); }
-	indexCatalog(...args) { return this.catalogService.indexCatalog(...args); }
-	catalog(...args) { return this.catalogService.catalog(...args); }
-	addCatalog(...args) { return this.catalogService.addCatalog(...args); }
-	removeCatalog(...args) { return this.catalogService.removeCatalog(...args); }
-	setAllowThirdParty(...args) { return this.catalogService.setAllowThirdParty(...args); }
-	preview(...args) { return this.catalogService.preview(...args); }
-	isOfficialId(...args) { return this.catalogService.isOfficialId(...args); }
-	dropStaged(...args) { return this.catalogService.dropStaged(...args); }
+	officialCatalog(...args) {
+		return this.catalogService.officialCatalog(...args);
+	}
+	indexCatalog(...args) {
+		return this.catalogService.indexCatalog(...args);
+	}
+	catalog(...args) {
+		return this.catalogService.catalog(...args);
+	}
+	addCatalog(...args) {
+		return this.catalogService.addCatalog(...args);
+	}
+	removeCatalog(...args) {
+		return this.catalogService.removeCatalog(...args);
+	}
+	setAllowThirdParty(...args) {
+		return this.catalogService.setAllowThirdParty(...args);
+	}
+	preview(...args) {
+		return this.catalogService.preview(...args);
+	}
+	isOfficialId(...args) {
+		return this.catalogService.isOfficialId(...args);
+	}
+	dropStaged(...args) {
+		return this.catalogService.dropStaged(...args);
+	}
 
 	/** @type {any} */
 	runtimeService = new RuntimeAPI(this);
-	courseApi(...args) { return this.runtimeService.courseApi(...args); }
-	wrapPi(...args) { return this.runtimeService.wrapPi(...args); }
-	guardedExecute(...args) { return this.runtimeService.guardedExecute(...args); }
-	coursiveApi(...args) { return this.runtimeService.coursiveApi(...args); }
+	courseApi(...args) {
+		return this.runtimeService.courseApi(...args);
+	}
+	wrapPi(...args) {
+		return this.runtimeService.wrapPi(...args);
+	}
+	guardedExecute(...args) {
+		return this.runtimeService.guardedExecute(...args);
+	}
+	coursiveApi(...args) {
+		return this.runtimeService.coursiveApi(...args);
+	}
 
 	/** @type {any} */
 	actionsService = new PluginActions(this);
-	runAction(...args) { return this.actionsService.runAction(...args); }
-	bridgeAction(...args) { return this.actionsService.bridgeAction(...args); }
-	inkHandlers(...args) { return this.actionsService.inkHandlers(...args); }
-	emitCardInk(...args) { return this.actionsService.emitCardInk(...args); }
-	parsePage(...args) { return this.actionsService.parsePage(...args); }
-	webPage(...args) { return this.actionsService.webPage(...args); }
+	runAction(...args) {
+		return this.actionsService.runAction(...args);
+	}
+	bridgeAction(...args) {
+		return this.actionsService.bridgeAction(...args);
+	}
+	inkHandlers(...args) {
+		return this.actionsService.inkHandlers(...args);
+	}
+	emitCardInk(...args) {
+		return this.actionsService.emitCardInk(...args);
+	}
+	parsePage(...args) {
+		return this.actionsService.parsePage(...args);
+	}
+	webPage(...args) {
+		return this.actionsService.webPage(...args);
+	}
 	async confirm(token, added = []) {
 		if (this.installing) throw bad("另一个插件正在安装", 409);
 		const s = this.staged.get(token);
 		if (!s) throw bad("安装预览已过期，请重新安装", 410);
 		const { manifest, dir, source, official, web, files, old } = s;
 		const id = manifest.id;
-		if (!Array.isArray(added) || JSON.stringify(added) !== JSON.stringify(s.added)) throw bad("需要再次确认新增权限", 403);
+		if (!Array.isArray(added) || JSON.stringify(added) !== JSON.stringify(s.added))
+			throw bad("需要再次确认新增权限", 403);
 		this.staged.delete(token);
 		this.installing = true;
 		const target = join(this.root, "pkgs", id);
 		const backup = target + ".old-" + token;
-		let saved = false, replaced = false, changed = false;
+		let saved = false,
+			replaced = false,
+			changed = false;
 		try {
-			if (old !== this.state.plugins[id] || (old && JSON.stringify(s.added) !== JSON.stringify(missingGrants(manifest, old)))) throw bad("安装状态已变更，请重新预览", 409);
+			if (
+				old !== this.state.plugins[id] ||
+				(old && JSON.stringify(s.added) !== JSON.stringify(missingGrants(manifest, old)))
+			)
+				throw bad("安装状态已变更，请重新预览", 409);
 			checkVersion(manifest, old);
 			await this.recoverPackages(id);
 			let installed = files;
@@ -181,21 +254,40 @@ export class PluginHost {
 				const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
 				if (Object.keys(pkg.dependencies ?? {}).length) {
 					if (source.startsWith("index:")) throw bad("签名插件必须打包全部运行依赖");
-					await execFileP("npm", ["install", "--omit=dev", "--ignore-scripts", "--no-bin-links", "--no-audit", "--no-fund"], { cwd: dir, timeout: 300_000 });
+					await execFileP(
+						"npm",
+						["install", "--omit=dev", "--ignore-scripts", "--no-bin-links", "--no-audit", "--no-fund"],
+						{ cwd: dir, timeout: 300_000 },
+					);
 					installed = await packageIndex(dir);
-					verifyFiles(files, Object.fromEntries(Object.entries(installed).filter(([path]) =>
-						Object.hasOwn(files, path) || (!path.startsWith("node_modules/") && path !== "package-lock.json"))));
+					verifyFiles(
+						files,
+						Object.fromEntries(
+							Object.entries(installed).filter(
+								([path]) =>
+									Object.hasOwn(files, path) || (!path.startsWith("node_modules/") && path !== "package-lock.json"),
+							),
+						),
+					);
 				}
-				if (existsSync(target)) { await rename(target, backup); saved = true; }
+				if (existsSync(target)) {
+					await rename(target, backup);
+					saved = true;
+				}
 				await rename(dir, target);
 				replaced = true;
 				verifyFiles(installed, await packageIndex(target));
 			}
 			this.state.plugins[id] = {
-				source, version: manifest.version, official, enabled: true, ...approval(manifest, installed),
+				source,
+				version: manifest.version,
+				official,
+				enabled: true,
+				...approval(manifest, installed),
 				settings: applySettings(manifest.settings, {}, old?.settings ?? {}),
 				...(web ? { web } : {}),
-				installed_at: old?.installed_at ?? Date.now(), updated_at: Date.now(),
+				installed_at: old?.installed_at ?? Date.now(),
+				updated_at: Date.now(),
 			};
 			changed = true;
 			await this.reload();
@@ -212,7 +304,10 @@ export class PluginHost {
 			}
 			if (replaced) await rm(target, { recursive: true, force: true });
 			if (saved) await rename(backup, target);
-			if (changed) { await this.reload(); await this.save(); }
+			if (changed) {
+				await this.reload();
+				await this.save();
+			}
 			throw e;
 		} finally {
 			this.installing = false;
@@ -232,7 +327,8 @@ export class PluginHost {
 		if (grant === true) {
 			const files = await packageIndex(dir);
 			const missing = missingGrants(m, s);
-			if (missing.includes("network") || missing.includes("exec") || !s.files) throw bad("请重新预览并确认权限范围", 409);
+			if (missing.includes("network") || missing.includes("exec") || !s.files)
+				throw bad("请重新预览并确认权限范围", 409);
 			const expected = { ...s.files };
 			if (!s.source.startsWith("index:")) {
 				for (const path of Object.keys(s.web ?? {})) if (!Object.hasOwn(files, path)) delete expected[path];
@@ -286,7 +382,9 @@ export class PluginHost {
 		}
 		const missing = manifest ? missingGrants(manifest, s) : [];
 		return {
-			...(manifest ? publicManifest(manifest) : { id, title: id, summary: "", icon: "extension", permissions: [], contributes: {} }),
+			...(manifest
+				? publicManifest(manifest)
+				: { id, title: id, summary: "", icon: "extension", permissions: [], contributes: {} }),
 			version: manifest?.version ?? s.version,
 			source: s.source,
 			official: s.official,
@@ -313,14 +411,30 @@ export class PluginHost {
 		for (const [id, s] of Object.entries(this.state.plugins)) {
 			if (!s.enabled) continue;
 			/** @type {any} */
-			const rec = { manifest: null, dir: null, mod: null, tools: [], skills: [], actions: new Map(), effects: [], error: null, coursive: null, status: null };
+			const rec = {
+				manifest: null,
+				dir: null,
+				mod: null,
+				tools: [],
+				skills: [],
+				actions: new Map(),
+				effects: [],
+				error: null,
+				coursive: null,
+				status: null,
+			};
 			this.loaded.set(id, rec);
 			try {
 				const dir = this.dirOf(id);
 				rec.dir = dir;
 				const installed = !s.source.startsWith("bundled:");
-				if (installed && (!(await lstat(join(this.root, "pkgs"))).isDirectory() ||
-					!(await lstat(dir)).isDirectory() || !(await lstat(join(dir, "package.json"))).isFile())) throw bad("插件目录或清单无效");
+				if (
+					installed &&
+					(!(await lstat(join(this.root, "pkgs"))).isDirectory() ||
+						!(await lstat(dir)).isDirectory() ||
+						!(await lstat(join(dir, "package.json"))).isFile())
+				)
+					throw bad("插件目录或清单无效");
 				rec.manifest = await this.readManifest(dir);
 				if (rec.manifest.id !== id) throw bad("插件标识不匹配", 409);
 				const missing = missingGrants(rec.manifest, s);
@@ -331,10 +445,12 @@ export class PluginHost {
 				if (installed) verifyFiles(s.files, await packageIndex(dir));
 				rec.skills = await readSkills(dir, rec.manifest.skills);
 				if (!rec.manifest.agent) continue;
-				if (installed && !Object.hasOwn(s.files, rec.manifest.agent.split(sep).join("/"))) throw bad("插件入口缺少校验记录", 409);
+				if (installed && !Object.hasOwn(s.files, rec.manifest.agent.split(sep).join("/")))
+					throw bad("插件入口缺少校验记录", 409);
 				rec.coursive = this.coursiveApi(rec);
 				const mod = await loadPluginModule(join(dir, rec.manifest.agent), this.generation);
-				if (mod.default !== undefined && typeof mod.default !== "function") throw new Error("agent 模块的 default 导出应为函数 (pi, coursive)");
+				if (mod.default !== undefined && typeof mod.default !== "function")
+					throw new Error("agent 模块的 default 导出应为函数 (pi, coursive)");
 				if (typeof mod.activate === "function") await mod.activate(rec.coursive);
 				if (typeof mod.default === "function") await mod.default(this.wrapPi(stubPi(), rec, true), rec.coursive);
 				rec.mod = mod;
@@ -353,9 +469,10 @@ export class PluginHost {
 		const out = [];
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
-			const scopedApi = conversation?.kind === "course" && conversation.course_id
-				? this.courseApi(rec, conversation.course_id, conversation.spaceId)
-				: rec.coursive;
+			const scopedApi =
+				conversation?.kind === "course" && conversation.course_id
+					? this.courseApi(rec, conversation.course_id, conversation.spaceId)
+					: rec.coursive;
 			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false, conversation), scopedApi) });
 		}
 		return out;
@@ -385,7 +502,10 @@ export class PluginHost {
 				label: m.title,
 				tools: rec.tools.map((t) => t.name),
 				descriptions: Object.fromEntries(rec.tools.map((t) => [t.name, t.description])),
-				playbook: rec.skills.map((k) => `## ${k.name}\n${k.body}`).join("\n\n").slice(0, MAX_PLAYBOOK),
+				playbook: rec.skills
+					.map((k) => `## ${k.name}\n${k.body}`)
+					.join("\n\n")
+					.slice(0, MAX_PLAYBOOK),
 				words: `${m.title} ${m.summary} ${m.categories.map((c) => CATEGORIES[c]).join(" ")} ${id}`,
 			};
 		}

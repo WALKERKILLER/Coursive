@@ -522,8 +522,10 @@ class SelectableMarkdownPassageState extends State<SelectableMarkdownPassage> im
   List<Widget> _palette(MarkdownPassageSelection p, VoidCallback dismiss) {
     if (!_editable) return const [];
     final cs = Theme.of(context).colorScheme;
-    final active = widget.marks.where((m) => m.style != null &&
-      (m.anchor.id == p.locator || p.matches(m.anchor))).firstOrNull?.style;
+    final active = widget.marks
+        .where((m) => m.style != null && (m.anchor.id == p.locator || p.matches(m.anchor)))
+        .firstOrNull
+        ?.style;
     final touch = {TargetPlatform.android, TargetPlatform.iOS}.contains(Theme.of(context).platform);
     final side = touch ? 44.0 : 36.0;
 
@@ -545,30 +547,42 @@ class SelectableMarkdownPassageState extends State<SelectableMarkdownPassage> im
     );
 
     return [
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final (style, label) in [
-          ('yellow', l10n.mdYellow), ('green', l10n.mdGreen),
-          ('blue', l10n.mdBlue), ('purple', l10n.mdPurple),
-        ])
-          button(style, label, Container(
-            width: Space.xl,
-            height: Space.xl,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: style == active ? Border.all(color: cs.primary, width: 2) : null,
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (style, label) in [
+            ('yellow', l10n.mdYellow),
+            ('green', l10n.mdGreen),
+            ('blue', l10n.mdBlue),
+            ('purple', l10n.mdPurple),
+          ])
+            button(
+              style,
+              label,
+              Container(
+                width: Space.xl,
+                height: Space.xl,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: style == active ? Border.all(color: cs.primary, width: 2) : null,
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.circle, size: 16, color: _markColors[style]),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(Icons.circle, size: 16, color: _markColors[style]),
-          )),
-      ]),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final (style, label, icon) in [
-          ('underline', l10n.mdFormatUnderline, Icons.format_underline),
-          ('strike', l10n.mdFormatStrike, Icons.strikethrough_s),
-          (null, l10n.mdFormatClear, Icons.format_clear),
-        ])
-          button(style, label, Icon(icon, size: 16, color: style != null && active == style ? cs.primary : null)),
-      ]),
+        ],
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (style, label, icon) in [
+            ('underline', l10n.mdFormatUnderline, Icons.format_underline),
+            ('strike', l10n.mdFormatStrike, Icons.strikethrough_s),
+            (null, l10n.mdFormatClear, Icons.format_clear),
+          ])
+            button(style, label, Icon(icon, size: 16, color: style != null && active == style ? cs.primary : null)),
+        ],
+      ),
     ];
   }
 

@@ -3,23 +3,13 @@ import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
 
 /// One side of [AssistantScopeSwitch].
-typedef ScopeSide = ({
-  Widget leading,
-  String label,
-  String tooltip,
-  VoidCallback? onTap,
-});
+typedef ScopeSide = ({Widget leading, String label, String tooltip, VoidCallback? onTap});
 
 /// Switches the panel between the bot's thread and the conversation about
 /// one course (or a plain chat). A filled thumb slides under the open side;
 /// the other side stays readable so the way back is always in view.
 class AssistantScopeSwitch extends StatefulWidget {
-  const AssistantScopeSwitch({
-    super.key,
-    required this.bot,
-    required this.other,
-    required this.onBot,
-  });
+  const AssistantScopeSwitch({super.key, required this.bot, required this.other, required this.onBot});
 
   final ScopeSide bot, other;
 
@@ -36,13 +26,9 @@ class _AssistantScopeSwitchState extends State<AssistantScopeSwitch> {
 
   void _measure(Duration _) {
     if (!mounted) return;
-    final widths = [
-      for (final k in _keys) (k.currentContext?.size?.width ?? 0),
-    ];
+    final widths = [for (final k in _keys) (k.currentContext?.size?.width ?? 0)];
     if (widths.any((w) => w == 0)) return;
-    if (_widths != null &&
-        (_widths![0] - widths[0]).abs() < .5 &&
-        (_widths![1] - widths[1]).abs() < .5) {
+    if (_widths != null && (_widths![0] - widths[0]).abs() < .5 && (_widths![1] - widths[1]).abs() < .5) {
       return;
     }
     setState(() => _widths = widths);
@@ -56,10 +42,7 @@ class _AssistantScopeSwitchState extends State<AssistantScopeSwitch> {
     final w = _widths;
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: ShapeDecoration(
-        color: cs.surfaceContainerHigh,
-        shape: const StadiumBorder(),
-      ),
+      decoration: ShapeDecoration(color: cs.surfaceContainerHigh, shape: const StadiumBorder()),
       child: Stack(
         children: [
           if (w != null)
@@ -71,10 +54,7 @@ class _AssistantScopeSwitchState extends State<AssistantScopeSwitch> {
               top: 0,
               bottom: 0,
               child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: cs.secondaryContainer,
-                  shape: const StadiumBorder(),
-                ),
+                decoration: ShapeDecoration(color: cs.secondaryContainer, shape: const StadiumBorder()),
               ),
             ),
           Row(
@@ -107,13 +87,7 @@ class _AssistantScopeSwitchState extends State<AssistantScopeSwitch> {
 }
 
 class _Side extends StatelessWidget {
-  const _Side({
-    super.key,
-    required this.side,
-    required this.open,
-    required this.fill,
-    required this.duration,
-  });
+  const _Side({super.key, required this.side, required this.open, required this.fill, required this.duration});
 
   final ScopeSide side;
   final bool open, fill;
@@ -133,10 +107,7 @@ class _Side extends StatelessWidget {
         child: AnimatedContainer(
           duration: duration,
           curve: Motion.emphasized,
-          padding: EdgeInsets.symmetric(
-            horizontal: open ? Space.md : Space.sm + 2,
-            vertical: 5,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: open ? Space.md : Space.sm + 2, vertical: 5),
           decoration: ShapeDecoration(
             color: fill && open ? cs.secondaryContainer : Colors.transparent,
             shape: const StadiumBorder(),
@@ -162,11 +133,7 @@ class _Side extends StatelessWidget {
                     color: fg,
                     fontWeight: open ? FontWeight.w600 : FontWeight.w500,
                   ),
-                  child: Text(
-                    side.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(side.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ],

@@ -8,13 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
-StudyCard _card(String id, Rect bounds) => StudyCard(
-  id: id,
-  type: 'text',
-  layer: 'main',
-  text: 'Body $id',
-  rect: bounds,
-);
+StudyCard _card(String id, Rect bounds) =>
+    StudyCard(id: id, type: 'text', layer: 'main', text: 'Body $id', rect: bounds);
 
 void main() {
   test('search stacking is local to a visible viewport and ignored in captures', () {
@@ -40,14 +35,9 @@ void main() {
     expect(viewport.cardAt(next, view.center), next.cards.last);
   });
 
-  testWidgets('crossing empty space waits for the next reader approach', (
-    t,
-  ) async {
-    final doc = sheet()
-      ..cards.add(_card('next', const Rect.fromLTWH(1952, 200, 400, 300)));
-    doc.cards.addAll([
-      for (var i = 0; i < 48; i++) _card('far$i', Rect.fromLTWH(8000 + 500.0 * i, 200, 400, 300)),
-    ]);
+  testWidgets('crossing empty space waits for the next reader approach', (t) async {
+    final doc = sheet()..cards.add(_card('next', const Rect.fromLTWH(1952, 200, 400, 300)));
+    doc.cards.addAll([for (var i = 0; i < 48; i++) _card('far$i', Rect.fromLTWH(8000 + 500.0 * i, 200, 400, 300))]);
     addTearDown(doc.dispose);
     final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
     final next = find.byKey(const ValueKey('study-card/next'));
@@ -79,8 +69,7 @@ void main() {
       final culling = StudyViewportCulling();
       addTearDown(culling.dispose);
       final view = Rect.fromLTWH(0, 0, 1200 / zoom, 900 / zoom);
-      Rect box(double x, double y) =>
-          Rect.fromLTWH(x / zoom, y / zoom, 160 / zoom, 120 / zoom);
+      Rect box(double x, double y) => Rect.fromLTWH(x / zoom, y / zoom, 160 / zoom, 120 / zoom);
       doc.cards.addAll([
         _card('west', box(-460, 20)),
         _card('north', box(90, -440)),
@@ -103,53 +92,43 @@ void main() {
       final next = view.shift(Offset(245 / zoom, 265 / zoom));
       culling.cameraMoved(next, zoom);
       expect(culling.revision.value, 1);
-      expect(culling.layout(next, doc).map((c) => c.id), [
-        'east',
-        'south',
-        'visible',
-      ]);
+      expect(culling.layout(next, doc).map((c) => c.id), ['east', 'south', 'visible']);
     });
   }
 
-  test(
-    'rotated bounds, retained cards and replay update the reader margin',
-    () async {
-      const view = Rect.fromLTWH(0, 0, 1200, 800);
-      final culling = StudyViewportCulling();
-      addTearDown(culling.dispose);
-      final doc = sheet();
-      addTearDown(doc.dispose);
-      final card = _card('reader', const Rect.fromLTWH(1640, 200, 100, 320));
-      doc.cards.add(card);
-      expect(culling.layout(view, doc), isEmpty);
-      expect(culling.coverage.right, 1488);
-      doc.checkpoint();
-      card.rotation = math.pi / 2;
-      doc.changed();
-      expect(culling.layout(view, doc), isEmpty);
-      expect(
-        culling.coverage.right,
-        closeTo(card.visualBounds.left - 96, .001),
-      );
-      expect(culling.layout(view, doc, retain: {'reader'}), [card]);
-      expect(culling.coverage.right, 1488);
-      await doc.undo();
-      expect(culling.layout(view, doc), isEmpty);
-      expect(culling.coverage.right, 1488);
-      doc.redo();
-      expect(culling.layout(view, doc), isEmpty);
-      expect(culling.coverage.right, closeTo(1434, .001));
-      doc.layers.firstWhere((layer) => layer.id == 'main').visible = false;
-      expect(culling.layout(view, doc), isEmpty);
-      expect(culling.coverage.right, 1488);
-      culling.reset();
-      expect(culling.coverage, Rect.zero);
-      final fresh = sheet();
-      addTearDown(fresh.dispose);
-      expect(culling.layout(view, fresh), isEmpty);
-      expect(culling.coverage, view.inflate(288));
-    },
-  );
+  test('rotated bounds, retained cards and replay update the reader margin', () async {
+    const view = Rect.fromLTWH(0, 0, 1200, 800);
+    final culling = StudyViewportCulling();
+    addTearDown(culling.dispose);
+    final doc = sheet();
+    addTearDown(doc.dispose);
+    final card = _card('reader', const Rect.fromLTWH(1640, 200, 100, 320));
+    doc.cards.add(card);
+    expect(culling.layout(view, doc), isEmpty);
+    expect(culling.coverage.right, 1488);
+    doc.checkpoint();
+    card.rotation = math.pi / 2;
+    doc.changed();
+    expect(culling.layout(view, doc), isEmpty);
+    expect(culling.coverage.right, closeTo(card.visualBounds.left - 96, .001));
+    expect(culling.layout(view, doc, retain: {'reader'}), [card]);
+    expect(culling.coverage.right, 1488);
+    await doc.undo();
+    expect(culling.layout(view, doc), isEmpty);
+    expect(culling.coverage.right, 1488);
+    doc.redo();
+    expect(culling.layout(view, doc), isEmpty);
+    expect(culling.coverage.right, closeTo(1434, .001));
+    doc.layers.firstWhere((layer) => layer.id == 'main').visible = false;
+    expect(culling.layout(view, doc), isEmpty);
+    expect(culling.coverage.right, 1488);
+    culling.reset();
+    expect(culling.coverage, Rect.zero);
+    final fresh = sheet();
+    addTearDown(fresh.dispose);
+    expect(culling.layout(view, fresh), isEmpty);
+    expect(culling.coverage, view.inflate(288));
+  });
 
   for (final zoom in [.5, 1.0, 2.5]) {
     test('a column arrives progressively and stays until it clears the buffer at $zoom', () {
@@ -159,8 +138,7 @@ void main() {
       addTearDown(culling.dispose);
       final view = Rect.fromLTWH(0, 0, 1200 / zoom, 900 / zoom);
       Rect at(double x) => view.shift(Offset(x / zoom, 0));
-      StudyCard edge(String id, double y) =>
-          _card(id, Rect.fromLTWH(1720 / zoom, y / zoom, 160 / zoom, 120 / zoom));
+      StudyCard edge(String id, double y) => _card(id, Rect.fromLTWH(1720 / zoom, y / zoom, 160 / zoom, 120 / zoom));
       final upper = edge('upper', 0);
       final middle = edge('middle', 390);
       final lower = edge('lower', 780);
@@ -188,18 +166,12 @@ void main() {
     addTearDown(culling.dispose);
     doc.cards.addAll([
       for (var i = 0; i < 120; i++)
-        _card('grid$i', Rect.fromLTWH(373.0 * (i % 12), 266.0 * (i ~/ 12), 180, 110))
-          ..rotation = (i % 7) * .19,
+        _card('grid$i', Rect.fromLTWH(373.0 * (i % 12), 266.0 * (i ~/ 12), 180, 110))..rotation = (i % 7) * .19,
     ]);
     var mounted = <StudyCard>[];
     for (var i = 0; i <= 160; i++) {
       final zoom = doc.zoom = 1.2 + .65 * math.sin(i / 20);
-      final view = Rect.fromLTWH(
-        2000 + 2100 * math.sin(i / 23),
-        900 + 1050 * math.sin(i / 17),
-        900 / zoom,
-        640 / zoom,
-      );
+      final view = Rect.fromLTWH(2000 + 2100 * math.sin(i / 23), 900 + 1050 * math.sin(i / 17), 900 / zoom, 640 / zoom);
       final revision = culling.revision.value;
       culling.cameraMoved(view, zoom);
       final area = view.inflate(288 / zoom);

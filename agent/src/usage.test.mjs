@@ -45,10 +45,17 @@ test("summary fills zero days, groups and compares with the previous period", as
 		entryFrom(msg(at("2026-10-01")), { purpose: "chat", session_id: "a" }), // before both periods
 		entryFrom(msg(at("2026-10-05", 0)), { purpose: "chat", session_id: "a" }),
 		entryFrom(msg(at("2026-10-05", 23)), { purpose: "timeline" }),
-		entryFrom(msg(at("2026-10-07"), { provider: "openai", model: "gpt", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0.5 } } }), {
-			purpose: "chat",
-			session_id: "b",
-		}),
+		entryFrom(
+			msg(at("2026-10-07"), {
+				provider: "openai",
+				model: "gpt",
+				usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0.5 } },
+			}),
+			{
+				purpose: "chat",
+				session_id: "b",
+			},
+		),
 		entryFrom(msg(at("2026-10-08")), { purpose: "chat" }), // after range
 	]);
 	const s = await l.summary("2026-10-05", "2026-10-07", new Map([["a", "第一章"]]));
@@ -86,10 +93,16 @@ test("prune keeps the retention window and the backfill marker, never losing a c
 	assert.equal((await l.entries()).length, 2);
 	const [dropped] = await Promise.all([l.prune(now), l.record(entryFrom(msg(now)))]);
 	assert.equal(dropped, 1);
-	const lines = (await readFile(join(dir, "usage.jsonl"), "utf8")).trim().split("\n").map((x) => JSON.parse(x));
+	const lines = (await readFile(join(dir, "usage.jsonl"), "utf8"))
+		.trim()
+		.split("\n")
+		.map((x) => JSON.parse(x));
 	assert.equal(lines.length, 3);
 	assert.equal(lines[0].backfill, true);
-	assert.deepEqual((await l.entries()).map((e) => e.ts), [now - (KEEP_DAYS - 1) * day, now]);
+	assert.deepEqual(
+		(await l.entries()).map((e) => e.ts),
+		[now - (KEEP_DAYS - 1) * day, now],
+	);
 	assert.equal(await l.prune(now), 0);
 });
 
@@ -100,7 +113,10 @@ test("entries reads only lines appended since the last load", async () => {
 	assert.equal((await l.entries()).length, 1);
 	await appendFile(join(dir, "usage.jsonl"), `${JSON.stringify(entryFrom(msg(at("2026-10-06"))))}\n`);
 	const all = await l.entries();
-	assert.deepEqual(all.map((e) => localDay(e.ts)), ["2026-10-05", "2026-10-06"]);
+	assert.deepEqual(
+		all.map((e) => localDay(e.ts)),
+		["2026-10-05", "2026-10-06"],
+	);
 });
 
 test("concurrent reads, appends and prunes count each call once", async () => {
@@ -137,11 +153,19 @@ test("flush waits for appends still in flight", async () => {
 });
 
 test("calls pages newest first with filters", async () => {
-	const l = await ledgerWith([1, 2, 3, 4].map((h) => entryFrom(msg(at("2026-10-05", h)), { purpose: h % 2 ? "chat" : "vision" })));
+	const l = await ledgerWith(
+		[1, 2, 3, 4].map((h) => entryFrom(msg(at("2026-10-05", h)), { purpose: h % 2 ? "chat" : "vision" })),
+	);
 	const page = await l.calls({ limit: 2 });
-	assert.deepEqual(page.map((c) => new Date(c.ts).getHours()), [4, 3]);
+	assert.deepEqual(
+		page.map((c) => new Date(c.ts).getHours()),
+		[4, 3],
+	);
 	const next = await l.calls({ before: page[1].ts, limit: 5 });
-	assert.deepEqual(next.map((c) => new Date(c.ts).getHours()), [2, 1]);
+	assert.deepEqual(
+		next.map((c) => new Date(c.ts).getHours()),
+		[2, 1],
+	);
 	assert.equal((await l.calls({ purpose: "vision" })).length, 2);
 	await assert.rejects(l.calls({ before: "x" }), { status: 400 });
 	for (const limit of [-1, 0, 1.5, 201, Number.NaN]) await assert.rejects(l.calls({ limit }), { status: 400 });
@@ -170,7 +194,11 @@ test("backfill imports every assistant message once", async () => {
 		{ type: "message", message: { role: "toolResult", content: [], timestamp: 2 } },
 		{ type: "message", message: msg(at("2026-10-05", 10)) },
 	];
-	const sessions = { async *logs() { yield lines.map((l) => JSON.stringify(l)).join("\n"); } };
+	const sessions = {
+		async *logs() {
+			yield lines.map((l) => JSON.stringify(l)).join("\n");
+		},
+	};
 	const l = new UsageLedger(dir);
 	await l.record(entryFrom(msg(at("2026-10-05", 10)), { session_id: "s1" })); // already live-recorded
 	assert.equal(await l.backfill(sessions), 1);
@@ -192,7 +220,10 @@ test("a torn ledger tail survives pruning and cannot consume the next complete c
 	assert.equal(await ledger.prune(now), 1);
 	await ledger.record(entryFrom(msg(now)));
 	assert.match(await readFile(ledger.path, "utf8"), /^\{"ts":123,"input":\n/);
-	assert.deepEqual((await new UsageLedger(dir).entries()).map(e => e.ts), [now]);
+	assert.deepEqual(
+		(await new UsageLedger(dir).entries()).map((e) => e.ts),
+		[now],
+	);
 });
 
 test("unreadable usage cannot masquerade as an empty ledger or start backfill", async (t) => {
@@ -201,26 +232,34 @@ test("unreadable usage cannot masquerade as an empty ledger or start backfill", 
 	const ledger = new UsageLedger(dir);
 	await mkdir(ledger.path);
 	let opened = false;
-	// eslint-disable-next-line require-yield -- the ledger must fail before it reads any log
-	await assert.rejects(ledger.backfill({ async *logs() { opened = true; } }));
+	await assert.rejects(
+		ledger.backfill({
+			// eslint-disable-next-line require-yield -- the ledger must fail before it reads any log
+			async *logs() {
+				opened = true;
+			},
+		}),
+	);
 	assert.equal(opened, false);
 	await assert.rejects(ledger.prune());
 });
 
-test("an interrupted backfill marker cannot suppress retry or duplicate a call", async t => {
+test("an interrupted backfill marker cannot suppress retry or duplicate a call", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "usage-retry-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const ledger = new UsageLedger(dir);
 	await appendFile(ledger.path, '{"backfill":true,"ts":');
-	const sessions = { async *logs() {
-		yield JSON.stringify({ type: "message", message: msg(Date.now()) });
-	} };
+	const sessions = {
+		async *logs() {
+			yield JSON.stringify({ type: "message", message: msg(Date.now()) });
+		},
+	};
 	assert.equal(await ledger.backfill(sessions), 1);
 	assert.equal(await ledger.backfill(sessions), 0);
 	assert.equal((await ledger.entries()).length, 1);
 });
 
-test("appending and pruning both preserve private usage records", { skip: process.platform === "win32" }, async t => {
+test("appending and pruning both preserve private usage records", { skip: process.platform === "win32" }, async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "usage-mode-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const ledger = new UsageLedger(dir);

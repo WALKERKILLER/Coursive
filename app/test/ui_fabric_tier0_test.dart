@@ -7,14 +7,8 @@ import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
 void main() {
   for (final mode in Brightness.values) {
-    testWidgets('native disclosures, sort and local task state $mode', (
-      t,
-    ) async {
-      final host = UiFabricContext(
-        UiFabricSurface.reader,
-        scopeId: 'doc',
-        store: UiFabricSessionStore(),
-      );
+    testWidgets('native disclosures, sort and local task state $mode', (t) async {
+      final host = UiFabricContext(UiFabricSurface.reader, scopeId: 'doc', store: UiFabricSessionStore());
       const text =
           '> [!proof]- Proof\n> consequence\n<details><summary>hint</summary>secret</details>\n- [ ] read\n| rank | tag |\n| --- | --- |\n| 10 | first |\n| 2 | second |';
       Widget build() => MaterialApp(
@@ -23,9 +17,7 @@ void main() {
           body: MediaQuery(
             data: const MediaQueryData(disableAnimations: true),
             child: SelectionArea(
-              child: SingleChildScrollView(
-                child: CoursiveMarkdown(text, fabric: host),
-              ),
+              child: SingleChildScrollView(child: CoursiveMarkdown(text, fabric: host)),
             ),
           ),
         ),
@@ -50,12 +42,9 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
-  testWidgets('callout fields keep source offsets and leave code as code', (
-    t,
-  ) async {
+  testWidgets('callout fields keep source offsets and leave code as code', (t) async {
     final offsets = <int>[];
-    const text =
-        'intro\n> [!example] E\n> first line\n> see [01:02] here\n> ```\n> [02:03] in code\n> ```';
+    const text = 'intro\n> [!example] E\n> first line\n> see [01:02] here\n> ```\n> [02:03] in code\n> ```';
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -67,11 +56,7 @@ void main() {
             },
             child: CoursiveMarkdown(
               text,
-              fabric: UiFabricContext(
-                UiFabricSurface.reader,
-                scopeId: 'doc',
-                store: UiFabricSessionStore(),
-              ),
+              fabric: UiFabricContext(UiFabricSurface.reader, scopeId: 'doc', store: UiFabricSessionStore()),
             ),
           ),
         ),

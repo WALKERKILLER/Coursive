@@ -12,9 +12,7 @@ class InkLasso {
   late final Path _loop = Path()..addPolygon(points, true);
   // A diagonal or an exactly retraced path can contain points on its edge
   // while enclosing no area. Resolve only the filled contours at release.
-  late final Path _filled = _box
-      ? _loop
-      : Path.combine(PathOperation.intersect, _loop, Path()..addRect(bounds));
+  late final Path _filled = _box ? _loop : Path.combine(PathOperation.intersect, _loop, Path()..addRect(bounds));
   // Keep the input doubles for the grid and rectangle fast path. A Path
   // stores floats, so getBounds would lose precision at fractional zoom.
   late final Rect bounds = points.fold(

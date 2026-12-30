@@ -78,10 +78,7 @@ export async function open(path, flag = "r") {
 	return {
 		async read(buffer, offset = 0, length = buffer.length - offset, at = null) {
 			check();
-			const data = Buffer.from(
-				await storage.call("read", path, { offset: at ?? position, length }),
-				"base64",
-			);
+			const data = Buffer.from(await storage.call("read", path, { offset: at ?? position, length }), "base64");
 			data.copy(buffer, offset);
 			if (at === null) position += data.length;
 			return { bytesRead: data.length, buffer };

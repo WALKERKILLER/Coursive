@@ -29,10 +29,7 @@ Widget fabricTier0(BuildContext context, FabricBinding view) {
         title: view.markdown(
           b.items.first,
           style: done
-              ? TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  decoration: TextDecoration.lineThrough,
-                )
+              ? TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, decoration: TextDecoration.lineThrough)
               : null,
         ),
         onChanged: (_) => view.toggle('checked', checked),
@@ -95,9 +92,7 @@ class _CalloutState extends State<_Callout> {
       'example' => (Icons.menu_book_rounded, l10n.fabricExample, cs.secondary),
       _ => (Icons.notes_rounded, l10n.fabricDetails, cs.secondary),
     };
-    final shape = RoundedSuperellipseBorder(
-      borderRadius: Corners.all(Corners.lg),
-    );
+    final shape = RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.lg));
     final title = b.title.trim();
     return Material(
       color: accent.withValues(alpha: dark ? .13 : .075),
@@ -109,12 +104,7 @@ class _CalloutState extends State<_Callout> {
           InkWell(
             onTap: () => setState(() => _open = !_open),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.sm + Space.xxs,
-                Space.sm,
-                Space.sm + Space.xxs,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.md, Space.sm + Space.xxs, Space.sm, Space.sm + Space.xxs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -127,29 +117,20 @@ class _CalloutState extends State<_Callout> {
                     padding: const EdgeInsets.only(top: Space.xxs),
                     child: Text(
                       label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: theme.textTheme.labelLarge?.copyWith(color: accent, fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: title.isEmpty
                         ? const SizedBox.shrink()
-                        : view.markdown(
-                            title,
-                            style: fabricTitleStyle(context),
-                          ),
+                        : view.markdown(title, style: fabricTitleStyle(context)),
                   ),
                   AnimatedRotation(
                     turns: _open ? .5 : 0,
                     duration: Motion.durationOf(context, Motion.medium2),
                     curve: Motion.emphasized,
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -158,12 +139,7 @@ class _CalloutState extends State<_Callout> {
           FabricReveal(
             open: _open,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md + 20 + Space.sm,
-                0,
-                Space.lg,
-                Space.md,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.md + 20 + Space.sm, 0, Space.lg, Space.md),
               child: view.markdown(b.items.first),
             ),
           ),
@@ -210,10 +186,7 @@ class _TableState extends State<_Table> {
     String cell(List<String> r, int i) => r.elementAtOrNull(i) ?? '';
     final numeric = [
       for (var i = 0; i < cols.length; i++)
-        all.isNotEmpty &&
-            all.every(
-              (r) => num.tryParse(cell(r, i).replaceAll(',', '')) != null,
-            ),
+        all.isNotEmpty && all.every((r) => num.tryParse(cell(r, i).replaceAll(',', '')) != null),
     ];
     final needle = _filter.trim().toLowerCase();
     final rows = [
@@ -226,8 +199,7 @@ class _TableState extends State<_Table> {
         final x = cell(a, sort), y = cell(b, sort);
         final l = num.tryParse(x.replaceAll(',', ''));
         final r = num.tryParse(y.replaceAll(',', ''));
-        return (_descending ? -1 : 1) *
-            (l != null && r != null ? l.compareTo(r) : x.compareTo(y));
+        return (_descending ? -1 : 1) * (l != null && r != null ? l.compareTo(r) : x.compareTo(y));
       });
     }
     // A sorted table no longer follows its source, so it leaves selection.
@@ -246,26 +218,18 @@ class _TableState extends State<_Table> {
         (all
                     .take(40)
                     .map((r) => width(cell(r, i), base))
-                    .fold<double>(
-                      width(cols[i], header) + (sort == i ? 20 : 0),
-                      math.max,
-                    ) +
+                    .fold<double>(width(cols[i], header) + (sort == i ? 20 : 0), math.max) +
                 Space.md * 2)
             .clamp(72.0, 280.0),
     ];
     measure.dispose();
-    final touch = {
-      TargetPlatform.android,
-      TargetPlatform.iOS,
-    }.contains(theme.platform);
+    final touch = {TargetPlatform.android, TargetPlatform.iOS}.contains(theme.platform);
     const copyWidth = 36.0;
     return LayoutBuilder(
       builder: (context, size) {
         final natural = widths.fold<double>(copyWidth, (a, b) => a + b);
         final fits = natural <= size.maxWidth;
-        final scale = fits
-            ? (size.maxWidth - copyWidth) / (natural - copyWidth)
-            : 1.0;
+        final scale = fits ? (size.maxWidth - copyWidth) / (natural - copyWidth) : 1.0;
         Widget line(List<String> values, {int? index}) {
           final head = index == null;
           final cells = <Widget>[
@@ -285,30 +249,19 @@ class _TableState extends State<_Table> {
                         child: view.markdown(
                           cols[i],
                           selectable: selectable,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            height: 1.4,
-                            color: cs.onSurfaceVariant,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.w600, height: 1.4, color: cs.onSurfaceVariant),
                         ),
                       )
                     : Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.md,
-                          vertical: Space.sm,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
                         child: Align(
-                          alignment: numeric[i]
-                              ? AlignmentDirectional.centerEnd
-                              : AlignmentDirectional.centerStart,
+                          alignment: numeric[i] ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                           child: view.markdown(
                             cell(values, i),
                             selectable: selectable,
                             style: TextStyle(
                               height: 1.45,
-                              fontFeatures: numeric[i]
-                                  ? const [FontFeature.tabularFigures()]
-                                  : null,
+                              fontFeatures: numeric[i] ? const [FontFeature.tabularFigures()] : null,
                             ),
                           ),
                         ),
@@ -336,15 +289,9 @@ class _TableState extends State<_Table> {
                     ),
             ),
           ];
-          final row = Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: cells,
-          );
+          final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: cells);
           if (head) {
-            return ColoredBox(
-              color: cs.onSurface.withValues(alpha: .05),
-              child: row,
-            );
+            return ColoredBox(color: cs.onSurface.withValues(alpha: .05), child: row);
           }
           return MouseRegion(
             onEnter: (_) => _hover.value = index,
@@ -355,11 +302,7 @@ class _TableState extends State<_Table> {
           );
         }
 
-        final rule = Divider(
-          height: 1,
-          thickness: 1,
-          color: cs.outlineVariant.withValues(alpha: .6),
-        );
+        final rule = Divider(height: 1, thickness: 1, color: cs.outlineVariant.withValues(alpha: .6));
         Widget table = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -390,15 +333,10 @@ class _TableState extends State<_Table> {
                       fillColor: cs.onSurface.withValues(alpha: .05),
                       hintText: l10n.fabricFilter,
                       counterText: '',
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: Space.md,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
                       prefixIcon: const Icon(Icons.search_rounded, size: 18),
                       prefixIconConstraints: const BoxConstraints(minWidth: 36),
-                      border: OutlineInputBorder(
-                        borderRadius: Corners.all(Corners.full),
-                        borderSide: BorderSide.none,
-                      ),
+                      border: OutlineInputBorder(borderRadius: Corners.all(Corners.full), borderSide: BorderSide.none),
                     ),
                     onChanged: (s) => setState(() => _filter = s),
                   ),
@@ -410,9 +348,7 @@ class _TableState extends State<_Table> {
               decoration: fabricSurface(context, radius: Corners.md, tint: .6),
               child: Material(
                 type: MaterialType.transparency,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: Corners.all(Corners.md),
-                ),
+                shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
                 clipBehavior: Clip.antiAlias,
                 child: table,
               ),
@@ -441,25 +377,14 @@ class _HeaderCell extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.md,
-          vertical: Space.sm + Space.xxs,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm + Space.xxs),
         child: Row(
-          mainAxisAlignment: numeric
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
+          mainAxisAlignment: numeric ? MainAxisAlignment.end : MainAxisAlignment.start,
           children: [
             Flexible(child: child),
             if (sorted) ...[
               const SizedBox(width: Space.xs),
-              Icon(
-                descending
-                    ? Icons.arrow_downward_rounded
-                    : Icons.arrow_upward_rounded,
-                size: 16,
-                color: cs.primary,
-              ),
+              Icon(descending ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 16, color: cs.primary),
             ],
           ],
         ),

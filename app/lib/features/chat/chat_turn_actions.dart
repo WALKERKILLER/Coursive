@@ -75,11 +75,7 @@ class ChatTurnActions extends StatelessWidget {
           if (edit != null) action(Icons.edit_outlined, l10n.chatEdit, edit),
           if (retry != null) action(Icons.refresh, l10n.commonRegenerate, retry),
           if (versions.length > 1 && index >= 0 && index < versions.length) ...[
-            action(
-              Icons.chevron_left,
-              l10n.chatPrevious,
-              index == 0 ? null : () => select(versions[index - 1]),
-            ),
+            action(Icons.chevron_left, l10n.chatPrevious, index == 0 ? null : () => select(versions[index - 1])),
             Text('${index + 1}/${versions.length}'),
             action(
               Icons.chevron_right,

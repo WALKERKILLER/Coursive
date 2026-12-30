@@ -6,10 +6,10 @@ import 'package:coursive/features/assistant/runtime_setup.dart';
 
 void main() {
   Map<String, dynamic> status({bool node = false, bool deps = false, Map<String, dynamic>? install}) => {
-        'node': {'ok': node, 'version': node ? 'v24.9.0' : '', 'source': node ? 'managed' : 'none'},
-        'deps': {'ok': deps},
-        'install': install ?? {'state': 'idle', 'log': <dynamic>[]},
-      };
+    'node': {'ok': node, 'version': node ? 'v24.9.0' : '', 'source': node ? 'managed' : 'none'},
+    'deps': {'ok': deps},
+    'install': install ?? {'state': 'idle', 'log': <dynamic>[]},
+  };
 
   testWidgets('installs with the chosen mirror and follows progress events', (tester) async {
     final events = StreamController<Map<String, dynamic>>.broadcast();
@@ -22,7 +22,15 @@ void main() {
       return current;
     }
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RuntimeSetupCard(api: api, events: events.stream)))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RuntimeSetupCard(api: api, events: events.stream),
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('安装助手运行环境'), findsOneWidget);
     expect(find.text('未找到可用的 Node.js 22+'), findsOneWidget);
@@ -34,13 +42,28 @@ void main() {
     expect((calls.last.$1, calls.last.$2), ('POST', '/api/agent/runtime/install'));
     expect(calls.last.$3, {'mirror': 'official'});
 
-    events.add({'type': 'runtime', 'data': {'state': 'running', 'step': '下载 Node.js', 'progress': 0.4, 'log': ['下载 node-v24.9.0-linux-x64.tar.gz']}});
+    events.add({
+      'type': 'runtime',
+      'data': {
+        'state': 'running',
+        'step': '下载 Node.js',
+        'progress': 0.4,
+        'log': ['下载 node-v24.9.0-linux-x64.tar.gz'],
+      },
+    });
     await tester.pump();
     expect(find.text('下载 Node.js'), findsOneWidget);
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.4);
     expect(find.text('正在安装'), findsOneWidget);
 
-    current = status(node: true, install: {'state': 'failed', 'error': '安装依赖失败：exit status 1', 'log': ['npm ERR!']});
+    current = status(
+      node: true,
+      install: {
+        'state': 'failed',
+        'error': '安装依赖失败：exit status 1',
+        'log': ['npm ERR!'],
+      },
+    );
     events.add({'type': 'runtime', 'data': current['install']});
     await tester.pumpAndSettle();
     expect(find.text('安装依赖失败：exit status 1'), findsOneWidget);
@@ -53,7 +76,14 @@ void main() {
       expect(method, 'GET');
       return {...status(deps: true), 'engine': 'webkit'};
     }
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RuntimeSetupCard(api: api, events: const Stream.empty()))));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RuntimeSetupCard(api: api, events: const Stream.empty()),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('WebKit'), findsOneWidget);
     expect(find.text('开始安装'), findsNothing);
@@ -61,7 +91,13 @@ void main() {
 
   testWidgets('a ready runtime offers only a recheck', (tester) async {
     Future<dynamic> api(String method, String path, [Object? body]) async => status(node: true, deps: true);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RuntimeSetupCard(api: api, events: const Stream.empty()))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RuntimeSetupCard(api: api, events: const Stream.empty()),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('运行环境已就绪'), findsOneWidget);
     expect(find.text('重新检查'), findsOneWidget);

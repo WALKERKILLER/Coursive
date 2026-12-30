@@ -30,7 +30,14 @@ class BenchRow {
 /// bar chart per measure, each with its own scale, sorted by the chosen
 /// measure. On narrow windows only the chosen measure is drawn.
 class AsrBenchBoard extends StatefulWidget {
-  const AsrBenchBoard({super.key, required this.metrics, required this.rows, this.selected, this.onSelect, this.animate = true});
+  const AsrBenchBoard({
+    super.key,
+    required this.metrics,
+    required this.rows,
+    this.selected,
+    this.onSelect,
+    this.animate = true,
+  });
   final List<BenchMetric> metrics;
   final List<BenchRow> rows;
   final String? selected;
@@ -58,9 +65,11 @@ class _AsrBenchBoardState extends State<AsrBenchBoard> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final rows = [...widget.rows]..sort((a, b) => (a.values[_sort] ?? double.infinity).compareTo(b.values[_sort] ?? double.infinity));
+    final rows = [...widget.rows]
+      ..sort((a, b) => (a.values[_sort] ?? double.infinity).compareTo(b.values[_sort] ?? double.infinity));
     final maxes = [
-      for (var m = 0; m < widget.metrics.length; m++) _niceMax(widget.rows.map((r) => r.values[m] ?? 0).fold<double>(0, math.max)),
+      for (var m = 0; m < widget.metrics.length; m++)
+        _niceMax(widget.rows.map((r) => r.values[m] ?? 0).fold<double>(0, math.max)),
     ];
     return LayoutBuilder(
       builder: (context, c) {
@@ -76,7 +85,10 @@ class _AsrBenchBoardState extends State<AsrBenchBoard> {
                 showSelectedIcon: false,
                 segments: [
                   for (var i = 0; i < widget.metrics.length; i++)
-                    ButtonSegment(value: i, label: Text(wide ? l10n.benchSortBy(widget.metrics[i].label) : widget.metrics[i].label)),
+                    ButtonSegment(
+                      value: i,
+                      label: Text(wide ? l10n.benchSortBy(widget.metrics[i].label) : widget.metrics[i].label),
+                    ),
                 ],
                 selected: {_sort},
                 onSelectionChanged: (s) => setState(() => _sort = s.first),
@@ -208,7 +220,10 @@ class _AsrBenchBoardState extends State<AsrBenchBoard> {
                                   ),
                                 ),
                                 const SizedBox(width: Space.sm),
-                                Text(label, style: v == null ? valueStyle?.copyWith(color: cs.onSurfaceVariant) : valueStyle),
+                                Text(
+                                  label,
+                                  style: v == null ? valueStyle?.copyWith(color: cs.onSurfaceVariant) : valueStyle,
+                                ),
                               ],
                             );
                           },

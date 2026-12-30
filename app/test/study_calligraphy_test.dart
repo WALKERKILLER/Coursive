@@ -37,8 +37,7 @@ void main() {
     ],
   );
   test('Flutter matches the Go brush fixture through save and re-open', () {
-    final row =
-        jsonDecode(File('../daemon/internal/library/testdata/brush-v5.json').readAsStringSync()) as Map;
+    final row = jsonDecode(File('../daemon/internal/library/testdata/brush-v5.json').readAsStringSync()) as Map;
     final s = StudyStroke.fromJson(row);
     expect(s.brush!.json(), pen.json());
     final d = StudyDocument()..addStroke(s);

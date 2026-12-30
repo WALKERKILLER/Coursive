@@ -5,10 +5,7 @@ import 'study_document.dart';
 /// Where a citation points on the canvas, in world coordinates.
 class EvidenceView {
   const EvidenceView(this.card, this.rects, {this.page = 0}) : problem = null;
-  const EvidenceView.invalid(this.problem)
-    : card = null,
-      rects = const [],
-      page = 0;
+  const EvidenceView.invalid(this.problem) : card = null, rects = const [], page = 0;
   final StudyCard? card;
 
   /// Text lines, a region or ink bounds; empty means the whole card.
@@ -20,8 +17,7 @@ class EvidenceView {
   /// Why the citation cannot be followed; null when it can.
   final String? problem;
 
-  Rect? get bounds =>
-      rects.isEmpty ? card?.rect : rects.reduce((a, b) => a.expandToInclude(b));
+  Rect? get bounds => rects.isEmpty ? card?.rect : rects.reduce((a, b) => a.expandToInclude(b));
 }
 
 /// Retains the reading position when viewport culling unmounts a card.
@@ -31,8 +27,7 @@ class MarkdownScroll extends ScrollController {
   // Replacing the card wrapper can attach its new position in the same
   // frame, before the old position has detached and saved its pixels.
   @override
-  double get initialScrollOffset =>
-      hasClients && positions.last.hasPixels ? positions.last.pixels : _saved;
+  double get initialScrollOffset => hasClients && positions.last.hasPixels ? positions.last.pixels : _saved;
   double get readingOffset => initialScrollOffset;
 
   // Layout can correct a position before its metrics notification arrives.
@@ -73,6 +68,7 @@ class EvidenceReturnPoint {
     this.region,
     this.origin,
   });
+
   /// In-canvas navigation retains the source canvas, card, link and quote.
   final StudyAnchor? origin;
   final Offset camera;
@@ -85,13 +81,7 @@ class EvidenceReturnPoint {
   final double? scroll;
 
   /// A lassoed region, kept so the learner can ask about it again.
-  final ({
-    Rect region,
-    Rect? bounds,
-    List<Offset> polygon,
-    StudySelection detail,
-  })?
-  region;
+  final ({Rect region, Rect? bounds, List<Offset> polygon, StudySelection detail})? region;
 
   /// What had keyboard focus, such as the outline item being edited.
   final FocusNode? focus;

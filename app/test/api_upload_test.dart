@@ -17,10 +17,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     final received = server.first.then((request) async {
-      final body = await request.fold<List<int>>(
-        [],
-        (all, chunk) => all..addAll(chunk),
-      );
+      final body = await request.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
       final name = request.uri.queryParameters['name'];
       request.response.write('{"ok":true}');
       await request.response.close();
@@ -28,40 +25,32 @@ void main() {
     });
     final api = Api('http://127.0.0.1:${server.port}', 'test');
     final x = XFile(file.path);
-    final result = await api.upload(
-      '/assets',
-      {'name': x.name},
-      x.openRead(),
-      await x.length(),
-    );
+    final result = await api.upload('/assets', {'name': x.name}, x.openRead(), await x.length());
     expect(result['ok'], true);
     final (body, name, length) = await received;
     expect(name, '复习 讲义 #1.md');
     expect(length, bytes.length);
     expect(body, bytes);
   });
-  test(
-    'an unknown-size document streams every chunk without a length',
-    () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      final received = server.first.then((request) async {
-        final bytes = await request.expand((chunk) => chunk).toList();
-        request.response.write('{"ok":true}');
-        await request.response.close();
-        return (request.contentLength, bytes);
-      });
-      final api = Api('http://127.0.0.1:${server.port}', 'test');
-      final chunks = Stream.fromIterable([
-        Uint8List.fromList([1, 2]),
-        Uint8List.fromList([3, 4]),
-      ]);
-      await api.upload('/assets', {}, chunks, -1);
-      final (length, body) = await received;
-      expect(length, -1);
-      expect(body, [1, 2, 3, 4]);
-    },
-  );
+  test('an unknown-size document streams every chunk without a length', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final received = server.first.then((request) async {
+      final bytes = await request.expand((chunk) => chunk).toList();
+      request.response.write('{"ok":true}');
+      await request.response.close();
+      return (request.contentLength, bytes);
+    });
+    final api = Api('http://127.0.0.1:${server.port}', 'test');
+    final chunks = Stream.fromIterable([
+      Uint8List.fromList([1, 2]),
+      Uint8List.fromList([3, 4]),
+    ]);
+    await api.upload('/assets', {}, chunks, -1);
+    final (length, body) = await received;
+    expect(length, -1);
+    expect(body, [1, 2, 3, 4]);
+  });
 
   test('a file read error completes the upload with an error', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -74,9 +63,7 @@ void main() {
     }
 
     await expectLater(
-      api
-          .upload('/assets', {}, broken(), 100)
-          .timeout(const Duration(seconds: 5)),
+      api.upload('/assets', {}, broken(), 100).timeout(const Duration(seconds: 5)),
       throwsA(isNot(isA<TimeoutException>())),
     );
   });

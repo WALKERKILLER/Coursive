@@ -146,8 +146,13 @@ export class Bot {
 			readStoredJSON(this.metaFile, {}),
 			readStoredJSON(this.proposalsFile, []),
 		]);
-		if (seen !== await this.signature()) throw bad("助手资料正在同步，请稍后重试", 409);
-		const state = { ...structuredClone(DEFAULT_BOT), ...saved, memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) }, marks: saved.marks ?? {} };
+		if (seen !== (await this.signature())) throw bad("助手资料正在同步，请稍后重试", 409);
+		const state = {
+			...structuredClone(DEFAULT_BOT),
+			...saved,
+			memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) },
+			marks: saved.marks ?? {},
+		};
 		// Shapes retired from the set fall back to the default body.
 		if (!SHAPES.includes(state.shape)) state.shape = DEFAULT_BOT.shape;
 		this.state = state;
@@ -187,7 +192,7 @@ export class Bot {
 		return this.serial(async () => {
 			const marks = { ...this.state.marks };
 			for (const { id, from, to } of progress) {
-				if (this.mark(id) !== from || (sessionExists && !await sessionExists(id))) {
+				if (this.mark(id) !== from || (sessionExists && !(await sessionExists(id)))) {
 					throw bad("对话或记忆进度已变更，请重新整理", 409);
 				}
 				marks[id] = to;
@@ -238,7 +243,16 @@ export class Bot {
 	/** Stores a proposal built by the host. applied records an operation already done (with undo). */
 	propose({ kind, title, lines = [], op, undo, applied = false, result }) {
 		return this.serial(async () => {
-			const p = { id: newId(), kind, title, lines, op, undo, state: applied ? "applied" : "pending", created: Date.now() };
+			const p = {
+				id: newId(),
+				kind,
+				title,
+				lines,
+				op,
+				undo,
+				state: applied ? "applied" : "pending",
+				created: Date.now(),
+			};
 			if (result !== undefined) p.result = result;
 			const proposals = [...this.proposals, p].slice(-MAX_PROPOSALS);
 			await writePrivate(this.proposalsFile, proposals);
@@ -275,7 +289,7 @@ export class Bot {
 				throw e;
 			} finally {
 				if (publish) {
-					const proposals = this.proposals.map((item) => item === current ? p : item);
+					const proposals = this.proposals.map((item) => (item === current ? p : item));
 					await writePrivate(this.proposalsFile, proposals);
 					this.proposals = proposals;
 				}
@@ -284,7 +298,15 @@ export class Bot {
 	}
 
 	view(p) {
-		return { id: p.id, kind: p.kind, title: p.title, lines: p.lines, state: p.state, undoable: !!p.undo, created: p.created };
+		return {
+			id: p.id,
+			kind: p.kind,
+			title: p.title,
+			lines: p.lines,
+			state: p.state,
+			undoable: !!p.undo,
+			created: p.created,
+		};
 	}
 
 	// ---- consolidation runs ----
@@ -292,7 +314,13 @@ export class Bot {
 	addRun(run) {
 		return replaceFile(this.runsFile, async () => {
 			const runs = await this.runs();
-			return [run, ...runs].slice(0, MAX_RUNS).reverse().map((r) => JSON.stringify(r)).join("\n") + "\n";
+			return (
+				[run, ...runs]
+					.slice(0, MAX_RUNS)
+					.reverse()
+					.map((r) => JSON.stringify(r))
+					.join("\n") + "\n"
+			);
 		});
 	}
 
@@ -387,25 +415,36 @@ export class Consolidator {
 			if (this.queuedTrigger !== "manual") this.queuedTrigger = trigger;
 			return this.running;
 		}
-		this.running = this.once(trigger).catch(error => {
-			this.deps.notify({ kind: "failed" });
-			throw error;
-		}).finally(() => {
-			this.running = null;
-			if (this.queuedTrigger) {
-				const next = this.queuedTrigger;
-				this.queuedTrigger = null;
-				this.#background(next);
-			}
-		});
+		this.running = this.once(trigger)
+			.catch((error) => {
+				this.deps.notify({ kind: "failed" });
+				throw error;
+			})
+			.finally(() => {
+				this.running = null;
+				if (this.queuedTrigger) {
+					const next = this.queuedTrigger;
+					this.queuedTrigger = null;
+					this.#background(next);
+				}
+			});
 		return this.running;
 	}
 
 	async once(trigger) {
 		const convs = await this.deps.candidates();
-		if (trigger === "auto" && !await this.bot.serial(() => this.bot.state.memory.auto)) return;
+		if (trigger === "auto" && !(await this.bot.serial(() => this.bot.state.memory.auto))) return;
 		/** @type {{id: string, at: number, sessions: number, turns: number, changes: any[], cost: number, status: string, summary: string, error?: string}} */
-		const run = { id: newId(), at: Date.now(), sessions: 0, turns: 0, changes: [], cost: 0, status: "empty", summary: "没有新的对话" };
+		const run = {
+			id: newId(),
+			at: Date.now(),
+			sessions: 0,
+			turns: 0,
+			changes: [],
+			cost: 0,
+			status: "empty",
+			summary: "没有新的对话",
+		};
 		const summaries = [];
 		let hasBatches = false;
 		try {
@@ -413,10 +452,11 @@ export class Consolidator {
 			hasBatches = batches.length > 0;
 			if (hasBatches) this.deps.notify({ kind: "consolidating" });
 			for (const batch of batches) {
-				const allowed = await this.bot.serial(() => (
-					(trigger !== "auto" || this.bot.state.memory.auto) &&
-					(!batch.needsCourseConsent || this.bot.state.memory.learn_from_courses)
-				));
+				const allowed = await this.bot.serial(
+					() =>
+						(trigger !== "auto" || this.bot.state.memory.auto) &&
+						(!batch.needsCourseConsent || this.bot.state.memory.learn_from_courses),
+				);
 				if (!allowed) continue;
 				run.sessions += batch.progress.length;
 				for (const cursor of batch.progress) run.turns += cursor.to - cursor.from;

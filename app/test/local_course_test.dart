@@ -22,23 +22,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 class LocalApi extends Api {
   LocalApi() : super('http://localhost', 'test');
   @override
-  Future<dynamic> get(String path,[Map<String,String>? query]) async {
-    if(path=='/api/spaces') {
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/spaces') {
       return [
-      {'spaceId':'space:personal','personal':true,'title':'Personal','state':'active'},
-      {'spaceId':'course:local-test','courseId':'local-test','title':'Local','state':'active'}
-    ];
+        {'spaceId': 'space:personal', 'personal': true, 'title': 'Personal', 'state': 'active'},
+        {'spaceId': 'course:local-test', 'courseId': 'local-test', 'title': 'Local', 'state': 'active'},
+      ];
     }
-    return super.get(path,query);
+    return super.get(path, query);
   }
+
   final materials = <String>[];
   @override
-  Future<dynamic> uploadCanvasFile(
-    String id,
-    String path,
-    Stream<List<int>> bytes,
-    int length,
-  ) async {
+  Future<dynamic> uploadCanvasFile(String id, String path, Stream<List<int>> bytes, int length) async {
     await bytes.drain<void>();
     materials.add('$id/$path');
     return {};
@@ -56,12 +52,7 @@ class LocalApi extends Api {
   }
 
   @override
-  Future<dynamic> importLocalVideo(
-    String course,
-    String name,
-    Stream<List<int>> data,
-    int length,
-  ) async {
+  Future<dynamic> importLocalVideo(String course, String name, Stream<List<int>> data, int length) async {
     await data.drain<void>();
     if (name == '02.mp4' && failSecond) throw ApiError(400, '无法读取视频');
     uploaded.add(name);
@@ -129,11 +120,7 @@ class _Huge extends XFile {
   Future<int> length() async => 5 << 30;
 }
 
-Future<void> pumpDialog(
-  WidgetTester tester,
-  LocalApi api,
-  List<XFile> files,
-) async {
+Future<void> pumpDialog(WidgetTester tester, LocalApi api, List<XFile> files) async {
   tester.view.physicalSize = const Size(900, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -172,16 +159,11 @@ void main() {
     expect(find.textContaining('secret.pdf'), findsNothing);
   });
 
-  testWidgets('a new empty course can optionally record an instructor', (
-    tester,
-  ) async {
+  testWidgets('a new empty course can optionally record an instructor', (tester) async {
     final api = LocalApi();
     await pumpDialog(tester, api, []);
     await tester.enterText(find.byType(TextFormField).first, 'Math');
-    await tester.enterText(
-      find.widgetWithText(TextFormField, l10n.localCourseTeacher),
-      '  Lin  ',
-    );
+    await tester.enterText(find.widgetWithText(TextFormField, l10n.localCourseTeacher), '  Lin  ');
     await tester.tap(find.text(l10n.localCourseSubmit));
     await tester.pumpAndSettle();
     expect(api.instructor, 'Lin');
@@ -191,68 +173,55 @@ void main() {
   testWidgets('a PDF imports without creating a course', (tester) async {
     final api = LocalApi();
     await pumpCollection(tester, _App(api));
-    await importMaterials(
-      tester.element(find.byType(CourseCollection)),
-      pick: () async => [video('notes.pdf')],
-    );
+    await importMaterials(tester.element(find.byType(CourseCollection)), pick: () async => [video('notes.pdf')]);
     expect(api.materials, ['space:personal/notes.pdf']);
     expect(api.creates, 0);
     await tester.pumpAndSettle();
   });
 
   for (final file in ['handout.pdf', 'recording.mp4']) {
-    testWidgets('course imports $file as ordinary material by default', (
-      tester,
-    ) async {
+    testWidgets('course imports $file as ordinary material by default', (tester) async {
       final api = LocalApi();
       await pumpDialog(tester, api, [video(file)]);
       await tester.enterText(find.byType(TextFormField).first, 'space');
       expect(find.textContaining('4 GiB'), findsNothing);
       await tester.tap(find.text(l10n.spaceAdd));
       await tester.pumpAndSettle();
-      expect(
-        find.text(l10n.spaceLessons),
-        file.endsWith('.pdf') ? findsNothing : findsOneWidget,
-      );
+      expect(find.text(l10n.spaceLessons), file.endsWith('.pdf') ? findsNothing : findsOneWidget);
       await tester.tap(find.text(l10n.localCourseSubmitWithVideos(1)));
       await tester.pumpAndSettle();
       expect(api.materials, ['course:local-test/$file']);
       expect(api.uploaded, isEmpty);
     });
   }
-  testWidgets(
-    'local course creation validates name and resumes remaining uploads',
-    (tester) async {
-      final api = LocalApi();
-      await pumpDialog(tester, api, [video('02.mp4'), video('01.mp4')]);
-      expect(find.text('新建课程'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '创建课程'));
-      await tester.pump();
-      expect(find.text('请填写课程名称'), findsOneWidget);
-      expect(api.creates, 0);
-      await tester.enterText(find.byType(TextFormField).first, '操作系统期末速成');
-      await tester.tap(find.text('添加资料'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('按视频生成课次'));
-      await tester.pumpAndSettle();
-      expect(find.text('2 个文件 · 共 2 B'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '创建并导入 2 个文件'));
-      await tester.pumpAndSettle();
-      expect(api.creates, 1);
-      expect(api.uploaded, ['01.mp4']);
-      expect(find.text('无法导入“02.mp4”：无法读取视频'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, '稍后添加'), findsOneWidget);
-      api.failSecond = false;
-      await tester.tap(find.widgetWithText(FilledButton, '继续导入'));
-      await tester.pumpAndSettle();
-      expect(api.creates, 1);
-      expect(api.uploaded, ['01.mp4', '02.mp4']);
-    },
-  );
+  testWidgets('local course creation validates name and resumes remaining uploads', (tester) async {
+    final api = LocalApi();
+    await pumpDialog(tester, api, [video('02.mp4'), video('01.mp4')]);
+    expect(find.text('新建课程'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '创建课程'));
+    await tester.pump();
+    expect(find.text('请填写课程名称'), findsOneWidget);
+    expect(api.creates, 0);
+    await tester.enterText(find.byType(TextFormField).first, '操作系统期末速成');
+    await tester.tap(find.text('添加资料'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('按视频生成课次'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 个文件 · 共 2 B'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '创建并导入 2 个文件'));
+    await tester.pumpAndSettle();
+    expect(api.creates, 1);
+    expect(api.uploaded, ['01.mp4']);
+    expect(find.text('无法导入“02.mp4”：无法读取视频'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '稍后添加'), findsOneWidget);
+    api.failSecond = false;
+    await tester.tap(find.widgetWithText(FilledButton, '继续导入'));
+    await tester.pumpAndSettle();
+    expect(api.creates, 1);
+    expect(api.uploaded, ['01.mp4', '02.mp4']);
+  });
 
-  testWidgets('an oversized video blocks import until it is removed', (
-    tester,
-  ) async {
+  testWidgets('an oversized video blocks import until it is removed', (tester) async {
     final api = LocalApi()..failSecond = false;
     await pumpDialog(tester, api, [_Huge('01.mp4'), video('02.mp4')]);
     await tester.enterText(find.byType(TextFormField).first, '线性代数');
@@ -271,9 +240,7 @@ void main() {
     expect(api.uploaded, ['02.mp4']);
   });
 
-  testWidgets('course list rename can be cancelled, reopened and saved', (
-    tester,
-  ) async {
+  testWidgets('course list rename can be cancelled, reopened and saved', (tester) async {
     final app = _App(LocalApi())
       ..courses = [
         Course({'id': 'local-demo', 'title': '操作系统', 'alias': '旧名'}),
@@ -287,10 +254,7 @@ void main() {
     }
 
     await rename();
-    final field = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
+    final field = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     await tester.enterText(field, '草稿');
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -304,9 +268,7 @@ void main() {
     expect(app.patches.single.$2, {'alias': '新名'});
   });
 
-  testWidgets('creating from an existing list opens the returned course once', (
-    tester,
-  ) async {
+  testWidgets('creating from an existing list opens the returned course once', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load();
     final api = _CourseDetailApi();
@@ -337,10 +299,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(api.creates, 1);
-    expect(
-      tester.widget<CoursePage>(find.byType(CoursePage)).courseId,
-      'local-test',
-    );
+    expect(tester.widget<CoursePage>(find.byType(CoursePage)).courseId, 'local-test');
     expect(find.byType(LocalCourseDialog), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -357,9 +316,7 @@ void main() {
     expect(find.text('添加资料'), findsOneWidget);
   });
 
-  testWidgets('the create window is a bottom sheet on compact windows', (
-    tester,
-  ) async {
+  testWidgets('the create window is a bottom sheet on compact windows', (tester) async {
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -371,9 +328,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the create window closes from Esc and its barrier', (
-    tester,
-  ) async {
+  testWidgets('the create window closes from Esc and its barrier', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -384,8 +339,7 @@ void main() {
         home: Builder(
           builder: (c) => Scaffold(
             body: TextButton(
-              onPressed: () async =>
-                  result = await openLocalCourseDialog(c, api),
+              onPressed: () async => result = await openLocalCourseDialog(c, api),
               child: const Text('open'),
             ),
           ),
@@ -425,9 +379,7 @@ void main() {
     expect(result, 'local-test');
   });
 
-  testWidgets('the course page shows its loader only after the transition', (
-    tester,
-  ) async {
+  testWidgets('the course page shows its loader only after the transition', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load();
     final api = _PendingDetailApi();

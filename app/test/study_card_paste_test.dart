@@ -16,31 +16,35 @@ class _ClipboardApi extends fixture.FixtureApi {
   int pages = 1;
 
   @override
-  Future<dynamic> importStudyAsset(
-    String lecture, String name, Stream<List<int>> data, int length,
-  ) async {
+  Future<dynamic> importStudyAsset(String lecture, String name, Stream<List<int>> data, int length) async {
     uploaded = await data.single;
     await pending?.future;
-    return {'objects': [
-      for (var i = 0; i < pages; i++)
-      StudyCard(id: 'photo$i', type: 'image', layer: 'main', title: name,
-        rect: const Rect.fromLTWH(0, 0, 150, 100)).json(),
-    ]};
+    return {
+      'objects': [
+        for (var i = 0; i < pages; i++)
+          StudyCard(
+            id: 'photo$i',
+            type: 'image',
+            layer: 'main',
+            title: name,
+            rect: const Rect.fromLTWH(0, 0, 150, 100),
+          ).json(),
+      ],
+    };
   }
 }
 
 void main() {
-    final Uint8List image = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8l8AAAAASUVORK5CYII=');
+  final Uint8List image = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8l8AAAAASUVORK5CYII=',
+  );
   for (final order in ['before', 'after', 'append', 'move', 'inFlight', 'resize', 'discard']) {
     testWidgets('a delayed paste survives $order without reviving deleted cards', (t) async {
       final api = _ClipboardApi()
         ..pending = Completer<void>()
         ..pages = order == 'append' ? 2 : 1;
-      StudyCard text(String id) => StudyCard(
-        id: id, type: 'text', layer: 'main',
-        rect: const Rect.fromLTWH(180,180,260,120),
-      );
+      StudyCard text(String id) =>
+          StudyCard(id: id, type: 'text', layer: 'main', rect: const Rect.fromLTWH(180, 180, 260, 120));
       final source = StudyDocument()
         ..cards.addAll([text('a'), text('b')])
         ..connections.add(StudyConnection('ab', 'a', 'b', 'keep'));
@@ -51,7 +55,7 @@ void main() {
       await t.tap(find.byTooltip('画布菜单'));
       await t.pumpAndSettle();
       await t.tap(find.text('粘贴').last);
-      for (var i=0; i<12 && api.uploaded==null; i++) {
+      for (var i = 0; i < 12 && api.uploaded == null; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
       expect(api.uploaded, image);
@@ -68,12 +72,10 @@ void main() {
         slot.rect = initial & const Size(450, 200);
         d.changed();
       } else if (order == 'inFlight') {
-        inFlight = StudyTransformSession(d, {pasted}, {}, pivot: Offset.zero)
-          ..preview(translation: delta);
+        inFlight = StudyTransformSession(d, {pasted}, {}, pivot: Offset.zero)..preview(translation: delta);
         addTearDown(inFlight.dispose);
       } else if (order == 'move') {
-        final drag = StudyTransformSession(d, {pasted}, {}, pivot: Offset.zero)
-          ..preview(translation: delta);
+        final drag = StudyTransformSession(d, {pasted}, {}, pivot: Offset.zero)..preview(translation: delta);
         expect(drag.commit(), isTrue);
         drag.dispose();
       } else if (order == 'append') {
@@ -101,6 +103,7 @@ void main() {
         expect(d.cards.where((c) => c.type == 'image'), hasLength(api.pages));
         expect(d.cards.where((c) => c.generation == 'import-pending'), isEmpty);
       }
+
       checkImport();
       if (inFlight != null) {
         expect(inFlight.commit(), isTrue);

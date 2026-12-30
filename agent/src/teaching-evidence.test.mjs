@@ -44,8 +44,7 @@ test("exact quotes retain their own interval, avoid ambiguous repeats and surviv
 			},
 		},
 	};
-	const run = (items) =>
-		verifiedLookup(model, "保存什么", items, undefined, teachingCache(root));
+	const run = (items) => verifiedLookup(model, "保存什么", items, undefined, teachingCache(root));
 	assert.equal((await run([item]))[0].text, quote);
 	assert.equal((await run([item]))[0].position, 5);
 	assert.equal(calls, 2);

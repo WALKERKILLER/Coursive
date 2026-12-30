@@ -54,12 +54,7 @@ mixin StudyShapeInteraction on InkInputBase {
       return;
     }
     final pointer = event.pointer;
-    inkGesture.hold.observe(
-      event.localPosition,
-      event.timeStamp,
-      inkGesture.points.length,
-      () => _fit(pointer),
-    );
+    inkGesture.hold.observe(event.localPosition, event.timeStamp, inkGesture.points.length, () => _fit(pointer));
   }
 
   bool _fit(int pointer) {
@@ -84,11 +79,7 @@ mixin StudyShapeInteraction on InkInputBase {
     pendingShape = _adjusted = shape;
     _tip = canvasScope.viewport.toWorld(local);
     _wiggle.reset(local);
-    _pressure =
-        inkGesture.points
-            .take(count)
-            .fold<double>(0, (a, b) => a + b.pressure) /
-        count;
+    _pressure = inkGesture.points.take(count).fold<double>(0, (a, b) => a + b.pressure) / count;
     inkGesture.clearPrefix();
     unawaited(HapticFeedback.selectionClick());
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -99,9 +90,7 @@ mixin StudyShapeInteraction on InkInputBase {
     return true;
   }
 
-  List<InkPoint> _ink(List<Offset> points) => [
-    for (final p in points) InkPoint(p, _pressure),
-  ];
+  List<InkPoint> _ink(List<Offset> points) => [for (final p in points) InkPoint(p, _pressure)];
 
   void _show(List<Offset> points) {
     shapePreview = _ink(points);
@@ -146,10 +135,7 @@ mixin StudyShapeInteraction on InkInputBase {
   @override
   StudyShape? get handleShape {
     final edit = _edit;
-    if (edit == null ||
-        edit.tail.document != document ||
-        !edit.tail.valid ||
-        !canvasScope.viewport.inking) {
+    if (edit == null || edit.tail.document != document || !edit.tail.valid || !canvasScope.viewport.inking) {
       return null;
     }
     return _drag ?? edit.shape;
@@ -183,31 +169,21 @@ mixin StudyShapeInteraction on InkInputBase {
         lift: true,
       );
     }
-    final stroke = inkGesture.stroke(d),
-        shape = _adjusted,
-        index = d.strokes.length;
+    final stroke = inkGesture.stroke(d), shape = _adjusted, index = d.strokes.length;
     final fitted = shape == null ? null : _ink(shape.points);
     canvasScope.edits.commitStroke(stroke, fitted);
     if (shape != null && fitted != null) {
-      _edit = (
-        tail: ShapeTail(d.strokes, index, d),
-        stroke: stroke.withPoints(fitted),
-        shape: shape,
-      );
+      _edit = (tail: ShapeTail(d.strokes, index, d), stroke: stroke.withPoints(fitted), shape: shape);
     }
   }
 
   void _finishHandle(StudyDocument d) {
     final edit = _edit, shape = _drag;
-    if (edit == null ||
-        !edit.tail.valid ||
-        edit.tail.document != d ||
-        shape == null) {
+    if (edit == null || !edit.tail.valid || edit.tail.document != d || shape == null) {
       return;
     }
     final updated = edit.stroke.withPoints([
-      for (final p in shape.points)
-        InkPoint(p, edit.stroke.points.first.pressure),
+      for (final p in shape.points) InkPoint(p, edit.stroke.points.first.pressure),
     ]);
     final pieces = StudyDocument.chunks(d.storeStroke(updated));
     if (edit.tail.replace(pieces)) {

@@ -24,8 +24,7 @@ class PlayerTranscriptTab extends StatefulWidget {
   State<PlayerTranscriptTab> createState() => _TranscriptTabState();
 }
 
-class _TranscriptTabState extends State<PlayerTranscriptTab>
-    with AutomaticKeepAliveClientMixin {
+class _TranscriptTabState extends State<PlayerTranscriptTab> with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController();
   final _q = TextEditingController();
   final _keys = <int, GlobalKey>{};
@@ -68,12 +67,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
   void _reveal(int i) {
     final ctx = _keys[i]?.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        alignment: 0.3,
-        duration: Motion.long2,
-        curve: Motion.emphasized,
-      );
+      Scrollable.ensureVisible(ctx, alignment: 0.3, duration: Motion.long2, curve: Motion.emphasized);
       return;
     }
     if (!_scroll.hasClients) return;
@@ -99,10 +93,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
         body: l10n.transcriptEmptyBody,
         action: FilledButton.tonalIcon(
           onPressed: () async {
-            await context.read<AppState>().enqueue(
-              [ctl.lectureId],
-              ['transcript'],
-            );
+            await context.read<AppState>().enqueue([ctl.lectureId], ['transcript']);
             if (context.mounted) showToast(context, l10n.asrQueuedShowLater);
           },
           icon: const Icon(Icons.auto_awesome_outlined),
@@ -122,8 +113,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
     if (q.isEmpty) {
       var seg = 0;
       for (final c in ctl.chapters) {
-        while (seg < ctl.segments.length &&
-            ctl.segments[seg].endMs <= c.startMs) {
+        while (seg < ctl.segments.length && ctl.segments[seg].endMs <= c.startMs) {
           seg++;
         }
         if (seg < ctl.segments.length) heads.putIfAbsent(seg, () => c);
@@ -165,17 +155,13 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                         borderRadius: BorderRadius.circular(Corners.full),
                         borderSide: BorderSide.none,
                       ),
-                      suffixText: q.isEmpty
-                          ? null
-                          : l10n.transcriptMatches(idx.length),
+                      suffixText: q.isEmpty ? null : l10n.transcriptMatches(idx.length),
                     ),
                   ),
                 ),
               ),
               IconButton(
-                tooltip: _follow
-                    ? l10n.transcriptFollowOn
-                    : l10n.transcriptFollowOff,
+                tooltip: _follow ? l10n.transcriptFollowOn : l10n.transcriptFollowOff,
                 isSelected: _follow,
                 onPressed: () {
                   setState(() => _follow = !_follow);
@@ -190,17 +176,9 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                     leadingIcon: const Icon(Icons.copy_rounded),
                     onPressed: () {
                       Clipboard.setData(
-                        ClipboardData(
-                          text: ctl.segments
-                              .map((s) => '[${fmtClock(s.startMs)}] ${s.text}')
-                              .join('\n'),
-                        ),
+                        ClipboardData(text: ctl.segments.map((s) => '[${fmtClock(s.startMs)}] ${s.text}').join('\n')),
                       );
-                      showToast(
-                        context,
-                        l10n.transcriptCopied,
-                        kind: ToastKind.success,
-                      );
+                      showToast(context, l10n.transcriptCopied, kind: ToastKind.success);
                     },
                     child: Text(l10n.transcriptCopyAll),
                   ),
@@ -212,17 +190,12 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                     ),
                     MenuItemButton(
                       leadingIcon: const Icon(Icons.quiz_outlined),
-                      onPressed: () => showQuizSheet(
-                        context,
-                        lectureId: ctl.lectureId,
-                        onAsk: widget.onAsk!,
-                      ),
+                      onPressed: () => showQuizSheet(context, lectureId: ctl.lectureId, onAsk: widget.onAsk!),
                       child: Text(l10n.panelQuizMore),
                     ),
                     MenuItemButton(
                       leadingIcon: const Icon(Icons.summarize_outlined),
-                      onPressed: () =>
-                          widget.onAsk!(l10n.promptSummarizeRecent),
+                      onPressed: () => widget.onAsk!(l10n.promptSummarizeRecent),
                       child: Text(l10n.panelSummarizeRecent),
                     ),
                   ],
@@ -245,12 +218,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
               contextMenuBuilder: readingSelectionMenu,
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(
-                  Space.sm,
-                  Space.sm,
-                  Space.sm,
-                  Space.xxl,
-                ),
+                padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xxl),
                 itemCount: idx.length,
                 itemBuilder: (context, k) {
                   final i = idx[k];
@@ -271,10 +239,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                         borderRadius: BorderRadius.circular(Corners.md),
                         onTap: () => ctl.openCitedTime(s.startMs),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.sm,
-                            vertical: 6,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 6),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -283,12 +248,8 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                                 child: Text(
                                   fmtClock(s.startMs),
                                   style: tt.labelSmall?.copyWith(
-                                    color: on
-                                        ? cs.onSecondaryContainer
-                                        : cs.primary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                    color: on ? cs.onSecondaryContainer : cs.primary,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
                                     height: 1.9,
                                   ),
                                 ),
@@ -302,42 +263,22 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                                       query: q,
                                       style: tt.bodyMedium!.copyWith(
                                         height: 1.55,
-                                        color: on
-                                            ? cs.onSecondaryContainer
-                                            : cs.onSurface,
+                                        color: on ? cs.onSecondaryContainer : cs.onSurface,
                                       ),
-                                      suggestions:
-                                          !_showReview ||
-                                              _review['stale'] == true
+                                      suggestions: !_showReview || _review['stale'] == true
                                           ? []
-                                          : ((_review['suggestions']
-                                                        as List?) ??
-                                                    [])
-                                                .where(
-                                                  (a) => a['segment'] == s.idx,
-                                                )
-                                                .map(
-                                                  (a) => (a as Map)
-                                                      .cast<String, dynamic>(),
-                                                )
+                                          : ((_review['suggestions'] as List?) ?? [])
+                                                .where((a) => a['segment'] == s.idx)
+                                                .map((a) => (a as Map).cast<String, dynamic>())
                                                 .toList(),
                                       onDismiss: (id) async {
-                                        final r = await ctl.api
-                                            .dismissTranscriptSuggestion(
-                                              ctl.lectureId,
-                                              id,
-                                            );
+                                        final r = await ctl.api.dismissTranscriptSuggestion(ctl.lectureId, id);
                                         if (mounted) {
-                                          setState(
-                                            () => _review = (r as Map)
-                                                .cast<String, dynamic>(),
-                                          );
+                                          setState(() => _review = (r as Map).cast<String, dynamic>());
                                         }
                                       },
                                     ),
-                                    for (final it
-                                        in marks[i] ?? const <ScheduleItem>[])
-                                      _MarkChip(item: it),
+                                    for (final it in marks[i] ?? const <ScheduleItem>[]) _MarkChip(item: it),
                                   ],
                                 ),
                               ),
@@ -351,11 +292,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _ChapterHeader(
-                        chapter: head,
-                        first: i == 0,
-                        onTap: () => ctl.panelTab.value = 'outline',
-                      ),
+                      _ChapterHeader(chapter: head, first: i == 0, onTap: () => ctl.panelTab.value = 'outline'),
                       row,
                     ],
                   );
@@ -371,11 +308,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab>
 
 /// Chapter title woven into the transcript.
 class _ChapterHeader extends StatelessWidget {
-  const _ChapterHeader({
-    required this.chapter,
-    required this.first,
-    required this.onTap,
-  });
+  const _ChapterHeader({required this.chapter, required this.first, required this.onTap});
   final Chapter chapter;
   final bool first;
   final VoidCallback onTap;
@@ -384,12 +317,7 @@ class _ChapterHeader extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        Space.sm,
-        first ? Space.xs : Space.lg,
-        Space.sm,
-        Space.xs,
-      ),
+      padding: EdgeInsets.fromLTRB(Space.sm, first ? Space.xs : Space.lg, Space.sm, Space.xs),
       child: InkWell(
         borderRadius: BorderRadius.circular(Corners.sm),
         onTap: onTap,
@@ -440,11 +368,7 @@ class _MarkChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  item.done ? Icons.check_rounded : st.icon,
-                  size: 14,
-                  color: st.onContainer,
-                ),
+                Icon(item.done ? Icons.check_rounded : st.icon, size: 14, color: st.onContainer),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(

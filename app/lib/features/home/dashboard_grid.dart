@@ -47,8 +47,7 @@ class DashboardGrid extends StatefulWidget {
   State<DashboardGrid> createState() => _DashboardGridState();
 }
 
-class _DashboardGridState extends State<DashboardGrid>
-    with SingleTickerProviderStateMixin {
+class _DashboardGridState extends State<DashboardGrid> with SingleTickerProviderStateMixin {
   final _box = GlobalKey();
 
   /// The order shown while a tile is dragged, before it is dropped.
@@ -60,10 +59,7 @@ class _DashboardGridState extends State<DashboardGrid>
   Timer? _settling;
   VoidCallback? _pending;
 
-  late final _jiggle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+  late final _jiggle = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   bool get _reduce => MediaQuery.disableAnimationsOf(context);
   List<HomeTile> get _order => _preview ?? widget.tiles;
@@ -162,8 +158,8 @@ class _DashboardGridState extends State<DashboardGrid>
     final speed = global.dy < top + edge
         ? -(top + edge - global.dy)
         : global.dy > bottom - edge
-            ? global.dy - (bottom - edge)
-            : 0.0;
+        ? global.dy - (bottom - edge)
+        : 0.0;
     _scroll?.cancel();
     if (speed == 0) return;
     _scroll = Timer.periodic(const Duration(milliseconds: 16), (_) {
@@ -224,9 +220,7 @@ class _DashboardGridState extends State<DashboardGrid>
                 _SpringPositioned(
                   key: ValueKey(t.module),
                   // Under a drag the others make way quickly.
-                  spring: _dragging == null
-                      ? Motion.springDefault
-                      : Motion.springFast,
+                  spring: _dragging == null ? Motion.springDefault : Motion.springFast,
                   rect: rect(slots[i]),
                   child: _Tile(
                     tile: t,
@@ -254,10 +248,7 @@ class _DashboardGridState extends State<DashboardGrid>
                       _endDrag();
                       setState(() => _preview = null);
                     },
-                    child: _Morph(
-                      size: rect(slots[i]).size,
-                      child: widget.builder(context, t.fit(cols)),
-                    ),
+                    child: _Morph(size: rect(slots[i]).size, child: widget.builder(context, t.fit(cols))),
                   ),
                 ),
             ],
@@ -273,12 +264,7 @@ class _DashboardGridState extends State<DashboardGrid>
 /// tiles reflowing under a drag or a quick series of resizes glide on
 /// instead of restarting. Reduced motion places it at once.
 class _SpringPositioned extends StatefulWidget {
-  const _SpringPositioned({
-    super.key,
-    required this.rect,
-    required this.spring,
-    required this.child,
-  });
+  const _SpringPositioned({super.key, required this.rect, required this.spring, required this.child});
 
   final Rect rect;
   final SpringDescription spring;
@@ -288,8 +274,7 @@ class _SpringPositioned extends StatefulWidget {
   State<_SpringPositioned> createState() => _SpringPositionedState();
 }
 
-class _SpringPositionedState extends State<_SpringPositioned>
-    with SingleTickerProviderStateMixin {
+class _SpringPositionedState extends State<_SpringPositioned> with SingleTickerProviderStateMixin {
   static const _tolerance = Tolerance(distance: 0.05, velocity: 0.5);
   late final _ticker = createTicker(_tick);
   late var _x = _parts(widget.rect);
@@ -308,16 +293,7 @@ class _SpringPositionedState extends State<_SpringPositioned>
       _settle();
       return;
     }
-    _sims = [
-      for (var i = 0; i < 4; i++)
-        SpringSimulation(
-          widget.spring,
-          _x[i],
-          to[i],
-          _v[i],
-          tolerance: _tolerance,
-        ),
-    ];
+    _sims = [for (var i = 0; i < 4; i++) SpringSimulation(widget.spring, _x[i], to[i], _v[i], tolerance: _tolerance)];
     _ticker.start();
   }
 
@@ -433,10 +409,8 @@ class _Tile extends StatelessWidget {
     final phase = (index * 0.37) % 1;
     final swing = AnimatedBuilder(
       animation: jiggle,
-      builder: (context, child) => Transform.rotate(
-        angle: editing ? math.sin((jiggle.value + phase) * math.pi * 2) * 0.0045 : 0,
-        child: child,
-      ),
+      builder: (context, child) =>
+          Transform.rotate(angle: editing ? math.sin((jiggle.value + phase) * math.pi * 2) * 0.0045 : 0, child: child),
       child: content,
     );
     final body = Stack(
@@ -451,10 +425,7 @@ class _Tile extends StatelessWidget {
             curve: Motion.emphasized,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Corners.xl),
-              border: Border.all(
-                color: editing ? cs.primary.withValues(alpha: 0.35) : Colors.transparent,
-                width: 1.5,
-              ),
+              border: Border.all(color: editing ? cs.primary.withValues(alpha: 0.35) : Colors.transparent, width: 1.5),
             ),
           ),
         ),
@@ -474,21 +445,12 @@ class _Tile extends StatelessWidget {
           Positioned(
             right: Space.sm,
             bottom: Space.sm,
-            child: _SizeChip(
-              visible: editing,
-              tile: tile,
-              cols: cols,
-              onPick: onResize,
-            ),
+            child: _SizeChip(visible: editing, tile: tile, cols: cols, onPick: onResize),
           ),
       ],
     );
     if (!editing) {
-      return GestureDetector(
-        onLongPress: onEdit,
-        onSecondaryTap: onEdit,
-        child: body,
-      );
+      return GestureDetector(onLongPress: onEdit, onSecondaryTap: onEdit, child: body);
     }
     final ghost = _Ghost(tile: tile);
     final placeholder = _Placeholder(color: cs.primary);
@@ -498,10 +460,7 @@ class _Tile extends StatelessWidget {
         if (index > 0) CustomSemanticsAction(label: l10n.homeTileEarlier): () => onShift(-1),
         if (index < count - 1) CustomSemanticsAction(label: l10n.homeTileLater): () => onShift(1),
       },
-      child: MouseRegion(
-        cursor: dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-        child: body,
-      ),
+      child: MouseRegion(cursor: dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab, child: body),
     );
     return LayoutBuilder(
       builder: (context, c) {
@@ -556,10 +515,7 @@ class _Ghost extends StatelessWidget {
               CustomPaint(
                 size: const Size.square(48),
                 painter: _ShapePainter(cs.primary),
-                child: SizedBox.square(
-                  dimension: 48,
-                  child: Icon(tile.module.icon, color: cs.onPrimary),
-                ),
+                child: SizedBox.square(dimension: 48, child: Icon(tile.module.icon, color: cs.onPrimary)),
               ),
               const SizedBox(height: Space.sm),
               Text(
@@ -584,10 +540,8 @@ class _ShapePainter extends CustomPainter {
   _ShapePainter(this.color);
   final Color color;
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shapePath(shapeRadii(OrganicShape.cookie9), Offset.zero & size),
-    Paint()..color = color,
-  );
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawPath(shapePath(shapeRadii(OrganicShape.cookie9), Offset.zero & size), Paint()..color = color);
   @override
   bool shouldRepaint(_ShapePainter o) => o.color != color;
 }
@@ -645,12 +599,7 @@ class _Badge extends StatelessWidget {
 /// The tile's size; tapped, a menu of the sizes its module is drawn for,
 /// each shown as the block it takes on the grid.
 class _SizeChip extends StatelessWidget {
-  const _SizeChip({
-    required this.visible,
-    required this.tile,
-    required this.cols,
-    required this.onPick,
-  });
+  const _SizeChip({required this.visible, required this.tile, required this.cols, required this.onPick});
   final bool visible;
   final HomeTile tile;
   final int cols;
@@ -755,12 +704,7 @@ class SizeGlyph extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return CustomPaint(
       size: Size(cols * 9.0 + (cols - 1) * 2, 20),
-      painter: _GlyphPainter(
-        size.fit(cols),
-        cols,
-        selected ? cs.primary : cs.secondary,
-        cs.outlineVariant,
-      ),
+      painter: _GlyphPainter(size.fit(cols), cols, selected ? cs.primary : cs.secondary, cs.outlineVariant),
     );
   }
 }
@@ -794,6 +738,5 @@ class _GlyphPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlyphPainter o) =>
-      o.tile != tile || o.cols != cols || o.fill != fill || o.empty != empty;
+  bool shouldRepaint(_GlyphPainter o) => o.tile != tile || o.cols != cols || o.fill != fill || o.empty != empty;
 }

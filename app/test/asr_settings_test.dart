@@ -104,7 +104,15 @@ void main() {
     final api = _Api([channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b'), channel('bcut', '必剪')])
       ..events = [
         {'at': 1797400000, 'channel': '必剪', 'chunk': '2/5', 'secs': 1200.0, 'took': 31.4, 'ok': true},
-        {'at': 1797400100, 'channel': '剪映', 'chunk': '3/5', 'secs': 1200.0, 'took': 2.0, 'ok': false, 'error': 'HTTP 429 too many requests'},
+        {
+          'at': 1797400100,
+          'channel': '剪映',
+          'chunk': '3/5',
+          'secs': 1200.0,
+          'took': 2.0,
+          'ok': false,
+          'error': 'HTTP 429 too many requests',
+        },
       ];
     await _open(tester, api.channels, api: api);
     expect(tester.takeException(), isNull);
@@ -135,7 +143,10 @@ void main() {
               builder: (_, on, _) => on
                   ? ListView(
                       key: const PageStorageKey('settings-transfer'),
-                      children: [AsrSettings(server: {}, put: (_, _) async {}), const SizedBox(height: 1200)],
+                      children: [
+                        AsrSettings(server: {}, put: (_, _) async {}),
+                        const SizedBox(height: 1200),
+                      ],
                     )
                   : const SizedBox(),
             ),

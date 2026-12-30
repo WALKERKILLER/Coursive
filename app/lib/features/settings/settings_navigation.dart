@@ -11,11 +11,7 @@ import 'settings_common.dart';
 import '../../l10n/l10n.dart';
 
 class SettingsWidePane extends StatefulWidget {
-  const SettingsWidePane({
-    super.key,
-    required this.storageKey,
-    required this.child,
-  });
+  const SettingsWidePane({super.key, required this.storageKey, required this.child});
   final Key storageKey;
   final Widget child;
 
@@ -58,11 +54,7 @@ class _WidePaneState extends State<SettingsWidePane> {
     for (final (title, group) in _outline.groups) {
       final box = group.findRenderObject() as RenderBox?;
       if (box == null || !box.attached || !box.hasSize) continue;
-      placed.add((
-        box.localToGlobal(Offset.zero, ancestor: list).dy,
-        title,
-        group,
-      ));
+      placed.add((box.localToGlobal(Offset.zero, ancestor: list).dy, title, group));
     }
     placed.sort((a, b) => a.$1.compareTo(b.$1));
     var active = 0;
@@ -88,9 +80,7 @@ class _WidePaneState extends State<SettingsWidePane> {
     setState(() => _active = _jumping = i);
     await Scrollable.ensureVisible(
       group,
-      duration: context.read<UiPrefs>().reduceMotion
-          ? Duration.zero
-          : Motion.medium4,
+      duration: context.read<UiPrefs>().reduceMotion ? Duration.zero : Motion.medium4,
       curve: Motion.emphasized,
     );
     _jumping = null;
@@ -100,17 +90,9 @@ class _WidePaneState extends State<SettingsWidePane> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final outline =
-            box.maxWidth >=
-            settingsColumnWidth +
-                settingsOutlineGap +
-                settingsOutlineWidth +
-                2 * Space.xl;
+        final outline = box.maxWidth >= settingsColumnWidth + settingsOutlineGap + settingsOutlineWidth + 2 * Space.xl;
         final rail = outline ? settingsOutlineGap + settingsOutlineWidth : 0.0;
-        final column = math.min(
-          settingsColumnWidth,
-          box.maxWidth - rail - Space.lg - Space.xl,
-        );
+        final column = math.min(settingsColumnWidth, box.maxWidth - rail - Space.lg - Space.xl);
         final side = (box.maxWidth - rail - column) / 2;
         return Stack(
           children: [
@@ -152,11 +134,7 @@ class _WidePaneState extends State<SettingsWidePane> {
                       _scroll.position.pointerScroll(e.scrollDelta.dy);
                     }
                   },
-                  child: _Outline(
-                    titles: [for (final (title, _) in _groups) title],
-                    active: _active,
-                    onTap: _jump,
-                  ),
+                  child: _Outline(titles: [for (final (title, _) in _groups) title], active: _active, onTap: _jump),
                 ),
               ),
           ],
@@ -168,11 +146,7 @@ class _WidePaneState extends State<SettingsWidePane> {
 
 /// 本页内容: a pane's groups on a track, the one being read marked.
 class _Outline extends StatelessWidget {
-  const _Outline({
-    required this.titles,
-    required this.active,
-    required this.onTap,
-  });
+  const _Outline({required this.titles, required this.active, required this.onTap});
   final List<String> titles;
   final int active;
   final ValueChanged<int> onTap;
@@ -186,25 +160,14 @@ class _Outline extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: Space.md + 2,
-              top: Space.sm,
-              bottom: Space.md,
-            ),
+            padding: const EdgeInsetsDirectional.only(start: Space.md + 2, top: Space.sm, bottom: Space.md),
             child: Semantics(
               header: true,
-              child: Text(
-                l10n.settingsOnThisPage,
-                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              child: Text(l10n.settingsOnThisPage, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
           ),
           for (var i = 0; i < titles.length; i++)
-            _OutlineItem(
-              title: titles[i],
-              active: i == active,
-              onTap: () => onTap(i),
-            ),
+            _OutlineItem(title: titles[i], active: i == active, onTap: () => onTap(i)),
         ],
       ),
     );
@@ -212,11 +175,7 @@ class _Outline extends StatelessWidget {
 }
 
 class _OutlineItem extends StatelessWidget {
-  const _OutlineItem({
-    required this.title,
-    required this.active,
-    required this.onTap,
-  });
+  const _OutlineItem({required this.title, required this.active, required this.onTap});
   final String title;
   final bool active;
   final VoidCallback onTap;
@@ -236,19 +195,9 @@ class _OutlineItem extends StatelessWidget {
           curve: Motion.standard,
           constraints: const BoxConstraints(minHeight: 36),
           alignment: AlignmentDirectional.centerStart,
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            Space.md,
-            Space.xs + 2,
-            Space.sm,
-            Space.xs + 2,
-          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(Space.md, Space.xs + 2, Space.sm, Space.xs + 2),
           decoration: BoxDecoration(
-            border: BorderDirectional(
-              start: BorderSide(
-                color: active ? cs.primary : cs.outlineVariant,
-                width: 2,
-              ),
-            ),
+            border: BorderDirectional(start: BorderSide(color: active ? cs.primary : cs.outlineVariant, width: 2)),
           ),
           child: Text(
             title,

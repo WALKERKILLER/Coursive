@@ -1,18 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-enum Arrangement {
-  left,
-  centerX,
-  right,
-  top,
-  centerY,
-  bottom,
-  distributeX,
-  distributeY,
-  equalWidth,
-  equalHeight,
-}
+enum Arrangement { left, centerX, right, top, centerY, bottom, distributeX, distributeY, equalWidth, equalHeight }
 
 /// Operate on visual bounds in painting order. Slot identity survives sorting.
 /// A crowded row grows to fit instead of producing a negative gap.
@@ -38,15 +27,12 @@ List<Rect> arrangeBounds(List<Rect> frames, Arrangement action) {
     var cursor = start(span);
     for (final index in slots) {
       final r = frames[index];
-      result[index] = r.shift(
-        horizontal ? Offset(cursor - r.left, 0) : Offset(0, cursor - r.top),
-      );
+      result[index] = r.shift(horizontal ? Offset(cursor - r.left, 0) : Offset(0, cursor - r.top));
       cursor += length(r) + gap;
     }
     return result;
   }
-  final w = frames.map((r) => r.width).reduce(math.max),
-      h = frames.map((r) => r.height).reduce(math.max);
+  final w = frames.map((r) => r.width).reduce(math.max), h = frames.map((r) => r.height).reduce(math.max);
   return [
     for (final r in frames)
       switch (action) {

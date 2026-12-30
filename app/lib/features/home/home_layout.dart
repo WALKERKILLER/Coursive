@@ -11,8 +11,7 @@ class TileSize {
   final int w, h;
 
   @override
-  bool operator ==(Object other) =>
-      other is TileSize && other.w == w && other.h == h;
+  bool operator ==(Object other) => other is TileSize && other.w == w && other.h == h;
   @override
   int get hashCode => Object.hash(w, h);
   @override
@@ -27,8 +26,16 @@ class TileSize {
   TileSize fit(int cols) => w > cols ? TileSize(cols, h) : this;
 
   TileForm get form => h == 1
-      ? (w == 1 ? TileForm.small : w >= 4 ? TileForm.banner : TileForm.wide)
-      : (w == 1 ? TileForm.tall : w >= 4 ? TileForm.hero : TileForm.large);
+      ? (w == 1
+            ? TileForm.small
+            : w >= 4
+            ? TileForm.banner
+            : TileForm.wide)
+      : (w == 1
+            ? TileForm.tall
+            : w >= 4
+            ? TileForm.hero
+            : TileForm.large);
 }
 
 /// The kinds of tile shape, each with its own way of laying a module out:
@@ -55,8 +62,12 @@ enum TileForm {
   bool get strip => this == small || this == wide || this == banner;
 }
 
-const _small = TileSize(1, 1), _tall = TileSize(1, 2), _wide = TileSize(2, 1),
-    _large = TileSize(2, 2), _banner = TileSize(4, 1), _hero = TileSize(4, 2);
+const _small = TileSize(1, 1),
+    _tall = TileSize(1, 2),
+    _wide = TileSize(2, 1),
+    _large = TileSize(2, 2),
+    _banner = TileSize(4, 1),
+    _hero = TileSize(4, 2);
 
 /// What the home page can show, each with the sizes it is drawn for; the
 /// first size is the one a newly added tile takes.
@@ -115,8 +126,7 @@ class HomeTile {
   String get stored => '${module.name}:$size';
 
   @override
-  bool operator ==(Object other) =>
-      other is HomeTile && other.module == module && other.size == size;
+  bool operator ==(Object other) => other is HomeTile && other.module == module && other.size == size;
   @override
   int get hashCode => Object.hash(module, size);
 }
@@ -157,8 +167,7 @@ HomeTile? _parse(String s) {
   return HomeTile(m, t != null && m.sizes.contains(t) ? t : m.sizes.first);
 }
 
-void saveHomeTiles(UiPrefs p, List<HomeTile> tiles) =>
-    p.update((x) => x.homeTiles = [for (final t in tiles) t.stored]);
+void saveHomeTiles(UiPrefs p, List<HomeTile> tiles) => p.update((x) => x.homeTiles = [for (final t in tiles) t.stored]);
 
 /// A tile's cell on the grid.
 @immutable

@@ -10,9 +10,17 @@ process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
 beforeEach(async () => {
-	await Promise.all(["auth.json", "provider-access.json", "assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
-		(name) => rm(join(dir, name), { recursive: true, force: true }),
-	));
+	await Promise.all(
+		[
+			"auth.json",
+			"provider-access.json",
+			"assistant.json",
+			"model-choice.json",
+			"models.json",
+			"keys.json",
+			"provider-links.json",
+		].map((name) => rm(join(dir, name), { recursive: true, force: true })),
+	);
 });
 
 test("a failed preference publication cannot change the active approval mode", async () => {
@@ -51,10 +59,15 @@ test("preference patches retain synced and unknown fields and refuse malformed d
 	assert.equal(pipeline.prefs.model, "one");
 	assert.equal(pipeline.prefs.persona, "examples");
 	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), {
-		approval: "ask", futureSetting: [3], persona: "examples",
+		approval: "ask",
+		futureSetting: [3],
+		persona: "examples",
 	});
 	assert.deepEqual(JSON.parse(await readFile(join(dir, "model-choice.json"), "utf8")), {
-		version: 1, provider: "remote", model: "one", vision: "",
+		version: 1,
+		provider: "remote",
+		model: "one",
+		vision: "",
 	});
 	for (const bytes of ["broken config fixture", "[]", "null"]) {
 		await writeFile(prefsFile, bytes);
@@ -88,10 +101,18 @@ test("provider mutations keep independent credentials and endpoints in submissio
 	const pipeline = new ModelPipeline();
 	pipeline.rebuild = async () => {};
 	pipeline.catalog.lookup = async () => ({});
-	const endpoint = (id) => ({ id, api: "openai-completions", baseUrl: "http://localhost:9", models: [{ id: "demo" }], catalogId: id });
+	const endpoint = (id) => ({
+		id,
+		api: "openai-completions",
+		baseUrl: "http://localhost:9",
+		models: [{ id: "demo" }],
+		catalogId: id,
+	});
 	await Promise.all([
-		pipeline.upsertProvider(endpoint("one")), pipeline.upsertProvider(endpoint("two")),
-		pipeline.setKey("one", "fixture-one"), pipeline.setKey("two", "fixture-two"),
+		pipeline.upsertProvider(endpoint("one")),
+		pipeline.upsertProvider(endpoint("two")),
+		pipeline.setKey("one", "fixture-one"),
+		pipeline.setKey("two", "fixture-two"),
 	]);
 	const read = async (name) => JSON.parse(await readFile(join(dir, name), "utf8"));
 	assert.deepEqual(Object.keys((await read("models.json")).providers).sort(), ["one", "two"]);
@@ -106,18 +127,30 @@ test("a failed catalog lookup does not publish an orphan link", async () => {
 	const pipeline = new ModelPipeline();
 	const linksPath = join(dir, "provider-links.json");
 	await writeFile(linksPath, "{}");
-	pipeline.catalog.lookup = async () => { throw new Error("fixture offline"); };
-	await assert.rejects(pipeline.upsertProvider({
-		id: "offline", api: "openai-completions", baseUrl: "http://localhost:9",
-		models: [{ id: "missing" }], catalogId: "fixture",
-	}), /fixture offline/);
+	pipeline.catalog.lookup = async () => {
+		throw new Error("fixture offline");
+	};
+	await assert.rejects(
+		pipeline.upsertProvider({
+			id: "offline",
+			api: "openai-completions",
+			baseUrl: "http://localhost:9",
+			models: [{ id: "missing" }],
+			catalogId: "fixture",
+		}),
+		/fixture offline/,
+	);
 	assert.equal(await readFile(linksPath, "utf8"), "{}");
 });
 
 test("removing a provider leaves all files intact if any required input is damaged", async () => {
 	const pipeline = new ModelPipeline();
 	pipeline.rebuild = async () => {};
-	const saved = { "models.json": '{"providers":{"sample":{}}}', "provider-links.json": '{"sample":{}}', "keys.json": "[" };
+	const saved = {
+		"models.json": '{"providers":{"sample":{}}}',
+		"provider-links.json": '{"sample":{}}',
+		"keys.json": "[",
+	};
 	for (const [name, bytes] of Object.entries(saved)) await writeFile(join(dir, name), bytes);
 	await assert.rejects(pipeline.removeProvider("sample"));
 	for (const [name, bytes] of Object.entries(saved)) assert.equal(await readFile(join(dir, name), "utf8"), bytes);
@@ -127,7 +160,9 @@ test("Pi import restores exact credentials and model bytes after a later prefere
 	const piDir = await mkdtemp(join(dir, "pi-"));
 	const pipeline = new ModelPipeline({ piDir });
 	let rebuilds = 0;
-	pipeline.rebuild = async () => { rebuilds++; };
+	pipeline.rebuild = async () => {
+		rebuilds++;
+	};
 	const files = { "models.json": '{ "providers": {} }\n', "keys.json": '{ "other": "keep-fixture" }\n' };
 	for (const [name, bytes] of Object.entries(files)) await writeFile(join(dir, name), bytes);
 	await writeFile(join(piDir, "models.json"), '{"providers":{"new":{"api":"openai-completions"}}}');
@@ -142,7 +177,10 @@ test("Pi import restores exact credentials and model bytes after a later prefere
 	assert.equal(rebuilds, 1);
 	assert.equal(pipeline.prefs.provider, "new");
 	assert.equal(pipeline.prefs.approval, "ask");
-	assert.deepEqual(JSON.parse(await readFile(join(dir, "keys.json"), "utf8")), { other: "keep-fixture", new: "fixture" });
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "keys.json"), "utf8")), {
+		other: "keep-fixture",
+		new: "fixture",
+	});
 });
 
 test("a slow catalog lookup cannot overwrite externally changed models or delay approval edits", async () => {
@@ -150,14 +188,18 @@ test("a slow catalog lookup cannot overwrite externally changed models or delay 
 	pipeline.rebuild = async () => {};
 	let resume;
 	const paused = new Promise((resolve) => {
-		pipeline.catalog.lookup = () => new Promise((done) => {
-			resume = done;
-			resolve();
-		});
+		pipeline.catalog.lookup = () =>
+			new Promise((done) => {
+				resume = done;
+				resolve();
+			});
 	});
 	const saving = pipeline.upsertProvider({
-		id: "delayed", api: "openai-completions", baseUrl: "http://localhost:9",
-		models: [{ id: "demo" }], catalogId: "demo",
+		id: "delayed",
+		api: "openai-completions",
+		baseUrl: "http://localhost:9",
+		models: [{ id: "demo" }],
+		catalogId: "demo",
 	});
 	await paused;
 	const external = '{"providers":{},"editedElsewhere":true}';
@@ -177,8 +219,11 @@ test("a real Pi runtime sees the saved local endpoint and its removal after rest
 	pipeline.catalog.lookup = async () => ({});
 	await pipeline.init();
 	await pipeline.upsertProvider({
-		id: "local-fixture", baseUrl: "http://127.0.0.1:9/v1", api: "openai-completions",
-		apiKey: "fixture-only", models: [{ id: "demo" }],
+		id: "local-fixture",
+		baseUrl: "http://127.0.0.1:9/v1",
+		api: "openai-completions",
+		apiKey: "fixture-only",
+		models: [{ id: "demo" }],
 	});
 	const restarted = new ModelPipeline({ piDir });
 	await restarted.init();
@@ -191,13 +236,20 @@ test("rollback retains an intervening external edit and removes a newly created 
 	const { editProviderFiles } = await import("./provider-files.mjs");
 	const paths = { models: join(dir, "models.json"), keys: join(dir, "keys.json") };
 	const external = '{"providers":{},"fromSync":true}';
-	await assert.rejects(editProviderFiles(paths, ({ models, keys }) => {
-		models.providers.fixture = {};
-		keys.fixture = "temporary-fixture";
-	}, async () => {
-		await writeFile(paths.models, external);
-		throw new Error("fixture publication failure");
-	}), (e) => e instanceof AggregateError && e.errors[0].message === "fixture publication failure");
+	await assert.rejects(
+		editProviderFiles(
+			paths,
+			({ models, keys }) => {
+				models.providers.fixture = {};
+				keys.fixture = "temporary-fixture";
+			},
+			async () => {
+				await writeFile(paths.models, external);
+				throw new Error("fixture publication failure");
+			},
+		),
+		(e) => e instanceof AggregateError && e.errors[0].message === "fixture publication failure",
+	);
 	assert.equal(await readFile(paths.models, "utf8"), external);
 	await assert.rejects(readFile(paths.keys), { code: "ENOENT" });
 });
@@ -207,14 +259,20 @@ test("provider descriptions reveal at most the suffix of a long key and no short
 	const pipeline = new ModelPipeline({ piDir });
 	const ids = ["long", "short", "custom", "unset"];
 	pipeline.runtime = {
-		getAvailable: async () => [], getProviders: () => ids.map((id) => ({ id })),
-		getProviderAuthStatus: () => ({}), getModels: () => [], getError: () => null,
+		getAvailable: async () => [],
+		getProviders: () => ids.map((id) => ({ id })),
+		getProviderAuthStatus: () => ({}),
+		getModels: () => [],
+		getError: () => null,
 	};
 	await writeFile(join(dir, "keys.json"), '{"long":"fixture-prefix-4321","short":"xy"}');
 	await writeFile(join(dir, "models.json"), '{"providers":{"custom":{"apiKey":"fixture-custom-9876"}}}');
 	const { providers } = await pipeline.describe();
 	assert.deepEqual(Object.fromEntries(providers.map((p) => [p.id, p.key_hint])), {
-		long: "…4321", short: "…", custom: "…9876", unset: "",
+		long: "…4321",
+		short: "…",
+		custom: "…9876",
+		unset: "",
 	});
 });
 
@@ -223,82 +281,110 @@ test("a saved custom provider retains special models and distinguishes unknown p
 	const p = new ModelPipeline({ piDir });
 	p.catalog.lookup = async () => ({});
 	await p.init();
-	const endpoint = { id: "custom-probe", api: "openai-completions", baseUrl: "http://127.0.0.1:9/v1", apiKey: "fixture" };
-	await p.upsertProvider({ ...endpoint, models: [
-		{ id: "a-mini" }, { id: "b-mini", cost_in: 0 }, { id: "c-mini", cost_in: 0, cost_out: 0 }, { id: "deep-research" },
-	] });
+	const endpoint = {
+		id: "custom-probe",
+		api: "openai-completions",
+		baseUrl: "http://127.0.0.1:9/v1",
+		apiKey: "fixture",
+	};
+	await p.upsertProvider({
+		...endpoint,
+		models: [
+			{ id: "a-mini" },
+			{ id: "b-mini", cost_in: 0 },
+			{ id: "c-mini", cost_in: 0, cost_out: 0 },
+			{ id: "deep-research" },
+		],
+	});
 	await p.setPrefs({ provider: "custom-probe", model: "deep-research" });
 	const description = await p.describe();
-	const provider = description.providers.find(row => row.id === endpoint.id);
+	const provider = description.providers.find((row) => row.id === endpoint.id);
 	assert.equal(provider.test_model, "c-mini");
 	assert.equal(description.selected.model, "deep-research");
-	assert.equal(provider.models.find(m => m.id === "a-mini").cost_in, null);
-	assert.equal(provider.models.find(m => m.id === "b-mini").cost_out, null);
-	assert.equal(provider.models.find(m => m.id === "c-mini").cost_in, 0);
+	assert.equal(provider.models.find((m) => m.id === "a-mini").cost_in, null);
+	assert.equal(provider.models.find((m) => m.id === "b-mini").cost_out, null);
+	assert.equal(provider.models.find((m) => m.id === "c-mini").cost_in, 0);
 	let tested;
-	p.runtime.completeSimple = async (m) => { tested = m.id; return { content: [] }; };
+	p.runtime.completeSimple = async (m) => {
+		tested = m.id;
+		return { content: [] };
+	};
 	await p.test(endpoint.id);
 	assert.equal(tested, provider.test_model);
 	await p.upsertProvider({ ...endpoint, models: [{ id: "solo" }] });
-	assert.equal((await p.describe()).providers.find(row => row.id === endpoint.id).test_model, "solo");
+	assert.equal((await p.describe()).providers.find((row) => row.id === endpoint.id).test_model, "solo");
 });
 
-test("a dormant paid key survives account loss and restart until explicitly selected",async () => {
- const p=new ModelPipeline();
- await p.init();
- await p.setKey("openai","synthetic-key");
- await assert.rejects(p.chooseOpenAI("oauth"),{status:401});
- assert.equal(p.openaiMethod,"api_key");
- await assert.rejects(p.chooseOpenAI("invalid"),{status:400});
- await p.chooseOpenAI("oauth",account());
- await p.runtime.logout("openai");
- await assert.rejects(p.runtime.getAuth("openai"),{status:401});
- await p.chooseOpenAI("signed_out");
- const again=new ModelPipeline();
- await again.init();
- assert.equal(again.openaiMethod,"signed_out");
- assert.equal((await again.runtime.getAvailable()).some(m=>m.provider==="openai"),false);
- await again.chooseOpenAI("api_key");
- assert.equal((await again.runtime.getAuth("openai")).auth.apiKey,"synthetic-key");
- assert.equal(again.runtime.isUsingOAuth("openai"),false);
+test("a dormant paid key survives account loss and restart until explicitly selected", async () => {
+	const p = new ModelPipeline();
+	await p.init();
+	await p.setKey("openai", "synthetic-key");
+	await assert.rejects(p.chooseOpenAI("oauth"), { status: 401 });
+	assert.equal(p.openaiMethod, "api_key");
+	await assert.rejects(p.chooseOpenAI("invalid"), { status: 400 });
+	await p.chooseOpenAI("oauth", account());
+	await p.runtime.logout("openai");
+	await assert.rejects(p.runtime.getAuth("openai"), { status: 401 });
+	await p.chooseOpenAI("signed_out");
+	const again = new ModelPipeline();
+	await again.init();
+	assert.equal(again.openaiMethod, "signed_out");
+	assert.equal(
+		(await again.runtime.getAvailable()).some((m) => m.provider === "openai"),
+		false,
+	);
+	await again.chooseOpenAI("api_key");
+	assert.equal((await again.runtime.getAuth("openai")).auth.apiKey, "synthetic-key");
+	assert.equal(again.runtime.isUsingOAuth("openai"), false);
 });
 
-const account = () => ({type:"oauth",access:"test-access",refresh:"test-refresh",expires:Date.now()+3600000,accountId:"fixture"});
-test("a real cold SDK discovers a legacy subscription before applying saved keys",async()=>{
- const auth=join(dir,"auth.json");
- await writeFile(auth,JSON.stringify({openai:account()}));
- await writeFile(join(dir,"keys.json"),JSON.stringify({openai:"synthetic-paid"}));
- const p=new ModelPipeline();
- await p.init();
- assert.equal(p.openaiMethod,"oauth");
- assert.equal(p.runtime.isUsingOAuth("openai"),true);
- assert.ok((await p.runtime.getAvailable()).some(m=>m.provider==="openai"));
- assert.equal((await p.runtime.getAuth("openai")).source,"OAuth");
- for(const disconnect of [()=>p.setKey("openai",""),()=>p.chooseOpenAI("signed_out")]){
-   await disconnect();
-   assert.equal(p.openaiMethod,"signed_out");
-   assert.equal(JSON.parse(await readFile(auth,"utf8")).openai,undefined);
-   await assert.rejects(p.chooseOpenAI("oauth"),{status:401});
-   await p.chooseOpenAI("oauth",account());
- }
+const account = () => ({
+	type: "oauth",
+	access: "test-access",
+	refresh: "test-refresh",
+	expires: Date.now() + 3600000,
+	accountId: "fixture",
 });
-test("damaged provider choice diagnoses locally without activating a saved paid key",async()=>{
- const path=join(dir,"provider-access.json");
- await writeFile(path,"{");
- await writeFile(join(dir,"keys.json"),JSON.stringify({openai:"synthetic-paid"}));
- const p=new ModelPipeline();
- await p.init();
- assert.equal(p.openaiMethod,"signed_out");
- assert.match((await p.describe()).error,/provider-access.json/);
- await assert.rejects(p.runtime.getAuth("openai"),{status:401});
- assert.equal(await readFile(path,"utf8"),"{");
+test("a real cold SDK discovers a legacy subscription before applying saved keys", async () => {
+	const auth = join(dir, "auth.json");
+	await writeFile(auth, JSON.stringify({ openai: account() }));
+	await writeFile(join(dir, "keys.json"), JSON.stringify({ openai: "synthetic-paid" }));
+	const p = new ModelPipeline();
+	await p.init();
+	assert.equal(p.openaiMethod, "oauth");
+	assert.equal(p.runtime.isUsingOAuth("openai"), true);
+	assert.ok((await p.runtime.getAvailable()).some((m) => m.provider === "openai"));
+	assert.equal((await p.runtime.getAuth("openai")).source, "OAuth");
+	for (const disconnect of [() => p.setKey("openai", ""), () => p.chooseOpenAI("signed_out")]) {
+		await disconnect();
+		assert.equal(p.openaiMethod, "signed_out");
+		assert.equal(JSON.parse(await readFile(auth, "utf8")).openai, undefined);
+		await assert.rejects(p.chooseOpenAI("oauth"), { status: 401 });
+		await p.chooseOpenAI("oauth", account());
+	}
+});
+test("damaged provider choice diagnoses locally without activating a saved paid key", async () => {
+	const path = join(dir, "provider-access.json");
+	await writeFile(path, "{");
+	await writeFile(join(dir, "keys.json"), JSON.stringify({ openai: "synthetic-paid" }));
+	const p = new ModelPipeline();
+	await p.init();
+	assert.equal(p.openaiMethod, "signed_out");
+	assert.match((await p.describe()).error, /provider-access.json/);
+	await assert.rejects(p.runtime.getAuth("openai"), { status: 401 });
+	assert.equal(await readFile(path, "utf8"), "{");
 });
 
-test("discovery and endpoint edits never take a saved credential to a different origin", async t => {
+test("discovery and endpoint edits never take a saved credential to a different origin", async (t) => {
 	const p = new ModelPipeline();
 	p.rebuild = async () => {};
 	p.catalog.lookup = async () => ({});
-	const provider = { id: "sample", api: "openai-completions", baseUrl: "https://first.invalid/v1", models: [{ id: "sample" }] };
+	const provider = {
+		id: "sample",
+		api: "openai-completions",
+		baseUrl: "https://first.invalid/v1",
+		models: [{ id: "sample" }],
+	};
 	await p.upsertProvider({ ...provider, apiKey: "sample-secret", headers: { "X-Model": "private" } });
 	const before = await readFile(join(dir, "models.json"));
 	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -312,22 +398,27 @@ test("discovery and endpoint edits never take a saved credential to a different 
 	assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
 });
 
-test("discovery cannot reveal an upstream diagnostic or send dormant account keys", async t => {
+test("discovery cannot reveal an upstream diagnostic or send dormant account keys", async (t) => {
 	const p = new ModelPipeline();
 	p.openaiMethod = "signed_out";
 	await writeFile(join(dir, "keys.json"), JSON.stringify({ openai: "sample-secret" }));
 	const fetch = t.mock.method(globalThis, "fetch", async () => new Response("private-marker", { status: 401 }));
-	await assert.rejects(p.discover({ provider: "openai", baseUrl: "https://catalog.invalid/v1" }), error =>
-		error.message.includes("401") && !error.message.includes("private-marker"));
+	await assert.rejects(
+		p.discover({ provider: "openai", baseUrl: "https://catalog.invalid/v1" }),
+		(error) => error.message.includes("401") && !error.message.includes("private-marker"),
+	);
 	assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, undefined);
 });
 
-test("malformed saved keys cannot silently fall back to an older model credential", async t => {
+test("malformed saved keys cannot silently fall back to an older model credential", async (t) => {
 	const p = new ModelPipeline();
 	await writeFile(join(dir, "keys.json"), '{"private-marker":');
-	await writeFile(join(dir, "models.json"), JSON.stringify({
-		providers: { sample: { apiKey: "old", baseUrl: "https://catalog.invalid" } },
-	}));
+	await writeFile(
+		join(dir, "models.json"),
+		JSON.stringify({
+			providers: { sample: { apiKey: "old", baseUrl: "https://catalog.invalid" } },
+		}),
+	);
 	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
 	await assert.rejects(p.discover({ provider: "sample" }), /keys\.json/);
 	assert.equal(fetch.mock.callCount(), 0);
@@ -336,13 +427,18 @@ test("malformed saved keys cannot silently fall back to an older model credentia
 test("provider descriptions cannot echo credentials embedded in a base URL", async () => {
 	const p = new ModelPipeline();
 	p.runtime = {
-		getAvailable: async () => [], getProviders: () => [{ id: "demo" }],
-		getProviderAuthStatus: () => ({}), getModels: () => [], getError: () => null,
+		getAvailable: async () => [],
+		getProviders: () => [{ id: "demo" }],
+		getProviderAuthStatus: () => ({}),
+		getModels: () => [],
+		getError: () => null,
 	};
 	const baseUrl = "https://catalog.invalid/v1?key=private-marker";
 	await writeFile(join(dir, "models.json"), JSON.stringify({ providers: { demo: { baseUrl } } }));
 	assert.doesNotMatch(JSON.stringify(await p.describe()), /private-marker/);
-	await assert.rejects(p.upsertProvider({ id: "demo", baseUrl, api: "openai-completions", models: [{ id: "a" }] }), { status: 400 });
+	await assert.rejects(p.upsertProvider({ id: "demo", baseUrl, api: "openai-completions", models: [{ id: "a" }] }), {
+		status: 400,
+	});
 });
 
 test("a damaged credential index keeps the host readable and disables model dispatch", async () => {

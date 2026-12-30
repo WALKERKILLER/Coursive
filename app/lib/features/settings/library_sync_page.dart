@@ -52,9 +52,7 @@ String webdavSummary(Map<String, dynamic> st) {
   final err = '${last['error'] ?? ''}';
   if (err.isNotEmpty) return errorText(ApiError(0, err), fallback: l10n.syncCheckConnection);
   if (last['phase'] == 'waiting') return l10n.syncWaitingObjects;
-  final host = st['kind'] == 'folder'
-      ? '${st['local_folder'] ?? ''}'
-      : Uri.tryParse('${st['url'] ?? ''}')?.host ?? '';
+  final host = st['kind'] == 'folder' ? '${st['local_folder'] ?? ''}' : Uri.tryParse('${st['url'] ?? ''}')?.host ?? '';
   final at = (last['at'] as num?)?.toInt() ?? 0;
   final when = at == 0
       ? l10n.webdavNeverSynced
@@ -504,10 +502,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           mark: Container(
             width: 56,
             height: 56,
-            decoration: BoxDecoration(
-              color: cs.primaryContainer,
-              borderRadius: BorderRadius.circular(Corners.lg),
-            ),
+            decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(Corners.lg)),
             child: Icon(Icons.cloud_sync_rounded, size: 30, color: cs.onPrimaryContainer),
           ),
           on: on,
@@ -943,42 +938,54 @@ class _PairingDialogState extends State<PairingDialog> {
       title: Text(widget.usb ? l10n.syncHostUsb : l10n.syncHostPair),
       content: SizedBox(
         width: 384,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SettingsSteps([l10n.syncHostHint]),
-          const SizedBox(height: Space.xs),
-          DropdownButtonFormField<String>(
-            initialValue: code,
-            isExpanded: true,
-            items: [
-              for(final c in widget.codes)
-                DropdownMenuItem(value:c, child:Text(jsonDecode(c)['url'] as String,overflow:TextOverflow.ellipsis)),
-            ],
-            onChanged:(v){ if(v!=null)setState(()=>code=v); },
-          ),
-          const SizedBox(height:Space.md),
-          SettingsSteps([l10n.syncScanHint],start:2),
-          const SizedBox(height:Space.md),
-          Center(child:ColoredBox(
-            color:Colors.white,
-            child:Padding(padding:const EdgeInsets.all(Space.sm),
-              child:CustomPaint(size:const Size.square(208),painter:_InviteQR(code))),
-          )),
-          const SizedBox(height:Space.sm),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title:Text(l10n.syncManualCode,style:theme.textTheme.labelLarge),
-            children:[SelectableText(code,style:theme.textTheme.bodySmall)],
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSteps([l10n.syncHostHint]),
+            const SizedBox(height: Space.xs),
+            DropdownButtonFormField<String>(
+              initialValue: code,
+              isExpanded: true,
+              items: [
+                for (final c in widget.codes)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(jsonDecode(c)['url'] as String, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => code = v);
+              },
+            ),
+            const SizedBox(height: Space.md),
+            SettingsSteps([l10n.syncScanHint], start: 2),
+            const SizedBox(height: Space.md),
+            Center(
+              child: ColoredBox(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.sm),
+                  child: CustomPaint(size: const Size.square(208), painter: _InviteQR(code)),
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(l10n.syncManualCode, style: theme.textTheme.labelLarge),
+              children: [SelectableText(code, style: theme.textTheme.bodySmall)],
+            ),
+          ],
+        ),
       ),
-      actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(l10n.commonClose))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonClose))],
     );
   }
 }
 
 class _InviteQR extends CustomPainter {
-  _InviteQR(this.code)
-    : image = QrImage(QrCode.fromData(data: code, errorCorrectLevel: QrErrorCorrectLevel.M));
+  _InviteQR(this.code) : image = QrImage(QrCode.fromData(data: code, errorCorrectLevel: QrErrorCorrectLevel.M));
   final String code;
   final QrImage image;
   @override

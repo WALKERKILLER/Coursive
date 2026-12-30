@@ -13,11 +13,11 @@ class CoursiveLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        asset,
-        width: size,
-        height: size,
-        filterQuality: FilterQuality.medium,
-        semanticLabel: label,
-        excludeFromSemantics: label == null,
-      );
+    asset,
+    width: size,
+    height: size,
+    filterQuality: FilterQuality.medium,
+    semanticLabel: label,
+    excludeFromSemantics: label == null,
+  );
 }

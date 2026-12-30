@@ -14,12 +14,7 @@ import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 
 class PlayerNotesTab extends StatefulWidget {
-  const PlayerNotesTab({
-    super.key,
-    required this.ctl,
-    this.onAsk,
-    this.noteEditorKey,
-  });
+  const PlayerNotesTab({super.key, required this.ctl, this.onAsk, this.noteEditorKey});
   final Key? noteEditorKey;
   final LecturePlayer ctl;
   final ValueChanged<String>? onAsk;
@@ -27,8 +22,7 @@ class PlayerNotesTab extends StatefulWidget {
   State<PlayerNotesTab> createState() => _NotesTabState();
 }
 
-class _NotesTabState extends State<PlayerNotesTab>
-    with AutomaticKeepAliveClientMixin {
+class _NotesTabState extends State<PlayerNotesTab> with AutomaticKeepAliveClientMixin {
   Note? _editing;
   bool _new = false;
   bool _write = false;
@@ -97,8 +91,7 @@ class _NotesTabState extends State<PlayerNotesTab>
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
-          onRef: (ref) =>
-              openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
+          onRef: (ref) => openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
           onReloaded: (n) {
             if (_editing?.id == n.id) _editing = n;
           },
@@ -130,18 +123,12 @@ class _NotesTabState extends State<PlayerNotesTab>
         if (ctl.bookmarks.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.sm),
-            child: Text(
-              l10n.bookmarksHint,
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            child: Text(l10n.bookmarksHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ),
         for (final b in ctl.bookmarks)
           ListTile(
             contentPadding: const EdgeInsets.only(left: Space.sm),
-            leading: ActionChip(
-              label: Text(fmtClock(b.tMs)),
-              onPressed: () => ctl.seekTo(b.tMs),
-            ),
+            leading: ActionChip(label: Text(fmtClock(b.tMs)), onPressed: () => ctl.seekTo(b.tMs)),
             title: Text(
               b.label.isEmpty ? _snippetAt(ctl, b.tMs) : b.label,
               maxLines: 2,
@@ -178,27 +165,17 @@ class _NotesTabState extends State<PlayerNotesTab>
           ],
         ),
         const SizedBox(height: Space.sm),
-        if (ctl.notes.isEmpty)
-          Text(
-            l10n.notesHint,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
+        if (ctl.notes.isEmpty) Text(l10n.notesHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         for (final n in ctl.notes)
           Card(
             color: cs.surfaceContainerHigh,
             child: ListTile(
-              leading: Icon(
-                n.source == 'agent'
-                    ? Icons.auto_awesome_outlined
-                    : Icons.description_outlined,
-              ),
+              leading: Icon(n.source == 'agent' ? Icons.auto_awesome_outlined : Icons.description_outlined),
               title: Text(n.title),
               subtitle: Text(
                 _failed == n.id
                     ? l10n.commonTryAgain
-                    : fmtRelative(
-                        DateTime.fromMillisecondsSinceEpoch(n.updatedAt * 1000),
-                      ),
+                    : fmtRelative(DateTime.fromMillisecondsSinceEpoch(n.updatedAt * 1000)),
               ),
               trailing: _opening == n.id
                   ? const Icon(Icons.hourglass_top_rounded)
@@ -215,11 +192,7 @@ class _NotesTabState extends State<PlayerNotesTab>
             const Spacer(),
             if (widget.onAsk != null)
               FilledButton.tonalIcon(
-                onPressed: () => showQuizSheet(
-                  context,
-                  lectureId: ctl.lectureId,
-                  onAsk: widget.onAsk!,
-                ),
+                onPressed: () => showQuizSheet(context, lectureId: ctl.lectureId, onAsk: widget.onAsk!),
                 icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                 label: Text(l10n.panelQuiz),
               ),
@@ -228,10 +201,7 @@ class _NotesTabState extends State<PlayerNotesTab>
         const SizedBox(height: Space.sm),
         QuizList(
           lectureId: ctl.lectureId,
-          empty: Text(
-            l10n.panelQuizHint,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          empty: Text(l10n.panelQuizHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ),
       ],
     );

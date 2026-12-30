@@ -10,15 +10,9 @@ void compactView(WidgetTester tester) {
 }
 
 Future<void> rotateWithKeyboard(WidgetTester tester) async {
-  for (final size in [
-    const Size(360, 740),
-    const Size(740, 360),
-    const Size(360, 740),
-  ]) {
+  for (final size in [const Size(360, 740), const Size(740, 360), const Size(360, 740)]) {
     tester.view.physicalSize = size;
-    tester.view.viewInsets = FakeViewPadding(
-      bottom: size.height > 400 ? 260 : 132,
-    );
+    tester.view.viewInsets = FakeViewPadding(bottom: size.height > 400 ? 260 : 132);
     await tester.pumpAndSettle();
   }
   tester.view.resetViewInsets();

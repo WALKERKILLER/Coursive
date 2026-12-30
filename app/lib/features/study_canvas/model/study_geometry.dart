@@ -1,11 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-String studyId() =>
-    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
+String studyId() => '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
 int _nextId = 0;
-double studyNumber(dynamic v, [double fallback = 0]) =>
-    v is num && v.isFinite ? v.toDouble() : fallback;
+double studyNumber(dynamic v, [double fallback = 0]) => v is num && v.isFinite ? v.toDouble() : fallback;
 
 /// Project the extreme corner for each axis without allocating four corners.
 /// Use actual edge offsets, not width/2, to match fractional frame painting.
@@ -29,10 +27,7 @@ double distanceToInkSegment(Offset p, Offset a, Offset b) {
   final v = b - a;
   final t = v.distanceSquared == 0
       ? 0.0
-      : (((p - a).dx * v.dx + (p - a).dy * v.dy) / v.distanceSquared).clamp(
-          0.0,
-          1.0,
-        );
+      : (((p - a).dx * v.dx + (p - a).dy * v.dy) / v.distanceSquared).clamp(0.0, 1.0);
   return (p - a - v * t).distance;
 }
 

@@ -53,8 +53,7 @@ Set<String> readingNow(Map? live, List sources) {
   final id = '${(trace.last as Map)['source_id'] ?? ''}';
   return {
     for (final s in sources.cast<Map>())
-      if ('${s['id']}' == id && (s['anchor'] as Map?)?['objectId'] != null)
-        '${(s['anchor'] as Map)['objectId']}',
+      if ('${s['id']}' == id && (s['anchor'] as Map?)?['objectId'] != null) '${(s['anchor'] as Map)['objectId']}',
   };
 }
 
@@ -145,10 +144,7 @@ class _SourceTrayState extends State<CanvasSourceTray> {
                           if (widget.loading)
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: Space.xs),
-                              child: SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
+                              child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                             ),
                         ],
                       ),

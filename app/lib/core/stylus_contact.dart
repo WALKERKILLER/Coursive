@@ -4,25 +4,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 
-bool isPenKind(PointerDeviceKind? kind) =>
-    kind == PointerDeviceKind.stylus ||
-    kind == PointerDeviceKind.invertedStylus;
+bool isPenKind(PointerDeviceKind? kind) => kind == PointerDeviceKind.stylus || kind == PointerDeviceKind.invertedStylus;
 
 bool isPen(PointerEvent e) => isPenKind(e.kind);
 
 bool temporaryEraser(PointerEvent e, {required bool buttons}) =>
-    e.kind == PointerDeviceKind.invertedStylus ||
-    (buttons && isPen(e) && (e.buttons & kPrimaryStylusButton) != 0);
+    e.kind == PointerDeviceKind.invertedStylus || (buttons && isPen(e) && (e.buttons & kPrimaryStylusButton) != 0);
 
 double penPressure(PointerEvent e, {bool pencil = false}) {
   if (!isPen(e) || e.pressureMax <= e.pressureMin) return .7;
-  final raw =
-      (e.pressure - e.pressureMin) /
-      math.max(.001, e.pressureMax - e.pressureMin);
+  final raw = (e.pressure - e.pressureMin) / math.max(.001, e.pressureMax - e.pressureMin);
   final pressure = raw.isFinite ? raw.clamp(.05, 1.0) : .7;
   if (!pencil || !e.tilt.isFinite) return pressure;
-  return pressure +
-      (1 - pressure) * .5 * math.sin(e.tilt.abs().clamp(0, math.pi / 2));
+  return pressure + (1 - pressure) * .5 * math.sin(e.tilt.abs().clamp(0, math.pi / 2));
 }
 
 /// A pressure hold only belongs to touchdown. Leaving that envelope gives
@@ -40,10 +34,7 @@ class PenPress {
     if (_down == null) return;
     if ((e.position - _down!).distance > 6) return reset();
     // A device reporting no force range cannot request an erase.
-    if (threshold == null ||
-        e.pressureMax <= e.pressureMin ||
-        !e.pressure.isFinite ||
-        penPressure(e) < threshold) {
+    if (threshold == null || e.pressureMax <= e.pressureMin || !e.pressure.isFinite || penPressure(e) < threshold) {
       _timer?.cancel();
       _timer = null;
       return;

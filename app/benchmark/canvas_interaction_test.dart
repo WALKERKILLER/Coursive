@@ -76,12 +76,7 @@ class _Probe {
     });
   }
 
-  Future<void> run(
-    String name,
-    StudyDocument d,
-    Future<void> Function(int) action, {
-    int n = 32,
-  }) async {
+  Future<void> run(String name, StudyDocument d, Future<void> Function(int) action, {int n = 32}) async {
     final samples = <int>[];
     final before = d.debugUndoDepth;
     world = cards = readers = pictures = peak = points = 0;
@@ -92,14 +87,7 @@ class _Probe {
       if (i == 0) firstMicros = watch.elapsedMicroseconds;
       if (i >= 5) samples.add(watch.elapsedMicroseconds);
     }
-    if (const {
-      'S1.pan',
-      'S2.pan',
-      'S1.drag',
-      'S1.pen',
-      'S2.pen',
-      'S1.link',
-    }.contains(name)) {
+    if (const {'S1.pan', 'S2.pan', 'S1.drag', 'S1.pen', 'S2.pen', 'S1.link'}.contains(name)) {
       expect((world, cards, readers), (0, 0, 0), reason: name);
     }
     if (name == 'S1.link' || name == 'S1.drag') expect(pictures, 0);
@@ -125,28 +113,18 @@ void main() {
       final d = key.currentState!.document!;
       await t.tap(find.byKey(const ValueKey('study-tool-pan')));
       await t.pumpAndSettle();
-      Future<void> pad(
-        String name,
-        double Function(int) scale,
-        double dx,
-      ) async {
+      Future<void> pad(String name, double Function(int) scale, double dx) async {
         final g = await t.createGesture(kind: PointerDeviceKind.trackpad);
         await g.panZoomStart(_center);
         await probe.run(name, d, (i) async {
-          await g.panZoomUpdate(
-            _center,
-            pan: Offset(dx * i, -i * 0.25),
-            scale: scale(i),
-          );
+          await g.panZoomUpdate(_center, pan: Offset(dx * i, -i * 0.25), scale: scale(i));
           await t.pump(_frame);
         });
         final release = Stopwatch()..start();
         await g.panZoomEnd();
         await t.pumpAndSettle();
         release.stop();
-        debugPrint(
-          'MOTION $name firstUs=${probe.firstMicros} releaseThroughSettleUs=${release.elapsedMicroseconds}',
-        );
+        debugPrint('MOTION $name firstUs=${probe.firstMicros} releaseThroughSettleUs=${release.elapsedMicroseconds}');
       }
 
       await pad(heavy ? 'S2.pan' : 'S1.pan', (_) => 1, -1);
@@ -155,10 +133,7 @@ void main() {
       await t.pumpAndSettle();
       final count = d.strokes.length;
       await probe.run(heavy ? 'S2.pen' : 'S1.pen', d, (i) async {
-        final g = await t.startGesture(
-          Offset(660, 440 + i * 2.0),
-          kind: PointerDeviceKind.stylus,
-        );
+        final g = await t.startGesture(Offset(660, 440 + i * 2.0), kind: PointerDeviceKind.stylus);
         await g.moveBy(const Offset(36, 2));
         await g.up();
         await t.pump(_frame);
@@ -170,11 +145,7 @@ void main() {
         await pad('S2.traverse', (_) => 1, -480);
         await pad('S6.threshold', (i) => [.29, .32, .35, .37][i % 4], 0);
         final start = d.zoom;
-        await pad(
-          'S6.extremes',
-          (i) => [.05, .24, 1.0, 4.0, 8.0, 1.0][i % 6] / start,
-          0,
-        );
+        await pad('S6.extremes', (i) => [.05, .24, 1.0, 4.0, 8.0, 1.0][i % 6] / start, 0);
       }
       await fixture.close(t);
       source.dispose();
@@ -188,10 +159,7 @@ void main() {
           layer: 'main',
           width: 2,
           color: 0xff223344,
-          points: const [
-            InkPoint(Offset(600, 450), .5),
-            InkPoint(Offset(612, 468), .6),
-          ],
+          points: const [InkPoint(Offset(600, 450), .5), InkPoint(Offset(612, 468), .6)],
         ),
       );
     final key = await fixture.open(t, fixture.FixtureApi(source.json()));
@@ -210,10 +178,7 @@ void main() {
     });
     await g.up();
     await t.pumpAndSettle();
-    final link = await t.startGesture(
-      t.getCenter(find.byKey(const ValueKey('study-card-link-right'))),
-      kind: _mouse,
-    );
+    final link = await t.startGesture(t.getCenter(find.byKey(const ValueKey('study-card-link-right'))), kind: _mouse);
     await probe.run('S1.link', d, (i) async {
       await link.moveBy(const Offset(2, 1));
       await t.pump(_frame);
@@ -237,23 +202,11 @@ void main() {
     final rng = math.Random(1947);
     for (var i = 0; i < 64; i++) {
       d.cards.add(
-        StudyCard(
-          id: 'n$i',
-          type: 'text',
-          layer: 'main',
-          rect: Rect.fromLTWH(i < 32 ? 0 : 1520, i % 32 * 32, 80, 24),
-        ),
+        StudyCard(id: 'n$i', type: 'text', layer: 'main', rect: Rect.fromLTWH(i < 32 ? 0 : 1520, i % 32 * 32, 80, 24)),
       );
     }
     for (var i = 0; i < 960; i++) {
-      d.connections.add(
-        StudyConnection(
-          'l$i',
-          'n${rng.nextInt(32)}',
-          'n${32 + rng.nextInt(32)}',
-          '',
-        ),
-      );
+      d.connections.add(StudyConnection('l$i', 'n${rng.nextInt(32)}', 'n${32 + rng.nextInt(32)}', ''));
     }
     final probe = _Probe();
     var hits = 0;
@@ -280,8 +233,7 @@ void main() {
           if (d.canTransformCard(c)) c.id,
       };
       await _Probe().run('S4.x$size', d, (i) async {
-        final session = StudyTransformSession(d, ids, {}, pivot: Offset.zero)
-          ..preview(translation: const Offset(1, 2));
+        final session = StudyTransformSession(d, ids, {}, pivot: Offset.zero)..preview(translation: const Offset(1, 2));
         expect(session.commit(), true);
         session.dispose();
       });
@@ -311,22 +263,12 @@ void main() {
     // The selected tool decides what a pen does, including its eraser end.
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
     await t.pumpAndSettle();
-    final origin =
-        t.getTopLeft(find.byKey(const ValueKey('study-input'))) + d.camera;
-    final pen = await t.startGesture(
-      origin + const Offset(65, 140),
-      kind: PointerDeviceKind.invertedStylus,
-    );
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input'))) + d.camera;
+    final pen = await t.startGesture(origin + const Offset(65, 140), kind: PointerDeviceKind.invertedStylus);
     await (_Probe()..mount()).run('S5.erase', d, (i) async {
       for (int j = 0; j < 4; j++) {
         final n = i * 4 + j, row = n ~/ 16;
-        await pen.moveTo(
-          origin +
-              Offset(
-                65 + 20.0 * (row.isEven ? n % 16 : 15 - n % 16),
-                140 + row * 12.0,
-              ),
-        );
+        await pen.moveTo(origin + Offset(65 + 20.0 * (row.isEven ? n % 16 : 15 - n % 16), 140 + row * 12.0));
       }
       await t.pump(_frame);
     });
@@ -344,10 +286,7 @@ void main() {
     await t.pumpAndSettle();
     final pen = await t.startGesture(_center, kind: PointerDeviceKind.stylus);
     await (_Probe()..mount()).run('S5.ink', d, (i) async {
-      await pen.moveBy(
-        Offset(1, math.sin(i / 8) * 3),
-        timeStamp: _frame * (i + 1),
-      );
+      await pen.moveBy(Offset(1, math.sin(i / 8) * 3), timeStamp: _frame * (i + 1));
       await t.pump(_frame);
     }, n: 128);
     await pen.up();

@@ -19,14 +19,10 @@ class CameraFlight extends Simulation {
        _targetLog = math.log(targetZoom) {
     // Preserve momentum toward a new goal, bounded by the no-overshoot
     // condition for a critically damped spring. A reversal brakes immediately.
-    double limit(double speed, double delta) => speed * delta <= 0
-        ? 0
-        : delta.sign * math.min(speed.abs(), delta.abs() * frequency);
+    double limit(double speed, double delta) =>
+        speed * delta <= 0 ? 0 : delta.sign * math.min(speed.abs(), delta.abs() * frequency);
     final delta = target - origin;
-    _velocity = Offset(
-      limit(velocity.dx, delta.dx),
-      limit(velocity.dy, delta.dy),
-    );
+    _velocity = Offset(limit(velocity.dx, delta.dx), limit(velocity.dy, delta.dy));
     _logVelocity = limit(logVelocity, _targetLog - _log);
   }
 
@@ -39,12 +35,9 @@ class CameraFlight extends Simulation {
   Offset get _slope => (origin - target) * frequency + _velocity;
   double get _logSlope => (_log - _targetLog) * frequency + _logVelocity;
   Offset world(double t) => target + (origin - target + _slope * t) * _decay(t);
-  double zoom(double t) =>
-      math.exp(_targetLog + (_log - _targetLog + _logSlope * t) * _decay(t));
-  Offset velocity(double t) =>
-      (_velocity - _slope * (t * frequency)) * _decay(t);
-  double logVelocity(double t) =>
-      (_logVelocity - _logSlope * t * frequency) * _decay(t);
+  double zoom(double t) => math.exp(_targetLog + (_log - _targetLog + _logSlope * t) * _decay(t));
+  Offset velocity(double t) => (_velocity - _slope * (t * frequency)) * _decay(t);
+  double logVelocity(double t) => (_logVelocity - _logSlope * t * frequency) * _decay(t);
 
   @override
   double x(double time) => time;
@@ -70,9 +63,7 @@ typedef CameraView = (Offset, double);
 
 CameraView? centeredCardView(Rect bounds, Rect area) {
   if (bounds.isEmpty || area.isEmpty) return null;
-  final zoom = math
-      .min(area.width / bounds.width, area.height / bounds.height)
-      .clamp(.05, 1.25);
+  final zoom = math.min(area.width / bounds.width, area.height / bounds.height).clamp(.05, 1.25);
   return (area.center - bounds.center * zoom, zoom);
 }
 
@@ -89,9 +80,7 @@ class ViewTrail {
   void remember(CameraView view, {Duration? continuous}) {
     final previous = _lastInput;
     _lastInput = continuous;
-    if (continuous != null &&
-        previous != null &&
-        continuous - previous < const Duration(milliseconds: 300)) {
+    if (continuous != null && previous != null && continuous - previous < const Duration(milliseconds: 300)) {
       return;
     }
     if (_back.lastOrNull == view) return;
@@ -99,8 +88,7 @@ class ViewTrail {
     _forward.clear();
   }
 
-  bool canVisit(CameraView current, bool forward) =>
-      (forward ? _forward : _back).any((item) => item != current);
+  bool canVisit(CameraView current, bool forward) => (forward ? _forward : _back).any((item) => item != current);
 
   CameraView? visit(CameraView current, {required bool forward}) {
     final from = forward ? _forward : _back;

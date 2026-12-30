@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'dart:io';
 import 'dart:convert';
 
@@ -18,19 +19,14 @@ class MediaReconnect {
   String get path => '${owner.widget.api.canvasPath(owner.widget.canvasId)}/media-binding';
   bool get current => owner.mounted && owner.document?.cardById(card.id) == card;
 
-  Future<Map> _request(
-    String action, {
-    String? file,
-    String? srt,
-    int offset = 0,
-    bool batch = false,
-  }) async => await owner.widget.api.post(path, {
-    'action': action,
-    if (!batch) 'object_id': card.id,
-    'path': ?file,
-    'srt': ?srt,
-    'offset_ms': offset,
-  }, const Duration(minutes: 10)) as Map;
+  Future<Map> _request(String action, {String? file, String? srt, int offset = 0, bool batch = false}) async =>
+      await owner.widget.api.post(path, {
+        'action': action,
+        if (!batch) 'object_id': card.id,
+        'path': ?file,
+        'srt': ?srt,
+        'offset_ms': offset,
+      }, const Duration(minutes: 10)) as Map;
 
   Future<Map> resolve() async {
     if (!await owner.mount.flush() || !current) throw FormatException(l10n.studySelectionChanged);
@@ -73,10 +69,7 @@ class MediaReconnect {
           if (card.transcript != null)
             SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'read'), child: Text(l10n.mediaRead)),
           if (card.mediaRef?.kind == 'provider')
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, 'provider'),
-              child: Text(l10n.mediaCaptions),
-            ),
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'provider'), child: Text(l10n.mediaCaptions)),
           SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'srt'), child: Text(l10n.mediaSrt)),
           if (card.mediaRef?.sha256.isNotEmpty == true)
             SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'forget'), child: Text(l10n.mediaDetach)),
@@ -137,13 +130,7 @@ class MediaReconnect {
       int count = 0;
       final batch = choice == 'folder';
       if (Platform.isAndroid) {
-        final files = await AndroidBridge.pickCanvasMaterials([
-          'mp4',
-          'mov',
-          'mkv',
-          'webm',
-          'm4v',
-        ], multiple: batch);
+        final files = await AndroidBridge.pickCanvasMaterials(['mp4', 'mov', 'mkv', 'webm', 'm4v'], multiple: batch);
         if (files.isEmpty) return;
         try {
           for (final f in files) {

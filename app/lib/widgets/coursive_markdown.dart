@@ -32,9 +32,7 @@ class MarkdownHeadingIds {
   final _used = <String>{};
 
   String add(String title) {
-    final base = title.trim().toLowerCase()
-        .replaceAll(_punctuation, '')
-        .replaceAll(_whitespace, '-');
+    final base = title.trim().toLowerCase().replaceAll(_punctuation, '').replaceAll(_whitespace, '-');
     var id = base;
     for (var suffix = 1; !_used.add(id); suffix++) {
       id = '$base-$suffix';
@@ -53,22 +51,14 @@ class _HeadingTarget extends StatelessWidget {
 
 String? _headingText(RenderObject? object) {
   if (object is RenderParagraph) {
-    return object.text.toPlainText(
-      includeSemanticsLabels: false,
-      includePlaceholders: false,
-    );
+    return object.text.toPlainText(includeSemanticsLabels: false, includePlaceholders: false);
   }
   String? text;
   object?.visitChildren((child) => text ??= _headingText(child));
   return text;
 }
 
-Widget _anchoredHeading(
-  BuildContext context,
-  int level,
-  Widget content,
-  HeadingStyle style,
-) {
+Widget _anchoredHeading(BuildContext context, int level, Widget content, HeadingStyle style) {
   final theme = GptMarkdownTheme.of(context);
   if (level == 1 && (style.showDivider ?? theme.autoAddDividerLineAfterH1)) {
     // Preserve the heading divider's selectable newline and space.
@@ -78,19 +68,21 @@ Widget _anchoredHeading(
       children: [
         content,
         Text.rich(
-          TextSpan(children: [
-            const TextSpan(text: '\n ', style: TextStyle(fontSize: 0, height: 0)),
-            WidgetSpan(
-              child: Padding(
-                padding: style.dividerPadding ?? theme.hrLinePadding,
-                child: SizedBox(
-                  width: MediaQuery.sizeOf(context).width,
-                  height: style.dividerThickness ?? theme.hrLineThickness,
-                  child: ColoredBox(color: style.dividerColor ?? theme.hrLineColor),
+          TextSpan(
+            children: [
+              const TextSpan(text: '\n ', style: TextStyle(fontSize: 0, height: 0)),
+              WidgetSpan(
+                child: Padding(
+                  padding: style.dividerPadding ?? theme.hrLinePadding,
+                  child: SizedBox(
+                    width: MediaQuery.sizeOf(context).width,
+                    height: style.dividerThickness ?? theme.hrLineThickness,
+                    child: ColoredBox(color: style.dividerColor ?? theme.hrLineColor),
+                  ),
                 ),
               ),
-            ),
-          ]),
+            ],
+          ),
           textScaler: TextScaler.noScaling,
         ),
       ],
@@ -119,6 +111,7 @@ bool _revealHeading(BuildContext document, String fragment) {
     }
     element.visitChildElements(find);
   }
+
   document.visitChildElements(find);
   final heading = target;
   if (heading == null) return false;
@@ -163,7 +156,10 @@ Future<void> openLibraryFile(BuildContext context, String path) async {
 /// the system's handler; anything else says why nothing happens.
 Future<void> openPlainLink(BuildContext context, String url) async {
   final u = Uri.tryParse(url.trim());
-  final ok = u != null && const {'http', 'https', 'mailto'}.contains(u.scheme) && await launchUrl(u, mode: LaunchMode.externalApplication);
+  final ok =
+      u != null &&
+      const {'http', 'https', 'mailto'}.contains(u.scheme) &&
+      await launchUrl(u, mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) showToast(context, l10n.linkCannotOpen, kind: ToastKind.error);
 }
 
@@ -198,7 +194,7 @@ class CoursiveMarkdown extends StatelessWidget {
   final String data;
   final UiFabricContext? fabric;
   final int fabricPrefix;
-  final Map<int,int> fabricRepeats;
+  final Map<int, int> fabricRepeats;
   final TextStyle? style;
 
   /// Lecture that bare `[mm:ss]` timestamps refer to (empty: the one in context).
@@ -239,19 +235,38 @@ class CoursiveMarkdown extends StatelessWidget {
       final text = data.substring(at, end);
       if (text.trim().isNotEmpty) children.add(_render(context, text, offset: at));
     }
-    for (final block in fabricBlocks(data, preceding: fabricPrefix, repeats:fabricRepeats, tier0: true, streaming: isStreaming)) {
+
+    for (final block in fabricBlocks(
+      data,
+      preceding: fabricPrefix,
+      repeats: fabricRepeats,
+      tier0: true,
+      streaming: isStreaming,
+    )) {
       prose(block.start);
       final selection = SelectionContainer.maybeOf(context);
       // Component chrome sizes its own text from the surrounding prose.
-      children.add(DefaultTextStyle.merge(key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind)), style: style, child: FabricRegistry(host, block, (field, {style, selectable = true}) {
-        final text = Builder(builder: (fieldContext) => _render(
-          fieldContext, field, inline: !block.tier0, component: true, override: style,
-          originalOffset: (at) => block.fieldOffset(field, at),
-        ));
-        // The component itself leaves the selection. Fields rendered in source
-        // order rejoin it, so passage offsets still align around the block.
-        return selectable && selection != null ? SelectionRegistrarScope(registrar: selection, child: text) : text;
-      })));
+      children.add(
+        DefaultTextStyle.merge(
+          key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind)),
+          style: style,
+          child: FabricRegistry(host, block, (field, {style, selectable = true}) {
+            final text = Builder(
+              builder: (fieldContext) => _render(
+                fieldContext,
+                field,
+                inline: !block.tier0,
+                component: true,
+                override: style,
+                originalOffset: (at) => block.fieldOffset(field, at),
+              ),
+            );
+            // The component itself leaves the selection. Fields rendered in source
+            // order rejoin it, so passage offsets still align around the block.
+            return selectable && selection != null ? SelectionRegistrarScope(registrar: selection, child: text) : text;
+          }),
+        ),
+      );
       at = block.end;
     }
     if (children.isEmpty) return _render(context, data);
@@ -259,47 +274,60 @@ class CoursiveMarkdown extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
   }
 
-  Widget _render(BuildContext context, String raw, {int offset = 0, bool inline = false,
-      bool component = false, TextStyle? override, int Function(int)? originalOffset}) {
+  Widget _render(
+    BuildContext context,
+    String raw, {
+    int offset = 0,
+    bool inline = false,
+    bool component = false,
+    TextStyle? override,
+    int Function(int)? originalOffset,
+  }) {
     final data = fabric?.prepareEvidence?.call(raw) ?? raw;
     final cs = Theme.of(context).colorScheme;
     final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
-    final sources=<String,MarkdownTime>{};
+    final sources = <String, MarkdownTime>{};
     final times = <String, ({TimeRef ref, String id, int until, VoidCallback open})>{};
     String? bind(MarkdownTime stamp) {
       if (scope == null) return null;
-      stamp = (offset: originalOffset?.call(stamp.offset) ?? (stamp.offset + offset), raw: stamp.raw, label: stamp.label, ref: stamp.ref);
+      stamp = (
+        offset: originalOffset?.call(stamp.offset) ?? (stamp.offset + offset),
+        raw: stamp.raw,
+        label: stamp.label,
+        ref: stamp.ref,
+      );
       if (stamp.ref.quote != null) return null;
       final binding = scope.bind(stamp);
       final uri = '${lectureTimeUri(binding.id, stamp.ref.seconds, stamp.ref.endMs)}#stamp-${stamp.offset}';
-      sources[uri]=stamp;
+      sources[uri] = stamp;
       times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
       return uri;
     }
+
     final markdown = prepareMarkdown(data, lectureId: lectureId, onTime: scope == null ? null : bind);
-    final occurrences=<String,int>{};
-    Widget chip(String label,String url,VoidCallback open,Widget child){
-      if(onEditRef==null)return child;
-      final stamp=sources[url];
-      final code=stamp?.raw??'[$label]($url)';
-      final start=stamp?.offset??raw.indexOf(code,occurrences[code]??0);
-      if(start<0)return child;
-      if(stamp==null)occurrences[code]=start+code.length;
-      final absolute=stamp!=null?start:originalOffset?.call(start)??offset+start;
-      final original=RegExp(r'\]\((.*)\)$').firstMatch(code)?[1]??url.split('#stamp-').first;
-      return Builder(builder: (chipContext) {
-        void edit() {
-          final box = chipContext.findRenderObject() as RenderBox;
-          final anchor = box.localToGlobal(Offset(0, box.size.height)) + const Offset(0, Space.xs);
-          onEditRef!(absolute, code, label, original, open, anchor);
-        }
-        return GestureDetector(
-          onLongPress: edit,
-          onSecondaryTap: edit,
-          child: child,
-        );
-      });
+    final occurrences = <String, int>{};
+    Widget chip(String label, String url, VoidCallback open, Widget child) {
+      if (onEditRef == null) return child;
+      final stamp = sources[url];
+      final code = stamp?.raw ?? '[$label]($url)';
+      final start = stamp?.offset ?? raw.indexOf(code, occurrences[code] ?? 0);
+      if (start < 0) return child;
+      if (stamp == null) occurrences[code] = start + code.length;
+      final absolute = stamp != null ? start : originalOffset?.call(start) ?? offset + start;
+      final original = RegExp(r'\]\((.*)\)$').firstMatch(code)?[1] ?? url.split('#stamp-').first;
+      return Builder(
+        builder: (chipContext) {
+          void edit() {
+            final box = chipContext.findRenderObject() as RenderBox;
+            final anchor = box.localToGlobal(Offset(0, box.size.height)) + const Offset(0, Space.xs);
+            onEditRef!(absolute, code, label, original, open, anchor);
+          }
+
+          return GestureDetector(onLongPress: edit, onSecondaryTap: edit, child: child);
+        },
+      );
     }
+
     final md = GptMarkdown(
       markdown,
       style: component ? (style ?? const TextStyle()).merge(DefaultTextStyle.of(context).style).merge(override) : style,
@@ -309,25 +337,27 @@ class CoursiveMarkdown extends StatelessWidget {
       codeBuilder: codeBuilder,
       styleSheet: GptMarkdownStyleSheet(
         latex: LatexStyle(scrollBlockHorizontally: true, padding: const EdgeInsets.symmetric(vertical: Space.xs)),
-        heading: compactHeadings
-            ? const HeadingStyle(padding: EdgeInsets.only(top: 6, bottom: 2))
-            : null,
+        heading: compactHeadings ? const HeadingStyle(padding: EdgeInsets.only(top: 6, bottom: 2)) : null,
       ),
-      headingBuilder: onFragment == null && _fragmentLink.hasMatch(data)
-          ? _anchoredHeading
-          : null,
+      headingBuilder: onFragment == null && _fragmentLink.hasMatch(data) ? _anchoredHeading : null,
       inlineLatexBuilder: (d) => d.asWidgetSpan(
         Math.tex(
           d.tex,
           textStyle: d.style.copyWith(fontSize: (d.style.fontSize ?? 14) * 1.1, color: d.style.color ?? cs.onSurface),
           parseOptions: const ParseOptions(strict: Strict.ignore, streaming: true),
-          onError: (_, _) => Text(d.source, style: d.style.copyWith(fontFamily: 'monospace', color: cs.error)),
+          onError: (_, _) => Text(
+            d.source,
+            style: d.style.copyWith(fontFamily: 'monospace', color: cs.error),
+          ),
         ),
       ),
       onLinkTap: (url, _) {
         if (url == _highlightUrl) return;
         final timestamp = times[url];
-        if (timestamp != null) { timestamp.open(); return; }
+        if (timestamp != null) {
+          timestamp.open();
+          return;
+        }
         final follow = verifiedLinks[url];
         if (follow != null) {
           follow();
@@ -336,8 +366,7 @@ class CoursiveMarkdown extends StatelessWidget {
         if (url.startsWith(_evidenceScheme)) return;
         if (url.startsWith('#')) {
           final fragment = _decodeFragment(url);
-          if (fragment == null ||
-              !(onFragment?.call(fragment) ?? _revealHeading(context, fragment))) {
+          if (fragment == null || !(onFragment?.call(fragment) ?? _revealHeading(context, fragment))) {
             showToast(context, l10n.linkHeadingNotFound, kind: ToastKind.warning);
           }
           return;
@@ -350,9 +379,7 @@ class CoursiveMarkdown extends StatelessWidget {
           final highlight = d.style.copyWith(
             color: cs.onSurface,
             decoration: TextDecoration.none,
-            backgroundColor: const Color(0xffffcb22).withValues(
-              alpha: cs.brightness == Brightness.dark ? .22 : .32,
-            ),
+            backgroundColor: const Color(0xffffcb22).withValues(alpha: cs.brightness == Brightness.dark ? .22 : .32),
           );
           return d.defaultSpan(
             style: highlight,
@@ -360,38 +387,61 @@ class CoursiveMarkdown extends StatelessWidget {
           );
         }
         if (evidenceBuilder != null && d.url.startsWith(_evidenceScheme)) {
-          return WidgetSpan(alignment: PlaceholderAlignment.middle, child: evidenceBuilder!(d.url.substring(_evidenceScheme.length), d.label));
+          return WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: evidenceBuilder!(d.url.substring(_evidenceScheme.length), d.label),
+          );
         }
         final stamp = times[d.url];
         if (stamp != null) {
-          return WidgetSpan(alignment: PlaceholderAlignment.middle, child:chip(d.label,d.url,stamp.open,TimestampChip(
-            label: d.label, onTap: stamp.open, clock: scope!.clock,
-            external: stamp.id.isNotEmpty && lectureId.isNotEmpty && stamp.id != lectureId,
-            activeAt: (p) => p.lectureId == stamp.id && p.seconds >= stamp.ref.seconds && p.seconds < stamp.until,
-          )));
+          return WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: chip(
+              d.label,
+              d.url,
+              stamp.open,
+              TimestampChip(
+                label: d.label,
+                onTap: stamp.open,
+                clock: scope!.clock,
+                external: stamp.id.isNotEmpty && lectureId.isNotEmpty && stamp.id != lectureId,
+                activeAt: (p) => p.lectureId == stamp.id && p.seconds >= stamp.ref.seconds && p.seconds < stamp.until,
+              ),
+            ),
+          );
         }
         final ref = CoursiveRef.parse(d.url);
         if (ref is TimeRef && fabric?.onSeek != null && ref.lectureId.isEmpty) {
-          return WidgetSpan(alignment: PlaceholderAlignment.middle, child:chip(d.label,d.url,()=>fabric!.onSeek!(ref.seconds),TimestampChip(
-            label: d.label, onTap: () => fabric!.onSeek!(ref.seconds))));
+          return WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: chip(
+              d.label,
+              d.url,
+              () => fabric!.onSeek!(ref.seconds),
+              TimestampChip(label: d.label, onTap: () => fabric!.onSeek!(ref.seconds)),
+            ),
+          );
         }
         if (ref == null || onRef == null) {
           return d.defaultSpan(
-            style: linkDecorationStyle == null
-                ? null
-                : d.style.copyWith(decorationStyle: linkDecorationStyle),
+            style: linkDecorationStyle == null ? null : d.style.copyWith(decorationStyle: linkDecorationStyle),
           );
         }
         return WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: chip(d.label,d.url,()=>onRef!(ref),switch (ref) {
-            TimeRef(:final lectureId) => TimestampChip(label: d.label, external: lectureId.isNotEmpty && lectureId != this.lectureId, onTap: () => onRef!(ref)),
+          child: chip(d.label, d.url, () => onRef!(ref), switch (ref) {
+            TimeRef(:final lectureId) => TimestampChip(
+              label: d.label,
+              external: lectureId.isNotEmpty && lectureId != this.lectureId,
+              onTap: () => onRef!(ref),
+            ),
             SlideRef() => RefChip(icon: Icons.slideshow_outlined, label: d.label, onTap: () => onRef!(ref)),
             CoursewareRef() => RefChip(icon: Icons.description_outlined, label: d.label, onTap: () => onRef!(ref)),
             LectureRef() => RefChip(icon: Icons.ondemand_video_rounded, label: d.label, onTap: () => onRef!(ref)),
             NoteRef() => RefChip(icon: Icons.description_outlined, label: d.label, onTap: () => onRef!(ref)),
             CanvasRef() => RefChip(icon: Icons.dashboard_outlined, label: d.label, onTap: () => onRef!(ref)),
-            LibraryRef() || FileRef() => RefChip(icon: Icons.attach_file_rounded, label: d.label, onTap: () => onRef!(ref)),
+            LibraryRef() ||
+            FileRef() => RefChip(icon: Icons.attach_file_rounded, label: d.label, onTap: () => onRef!(ref)),
           }),
         );
       },
@@ -428,7 +478,7 @@ class CoursiveMarkdown extends StatelessWidget {
 String resolveImageUrl(BuildContext context, String url, String baseDir) {
   final api = context.read<AppState>().api;
   final ref = CoursiveRef.parse(url);
-  if(ref is LibraryRef && ref.uri.host=='material')return api.materialUrl(ref.uri.pathSegments.single);
+  if (ref is LibraryRef && ref.uri.host == 'material') return api.materialUrl(ref.uri.pathSegments.single);
   if (ref is SlideRef) return slideImageUrl(api.baseUrl, api.token, ref.lectureId, ref.idx);
   if (url.startsWith('coursive://file/')) return api.fileUrl(Uri.decodeFull(url.substring('coursive://file/'.length)));
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
@@ -436,7 +486,8 @@ String resolveImageUrl(BuildContext context, String url, String baseDir) {
   return api.fileUrl(rel);
 }
 
-String slideImageUrl(String base, String token, String lectureId, int idx) => '$base/api/lectures/$lectureId/slides/$idx/image?token=$token';
+String slideImageUrl(String base, String token, String lectureId, int idx) =>
+    '$base/api/lectures/$lectureId/slides/$idx/image?token=$token';
 
 class _MdImage extends StatelessWidget {
   const _MdImage({required this.url, this.width, this.height, this.onTap});
@@ -460,15 +511,22 @@ class _MdImage extends StatelessWidget {
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                frameBuilder: (_, child, frame, sync) => AnimatedOpacity(opacity: frame == null && !sync ? 0 : 1, duration: Motion.durationOf(context, Motion.medium1), child: child),
+                frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
+                  opacity: frame == null && !sync ? 0 : 1,
+                  duration: Motion.durationOf(context, Motion.medium1),
+                  child: child,
+                ),
                 errorBuilder: (_, _, _) => Container(
                   padding: const EdgeInsets.all(Space.md),
                   color: cs.surfaceContainerHighest,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.broken_image_outlined, size: 18, color: cs.onSurfaceVariant),
-                    const SizedBox(width: Space.sm),
-                    Text(l10n.markdownImageUnavailable, style: TextStyle(color: cs.onSurfaceVariant)),
-                  ]),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.broken_image_outlined, size: 18, color: cs.onSurfaceVariant),
+                      const SizedBox(width: Space.sm),
+                      Text(l10n.markdownImageUnavailable, style: TextStyle(color: cs.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -481,21 +539,28 @@ class _MdImage extends StatelessWidget {
 
 /// Full-window, zoomable image.
 Future<void> showImageViewer(BuildContext context, String url) => showDialog(
-      context: context,
-      useRootNavigator: true,
-      barrierColor: Colors.black87,
-      builder: (context) => Dialog.fullscreen(
-        backgroundColor: Colors.transparent,
-        child: Stack(children: [
-          Positioned.fill(child: InteractiveViewer(maxScale: 6, child: Center(child: Image.network(url, fit: BoxFit.contain)))),
-          Positioned(
-            top: Space.lg,
-            right: Space.lg,
-            child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+  context: context,
+  useRootNavigator: true,
+  barrierColor: Colors.black87,
+  builder: (context) => Dialog.fullscreen(
+    backgroundColor: Colors.transparent,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            maxScale: 6,
+            child: Center(child: Image.network(url, fit: BoxFit.contain)),
           ),
-        ]),
-      ),
-    );
+        ),
+        Positioned(
+          top: Space.lg,
+          right: Space.lg,
+          child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+        ),
+      ],
+    ),
+  ),
+);
 
 /// Compact tonal chip for a slide or courseware reference.
 class RefChip extends StatefulWidget {
@@ -536,23 +601,26 @@ class _RefChipState extends State<RefChip> {
             onTap: widget.onTap,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(Space.xs, Space.xxs, Space.sm, Space.xxs),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(widget.icon, size: size, color: cs.onTertiaryContainer),
-                const SizedBox(width: Space.xs),
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: base.copyWith(
-                      color: cs.onTertiaryContainer,
-                      fontSize: size * .88,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(widget.icon, size: size, color: cs.onTertiaryContainer),
+                  const SizedBox(width: Space.xs),
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: base.copyWith(
+                        color: cs.onTertiaryContainer,
+                        fontSize: size * .88,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
                     ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           ),
         ),
