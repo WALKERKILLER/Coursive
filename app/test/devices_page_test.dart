@@ -242,6 +242,7 @@ void main() {
     for (final (label, grants) in [
       (l10n.devicesPresence, {'sync': true, 'presence': false, 'approve': false, 'run': false}),
       (l10n.devicesApprove, {'sync': true, 'presence': true, 'approve': true, 'run': false}),
+      (l10n.devicesRun, {'sync': true, 'presence': true, 'approve': false, 'run': true}),
     ]) {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));

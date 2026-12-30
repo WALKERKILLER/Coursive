@@ -26,6 +26,8 @@ type capability struct {
 	// Op is the operation a window of the app runs with Input.
 	Op    string     `json:"op,omitempty"`
 	Input *argSchema `json:"input,omitempty"`
+	// Remote is what another device of the same owner may ask for.
+	Remote *argSchema `json:"remote,omitempty"`
 }
 
 //go:embed capabilities_gen.json

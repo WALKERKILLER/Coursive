@@ -21964,6 +21964,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认'**
   String get devicesApproveHint;
+
+  /// No description provided for @devicesRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许交给本机处理任务'**
+  String get devicesRun;
+
+  /// No description provided for @devicesRunHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间'**
+  String get devicesRunHint;
+
+  /// No description provided for @remoteWorkHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在这台设备上'**
+  String get remoteWorkHere;
+
+  /// No description provided for @remoteWorkOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkOn(Object device);
+
+  /// No description provided for @remoteWorkOnOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」（未连接）'**
+  String remoteWorkOnOffline(Object device);
+
+  /// No description provided for @remoteWorkSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'由所选设备处理，完成后同步到这里'**
+  String get remoteWorkSaved;
+
+  /// No description provided for @remoteWorkNoVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频需要在那台设备上下载'**
+  String get remoteWorkNoVideo;
+
+  /// No description provided for @remoteWorkAsrHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用那台设备的转写设置'**
+  String get remoteWorkAsrHint;
+
+  /// No description provided for @remoteWorkAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkAsk(Object device);
+
+  /// No description provided for @remoteWorkAsked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已交给「{device}」，可在「下载」中查看进度'**
+  String remoteWorkAsked(Object device);
+
+  /// No description provided for @remoteWorkAskedLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」24 小时内连接后会开始处理'**
+  String remoteWorkAskedLater(Object device);
+
+  /// No description provided for @remoteWorkSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他设备上的任务'**
+  String get remoteWorkSection;
+
+  /// No description provided for @remoteWorkClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已结束'**
+  String get remoteWorkClear;
+
+  /// No description provided for @remoteWorkForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录'**
+  String get remoteWorkForget;
+
+  /// No description provided for @remoteWorkWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待「{device}」连接，{time}后失效'**
+  String remoteWorkWaiting(Object device, Object time);
+
+  /// No description provided for @remoteWorkUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在确认「{device}」是否收到'**
+  String remoteWorkUnknown(Object device);
+
+  /// No description provided for @remoteWorkRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理'**
+  String remoteWorkRunning(Object device);
+
+  /// No description provided for @remoteWorkProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理 · {percent}%'**
+  String remoteWorkProgress(Object device, Object percent);
+
+  /// No description provided for @remoteWorkArriving.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」已完成，等待同步到这台设备'**
+  String remoteWorkArriving(Object device);
+
+  /// No description provided for @remoteWorkDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同步到这台设备'**
+  String get remoteWorkDone;
+
+  /// No description provided for @remoteWorkExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」一直没有连接，任务已过期'**
+  String remoteWorkExpired(Object device);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

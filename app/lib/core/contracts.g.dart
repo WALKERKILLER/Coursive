@@ -444,6 +444,57 @@ class PendingCards {
   final List<PendingCard> cards;
 }
 
+class WorkItem {
+  const WorkItem({
+    required this.id,
+    required this.deviceId,
+    required this.deviceName,
+    required this.lectureId,
+    required this.title,
+    required this.kind,
+    required this.state,
+    required this.reason,
+    required this.progress,
+    required this.expiresAt,
+  });
+
+  factory WorkItem.fromJson(Map json) => WorkItem(
+    id: json['id'] as String,
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    lectureId: json['lecture_id'] as String,
+    title: json['title'] as String,
+    kind: json['kind'] as String,
+    state: json['state'] as String,
+    reason: json['reason'] as String,
+    progress: (json['progress'] as num).toDouble(),
+    expiresAt: json['expires_at'] as int,
+  );
+
+  final String id;
+  final String deviceId;
+  final String deviceName;
+  final String lectureId;
+  final String title;
+  final String kind;
+  final String state;
+  final String reason;
+  final double progress;
+  final int expiresAt;
+}
+
+class WorkList {
+  const WorkList({
+    required this.work,
+  });
+
+  factory WorkList.fromJson(Map json) => WorkList(
+    work: [for (final e in json['work'] as List) WorkItem.fromJson(e as Map)],
+  );
+
+  final List<WorkItem> work;
+}
+
 class CardAnswer {
   const CardAnswer({
     required this.digest,

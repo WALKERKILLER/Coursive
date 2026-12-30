@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../../widgets/reading_selection_menu.dart';
+import '../courses/download_sheet.dart' show startTranscript;
 import '../schedule/schedule_store.dart';
 import '../schedule/schedule_kind.dart';
 import '../schedule/schedule_widgets.dart';
@@ -92,10 +92,7 @@ class _TranscriptTabState extends State<PlayerTranscriptTab> with AutomaticKeepA
         title: l10n.transcriptEmpty,
         body: l10n.transcriptEmptyBody,
         action: FilledButton.tonalIcon(
-          onPressed: () async {
-            await context.read<AppState>().enqueue([ctl.lectureId], ['transcript']);
-            if (context.mounted) showToast(context, l10n.asrQueuedShowLater);
-          },
+          onPressed: () => startTranscript(context, ctl.lectureId, queued: l10n.asrQueuedShowLater),
           icon: const Icon(Icons.auto_awesome_outlined),
           label: Text(l10n.asrStart),
         ),
