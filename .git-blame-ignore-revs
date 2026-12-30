@@ -1,0 +1,5 @@
+# Commits that only changed layout. GitHub skips them in blame; locally run
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Dart and JavaScript at 120 columns (#288)
+5e3b43f596cd37368505a354b63e8ba9d62934e3
