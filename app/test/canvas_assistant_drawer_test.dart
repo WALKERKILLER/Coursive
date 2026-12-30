@@ -1,12 +1,12 @@
-import 'package:coursive/features/study_canvas/ink/study_ink_cluster.dart';
+import 'package:coursive/features/study_canvas/ink/study_ink_alignment.dart';
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

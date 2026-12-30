@@ -1,19 +1,3 @@
-import 'scope/canvas_config.dart';
-import '../../core/study_reference.dart';
-import 'selection/canvas_graph_actions.dart';
-import 'selection/canvas_portal.dart';
-import 'scope/canvas_ports.dart';
-import 'study_export.dart';
-import 'study_link_import.dart';
-import 'study_snapshot_capture.dart';
-import '../../core/platform_drop_target.dart';
-import '../../core/api.dart';
-import '../../core/models.dart' hide Source;
-import '../../core/android_bridge.dart';
-import '../../core/open_path.dart' show libraryOriginal, openStudyOriginal, revealPath;
-import '../../l10n/l10n.dart';
-import '../../widgets/states.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,7 +9,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as file_path;
 
+import '../../core/android_bridge.dart';
+import '../../core/api.dart';
+import '../../core/models.dart' hide Source;
+import '../../core/open_path.dart' show libraryOriginal, openStudyOriginal, revealPath;
+import '../../core/platform_drop_target.dart';
+import '../../core/study_reference.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 import 'model/study_document.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/study_snapshot_capture.dart';
+import 'selection/canvas_graph_actions.dart';
+import 'selection/study_link_import.dart';
+import 'study_export.dart';
 
 class ImportExportService extends ImportExportBase with StudySelectionExport, CanvasLinkImport, StudySnapshotCapture {
   ImportExportService(super.canvasScope);

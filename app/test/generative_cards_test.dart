@@ -1,10 +1,9 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:coursive/features/export/export_snapshot.dart';
-import 'package:coursive/features/study_canvas/drawer_shortcuts.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/scope/drawer_composer.dart';
 import 'package:coursive/features/study_canvas/selection/study_widget_card.dart';
-import 'package:coursive/features/study_canvas/scope/canvas_config.dart' show cardHeaderHeight;
 import 'package:coursive/features/study_canvas/study_drawer.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';

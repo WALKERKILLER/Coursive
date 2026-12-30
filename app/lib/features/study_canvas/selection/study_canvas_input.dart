@@ -1,15 +1,3 @@
-import '../scope/canvas_ports.dart';
-import 'canvas_action_menu.dart';
-import 'study_stylus.dart';
-import 'study_shape_interaction.dart';
-import '../../../core/stylus_contact.dart';
-import '../../../l10n/l10n.dart';
-import '../../../widgets/states.dart';
-import '../../player/video_card_hold.dart';
-import '../ink/canvas_ink_gesture.dart';
-import '../scope/canvas_pointer_contacts.dart';
-import '../camera/canvas_snap.dart';
-
 import 'dart:async';
 import 'dart:ui';
 
@@ -18,11 +6,20 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../model/study_document.dart';
-import '../model/study_geometry.dart' show distanceToInkSegment;
+import '../../../core/stylus_contact.dart';
+import '../../../l10n/l10n.dart';
+import '../../../widgets/states.dart';
+import '../../player/video_card_hold.dart';
+import '../camera/canvas_snap.dart';
+import '../ink/canvas_ink_gesture.dart';
 import '../model/canvas_pointer_policy.dart';
-import '../model/study_selection_geometry.dart';
+import '../model/study_document.dart';
+import '../model/study_geometry.dart';
 import '../model/study_transform.dart';
+import '../scope/canvas_pointer_contacts.dart';
+import '../scope/canvas_ports.dart';
+import 'canvas_action_menu.dart';
+import 'study_interaction.dart';
 
 class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
   InkInputController(super.canvasScope);

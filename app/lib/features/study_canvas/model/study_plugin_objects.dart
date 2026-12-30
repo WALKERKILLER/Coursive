@@ -6,7 +6,7 @@ import '../../plugins/canvas_fallback.dart';
 import '../../plugins/selection_context.dart';
 import '../../plugins/srs.dart';
 import 'study_content.dart';
-import 'anchor_graph.dart';
+import 'study_document_index.dart';
 
 /// The object shape this build reads and writes
 /// (`pluginfabric.CanvasSchemaVersion`).

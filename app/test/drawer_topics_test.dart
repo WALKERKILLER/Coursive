@@ -1,6 +1,6 @@
+import 'package:coursive/features/study_canvas/scope/drawer_composer.dart';
+import 'package:coursive/features/study_canvas/scope/drawer_topics.dart';
 import 'package:coursive/features/study_canvas/study_drawer.dart';
-import 'package:coursive/features/study_canvas/drawer_topics.dart';
-import 'package:coursive/features/study_canvas/drawer_shortcuts.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

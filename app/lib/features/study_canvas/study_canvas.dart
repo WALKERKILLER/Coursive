@@ -1,36 +1,50 @@
-import '../../core/api.dart';
-import '../../core/app_state.dart' show ScreenContext;
-import '../../core/clipboard_files.dart';
-import '../../l10n/l10n.dart';
-import '../../widgets/states.dart';
-import '../player/lecture_player.dart';
-import '../player/pdf_dock.dart';
-import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
-import 'scope/canvas_config.dart';
-import 'canvas_live_view.dart';
-import 'canvas_workspace.dart';
-import 'selection/canvas_portal.dart';
-export 'scope/canvas_config.dart';
-
 import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide DrawerController;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart' show ReadContext;
 
+import '../../core/api.dart';
+import '../../core/app_state.dart' show LiveCanvas, ScreenContext;
+import '../../core/clipboard_files.dart';
+import '../../core/contracts.g.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import '../chat/chat_canvas_actions.dart';
+import '../player/lecture_player.dart';
+import '../player/pdf_dock.dart';
+import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import 'model/study_document.dart';
-export 'readers/material_shelf.dart' show StudyAsset;
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/study_canvas_camera.dart';
+import 'scope/study_canvas_storage.dart';
+import 'scope/study_desk.dart';
+import 'scope/study_document_time.dart';
+import 'selection/canvas_graph_actions.dart';
+import 'selection/study_brush_ui.dart';
+import 'selection/study_canvas_editing.dart';
+import 'selection/study_canvas_input.dart';
+import 'selection/study_evidence.dart';
+import 'study_canvas_conversations.dart';
+import 'study_canvas_scene.dart';
+import 'study_import.dart';
+import 'study_material_reader.dart';
+import 'study_toolbar_ui.dart';
+
 export 'model/study_citations.dart';
-export 'readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
-export 'scope/study_canvas_paint.dart' show studyPaperTone;
-export 'study_shelf_ui.dart' show studyBlocksFromMarkdown;
-export 'study_pdf_ui.dart' show studySlidePage;
-export 'scope/study_edge_dock.dart'
-    show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
 export 'model/study_theme.dart' show StudyChrome;
+export 'readers/material_shelf.dart' show StudyAsset;
+export 'readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
+export 'scope/canvas_config.dart';
+export 'scope/canvas_toolbar_layout.dart'
+    show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
+export 'scope/study_canvas_paint.dart' show studyPaperTone;
+export 'scope/study_pdf_ui.dart' show studySlidePage;
+export 'study_shelf_ui.dart' show studyBlocksFromMarkdown;
 
 class StudyCanvas extends StatefulWidget implements StudyCanvasConfig {
   const StudyCanvas({
@@ -429,3 +443,86 @@ class StudyCanvasState extends State<StudyCanvas>
     );
   }
 }
+
+/// One instance per open canvas. Each controller owns its own interaction
+/// state. Retained overlays share this scope, never the Flutter State.
+class CanvasWorkspace implements CanvasScope {
+  CanvasWorkspace(this.mount) : context = mount.context;
+  @override
+  final CanvasMount mount;
+  @override
+  StudyCanvasConfig get widget => mount.widget;
+  @override
+  final BuildContext context;
+  @override
+  bool get mounted => mount.mounted;
+  @override
+  StudyChrome get chrome => StudyChrome.of(context);
+  @override
+  DocumentModel? get document => edits.document;
+  @override
+  void update(VoidCallback action) => mount.update(action);
+  @override
+  void toast(String message, {ToastKind kind = ToastKind.info}) => mount.toast(message, kind: kind);
+  @override
+  late final ChatCanvasActions chatActions = CanvasChatActions(this);
+  @override
+  late final repository = DocumentRepository(this);
+  @override
+  late final viewport = ViewportController(this);
+  @override
+  late final input = InkInputController(this);
+  @override
+  late final edits = EditingController(this);
+  @override
+  late final scene = SceneRenderer(this);
+  @override
+  late final tools = DrawingTools(this);
+  @override
+  late final reader = MaterialReaderController(this);
+  @override
+  late final drawer = DrawerController(this);
+  @override
+  late final media = MediaController(this);
+  @override
+  late final bars = CanvasChrome(this);
+  @override
+  late final transfer = ImportExportService(this);
+  @override
+  late final desk = DeskController(this);
+  @override
+  late final evidence = EvidenceController(this);
+}
+
+/// What the canvas shows, for [ScreenContext.attachCanvas].
+LiveCanvas liveCanvasView(CanvasScope scope) {
+  final d = scope.document;
+  if (d == null) return (cards: const [], strokes: 0, document: null, viewport: null);
+  final reading = scope.reader.focusedMaterial;
+  final cards = [
+    for (final c in d.cards)
+      if (scope.edits.selection.contains(c.id)) c,
+  ];
+  final paper = _paperInFront(d, reading, cards, scope.viewport.visibleWorld);
+  return (
+    cards: [for (final c in cards.take(64)) c.id],
+    strokes: scope.edits.detail.strokeIds.length,
+    document: paper == null ? null : UiDocument(cardId: paper.id, page: paper.page < 1 ? 1 : paper.page),
+    viewport: scope.repository.externalViewport?['viewport'] as List<double>?,
+  );
+}
+
+/// "This page" means the open reader, then the selected paper, then the one
+/// under the middle of the view.
+StudyCard? _paperInFront(DocumentModel d, StudyCard? reading, List<StudyCard> selected, Rect view) {
+  bool paged(StudyCard c) => c.pageCount > 0 || c.type == 'pdfdoc';
+  if (reading != null && paged(reading)) return reading;
+  final chosen = selected.where(paged).toList();
+  if (chosen.length == 1) return chosen.single;
+  if (chosen.isNotEmpty || view.isEmpty || !view.isFinite) return null;
+  return d.cards.where((c) => paged(c) && d.visible(c.layer) && c.rect.contains(view.center)).lastOrNull;
+}
+
+/// The learner's pen, finger or text editor comes before an assistant.
+bool canvasInUse(CanvasScope scope) =>
+    scope.input.contacts.active || scope.input.drawingPointer != null || scope.edits.textCard != null;

@@ -1,5 +1,5 @@
 import '../study_canvas/model/study_document.dart' show StudyStroke, StudyDocument, InkSpace, InkPoint, studyId;
-import '../study_canvas/ink/study_shape_tail.dart';
+import '../study_canvas/ink/canvas_ink_gesture.dart';
 
 import 'dart:async';
 import 'dart:collection';

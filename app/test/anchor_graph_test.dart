@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 import 'package:coursive/core/study_reference.dart';
-import 'package:coursive/features/study_canvas/model/anchor_graph.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
+import 'package:coursive/features/study_canvas/model/study_document_index.dart';
 import 'package:coursive/features/study_canvas/selection/study_ui_fabric_bridge.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

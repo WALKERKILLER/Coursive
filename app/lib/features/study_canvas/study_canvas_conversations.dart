@@ -1,22 +1,25 @@
-import '../../core/api.dart' show errorText;
-import 'scope/canvas_ports.dart';
-import 'selection/study_ui_fabric_bridge.dart';
-import '../chat/chat_session_adapter.dart';
-import 'selection/study_agent_ui.dart';
-import 'study_assistant.dart';
-import 'study_conversation_ui.dart';
-import 'study_drawer_actions.dart';
-import '../../l10n/l10n.dart';
-import '../../widgets/states.dart';
-import 'canvas_thread_session.dart';
-
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'model/study_attachment.dart';
-import 'model/study_citations.dart';
+import '../../core/api.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
+import '../chat/chat_canvas_actions.dart';
+import '../chat/chat_session_adapter.dart';
+import 'canvas_thread_session.dart';
+import 'model/study_context.dart';
 import 'model/study_document.dart';
+import 'model/study_transform.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_agent_ui.dart';
+import 'selection/study_evidence.dart';
+import 'selection/study_ui_fabric_bridge.dart';
+import 'study_conversation_ui.dart';
 
 class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, StudyModules, CanvasDrawerActions {
   DrawerController(super.canvasScope);
@@ -383,4 +386,421 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
   CanvasThreadSessionBase openThreadSession(StudyCard card, Map? initial) =>
       threadSessions.putIfAbsent(card.id, () => CanvasThreadSession(canvasScope, card, initial)..load())
         ..threadCard = card;
+}
+
+mixin CanvasDrawerActions on DrawerBase {
+  @override
+  Future<bool> drawerSignal(
+    String kind,
+    String source, {
+    String? session,
+    String? card,
+    String summary = '',
+    String? scope,
+    bool quiet = false,
+  }) async {
+    try {
+      final result = await widget.api.canvasSignal(canvasScope.edits.canvasId, {
+        'event_id': drawerHash('$kind/$source'),
+        'kind': kind,
+        'source_id': source,
+        'summary': summary,
+        'session_id': ?session,
+        'card_id': ?card,
+        'scope': ?scope,
+      });
+      if (mounted && kind == 'explicit_correction' && result['state'] == 'queued') {
+        toast(l10n.drawerAccepted, kind: ToastKind.success);
+      }
+      return true;
+    } catch (_) {
+      if (mounted && !quiet) toast(l10n.drawerSignalFailed, kind: ToastKind.error);
+      return false;
+    }
+  }
+
+  @override
+  Future<void> drawerCitation(Map evidence) async {
+    final anchor = evidence['anchor'] as Map?;
+    if (anchor != null &&
+        anchor['kind'] == 'pdf' &&
+        (anchor['objectId'] ?? '') == '' &&
+        anchor['original_path'] is String) {
+      try {
+        final preview = await widget.api.get('${widget.api.canvasPath(canvasScope.edits.canvasId)}/folder/page', {
+          if (anchor['source_lecture_id'] is String) 'lecture_id': anchor['source_lecture_id'] as String,
+          'path': anchor['original_path'] as String,
+          'page': '${anchor['page']}',
+          'fingerprint': anchor['fingerprint'] as String,
+        }) as Map;
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text("${anchor['original_path']} · P${anchor['page']}"),
+            content: InteractiveViewer(child: Image.memory(base64Decode(preview['data'] as String))),
+          ),
+        );
+      } on ApiError catch (error) {
+        if (mounted) toast(error.status == 412 ? l10n.studyEvidenceStale : l10n.studyEvidenceMissing);
+      }
+      return;
+    }
+    if (anchor == null ||
+        !('${evidence['source_id']}'.startsWith('file-')) ||
+        (anchor['objectId'] ?? '') != '' ||
+        (anchor['original_path'] ?? '') == '') {
+      await canvasScope.evidence.followEvidence(evidence);
+      return;
+    }
+    try {
+      final path = anchor['original_path'] as String, start = anchor['start'] as int, end = anchor['end'] as int;
+      final part = await widget.api.verifyMaterialPassage(
+        canvasScope.edits.canvasId,
+        path,
+        offset: start,
+        end: end,
+        fingerprint: anchor['fingerprint'] as String,
+      );
+      if (!context.mounted) return;
+      if (part['fingerprint'] != anchor['fingerprint'] || part['offset'] != start || part['end'] != end) {
+        toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: Text(path),
+          content: SingleChildScrollView(child: SelectableText('${part['text']}')),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonClose))],
+        ),
+      );
+    } on ApiError catch (error) {
+      if (mounted) {
+        toast(switch (error.status) {
+          404 => l10n.studyEvidenceMissing,
+          412 => l10n.studyEvidenceStale,
+          _ => l10n.chatReferenceFailed,
+        }, kind: ToastKind.warning);
+      }
+    } catch (_) {
+      if (mounted) toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
+    }
+  }
+
+  @override
+  Future<void> keepDrawerTurn(Map turn, String session) => _paste(turn, session);
+
+  @override
+  Future<void> keepDrawerBlock(Map turn, String session, FabricBlock block, Map<String, String> localState) async {
+    if (block.fallback || block.kind == 'actions' || !block.closed || turn['state'] != 'done') return;
+    if (!fabricBlocks(turn['answer'] as String).any((b) => b.source == block.source)) return;
+    await _paste(turn, session, block: block, localState: localState);
+  }
+
+  Future<void> _paste(Map turn, String session, {FabricBlock? block, Map<String, String>? localState}) async {
+    final d = document;
+    if (d == null || !d.editable(d.activeLayer)) return;
+    final id = turn['id'] as String, answer = turn['answer'] as String;
+    final pinId = block == null ? id : '$id#${block.hash}';
+    final name = block?.title.replaceAll(fabricMarkers, '').trim() ?? '';
+    final title = String.fromCharCodes(
+      (name.isEmpty ? '${turn['question'] ?? ''}' : name).replaceAll(RegExp(r'[\r\n]+'), ' ').runes.take(60),
+    );
+    final text = studyCanvasAnswer(block == null ? answer : '# $title\n\n${block.source}');
+    if (text.trim().isEmpty) return;
+    final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
+    final first = anchors.firstOrNull;
+    final source = first == null
+        ? null
+        : first.kind == 'ink'
+        ? d.linkedInkBounds(first.strokeIds, region: first.inkRegion) ?? first.region
+        : d.cards.where((c) => c.id == first.objectId).firstOrNull?.visualBounds;
+    final rect = placeNear(source, block == null ? const Size(400, 240) : const Size(460, 360));
+    try {
+      if (block == null && studyAnswerNeedsDraft(turn)) {
+        final task = drawerHash('$session/$id');
+        if (!await canvasScope.mount.flush() || !mounted || document != d) return;
+        await canvasScope.desk.loadDeskDrafts();
+        if (!mounted || document != d) return;
+        if (!canvasScope.desk.deskDrafts.any((draft) => draft['id'] == task)) {
+          final parts = text.split(RegExp(r'\n(?=#{1,2} )')).where((s) => s.trim().isNotEmpty).toList();
+          if (parts.length > 80) {
+            parts.replaceRange(79, parts.length, [parts.skip(79).join('\n')]);
+          }
+          var top = rect.top;
+          final operations = <Map<String, Object>>[];
+          for (final (index, body) in parts.indexed) {
+            final long = body.runes.length > 300 || '\n'.allMatches(body).length >= 5;
+            final height = long ? 850.0 : 260.0;
+            operations.add({
+              'op': 'add',
+              'id': drawerHash('$task/$index'),
+              'layer': d.activeLayer,
+              'x': rect.left,
+              'y': top,
+              'height': height,
+              'title': parts.length == 1
+                  ? title
+                  : body.split('\n').first.replaceFirst(RegExp(r'^#+\s*'), '').characters.take(80).toString(),
+              'text': body,
+            });
+            top += height + 32;
+          }
+          await widget.api.post('${canvasScope.desk.deskPath}/drafts/$task', {
+            'base': d.baseHash,
+            'title': title,
+            'operations': operations,
+          });
+          if (!mounted || document != d) return;
+          await canvasScope.desk.loadDeskDrafts();
+        }
+        if (mounted && document == d) {
+          update(() => canvasScope.desk.deskPreview = task);
+          panelKey.currentState?.dismiss();
+        }
+        return;
+      }
+      var card = pinnedCard({...turn, 'id': pinId}, session, const []);
+      if (card == null) {
+        if (!d.canAddObjects()) {
+          toast(l10n.studyCardLimit, kind: ToastKind.warning);
+          return;
+        }
+        card = StudyCard(
+          id: studyId(),
+          type: 'text',
+          layer: d.activeLayer,
+          rect: rect,
+          title: title,
+          text: text,
+          format: 'markdown',
+          documentId: id,
+          generation: studyPinGeneration(session, pinId),
+          sources: anchors,
+        );
+        final core = panelKey.currentState?.core;
+        migrateFabricState(card, core == null ? null : chatFabricState(core), '$session/$id', local: localState);
+        d.checkpoint();
+        d.cards.add(card);
+        pendingDrawerPastes.add(card.id);
+        d.changed();
+      }
+      canvasScope.evidence.centerInReadingArea(card.rect);
+      if (!pendingDrawerPastes.remove(card.id)) {
+        toast(l10n.drawerLocatedPaste);
+        return;
+      }
+      toast(l10n.drawerPasted, kind: ToastKind.success);
+      try {
+        final saved = await canvasScope.mount.flush();
+        if (!mounted || document != d) return;
+        if (!saved || !await drawerSignal('answer_pasted', pinId, session: session, card: card.id)) {
+          if (mounted && document == d) pendingDrawerPastes.add(card.id);
+        }
+      } catch (_) {
+        if (!mounted || document != d) return;
+        pendingDrawerPastes.add(card.id);
+        rethrow;
+      }
+    } catch (error) {
+      if (mounted) toast(errorText(error, fallback: l10n.studySaveFailed), kind: ToastKind.error);
+    }
+  }
+}
+
+mixin StudyAssistant on DrawerBase {
+  @override
+  Future<void> refreshLinkedNotes(StudyDocument d, {String? noteId}) async {
+    for (final card in d.cards.where((c) => c.linkedNote && (noteId == null || c.documentId == noteId)).toList()) {
+      final priorText = card.text;
+      try {
+        final n = await widget.api.get('/api/notes/${Uri.encodeComponent(card.documentId)}') as Map;
+        if (!mounted || document != d || !d.cards.contains(card)) return;
+        if (!courses.contains(n['course_id']) || card.text != priorText || canvasScope.edits.textCard?.id == card.id) {
+          continue;
+        }
+        final text = n['body'] as String? ?? '';
+        final title = n['title'] as String? ?? card.title;
+        if (card.text == text && card.title == title) continue;
+        final rebase = card.text.isNotEmpty && card.text != text;
+        update(() {
+          if (rebase) canvasScope.reader.rebaseMarkdownNotes(card, text);
+          card.text = text;
+          card.title = title;
+        });
+        if (rebase) d.changed();
+      } catch (_) {
+        // The card may be visible before its note has arrived from sync.
+      }
+    }
+  }
+
+  @override
+  void showAssistantCard(StudyCard card) {
+    if (canvasScope.viewport.size.isEmpty) return;
+    final r = card.visualBounds;
+    final zoom = math
+        .min((canvasScope.viewport.size.width - 72) / r.width, (canvasScope.viewport.size.height - 130) / r.height)
+        .clamp(.05, 1.5)
+        .toDouble();
+    canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - r.center * zoom, zoom);
+  }
+
+  @override
+  Future<bool> runAssistantCommand(Map<String, dynamic> op) async {
+    final d = document;
+    if (!mounted ||
+        widget.standalone ||
+        d == null ||
+        canvasScope.edits.editingCanvas ||
+        canvasScope.repository.remotePending ||
+        op['lecture_id'] != widget.ctl.lectureId ||
+        op['base_hash'] != d.baseHash) {
+      return false;
+    }
+    final c = d.cards.where((c) => c.id == op['card_id']).firstOrNull;
+    if (c == null || !d.visible(c.layer)) return false;
+    double? coordinate(String key) {
+      final v = (op[key] as num?)?.toDouble();
+      return v != null && v.isFinite && v.abs() <= 1e8 ? v : null;
+    }
+
+    switch (op['action']) {
+      case 'move':
+      case 'resize':
+        if (!d.canTransformCard(c) || c.collapsed) return false;
+        final session = StudyTransformSession(d, {c.id}, {}, pivot: c.rect.center);
+        if (op['action'] == 'move') {
+          final x = coordinate('x'), y = coordinate('y');
+          if (x == null || y == null) return false;
+          session.preview(translation: Offset(x, y) - c.rect.topLeft);
+        } else {
+          final w = coordinate('width'), h = coordinate('height');
+          if (w == null || h == null || w < 24 || h < 24 || w > 100000 || h > 100000) {
+            return false;
+          }
+          final size = c.contentRect.size;
+          final angle = StudyCardTransform(c).angle;
+          final dw = w - size.width, dh = h - size.height;
+          session.previewCorner(
+            2,
+            Offset(dw * math.cos(angle) - dh * math.sin(angle), dw * math.sin(angle) + dh * math.cos(angle)),
+          );
+        }
+        session.commit();
+        return canvasScope.mount.flush();
+      case 'pdf_page':
+        final page = op['page'];
+        if (c.type != 'pdfdoc' || page is! int || page < 1 || page > c.pageCount || c.collapsed) {
+          return false;
+        }
+        if (c.pdfColumn.isNotEmpty) {
+          final target = d.pdfPages(c.id).where((p) => p.page == page).firstOrNull;
+          if (target == null) return false;
+          showAssistantCard(target);
+          return true;
+        }
+        final reader = canvasScope.reader.pdfBodies[c.id]?.currentState?.reader.currentState;
+        if (reader?.writing == true) return false;
+        if (reader != null) {
+          reader.jumpToPage(page);
+        } else if ((c.slides || canvasScope.reader.inlinePDF) && d.editable(c.layer)) {
+          final data = c.slides ? await canvasScope.edits.loadPDFPage(c, page) as Map : null;
+          if (!mounted || document != d || !d.cards.contains(c)) return false;
+          d.checkpoint();
+          c.page = page;
+          if (data != null) c.showPage(data);
+          d.changed();
+        } else {
+          return false;
+        }
+        showAssistantCard(c);
+        return canvasScope.mount.flush();
+      case 'pdf_view':
+        final view = op['view'];
+        if (c.type != 'pdfdoc' ||
+            !d.editable(c.layer) ||
+            view is! String ||
+            !const {'scroll', 'paged', 'column'}.contains(view)) {
+          return false;
+        }
+        await canvasScope.edits.setPDFView(c, view);
+        return mounted &&
+            (view == 'column' ? c.pdfColumn.isNotEmpty : c.pdfColumn.isEmpty && c.pdfPaged == (view == 'paged'));
+    }
+    return false;
+  }
+}
+
+class CanvasChatActions implements ChatCanvasActions {
+  const CanvasChatActions(this.owner);
+  final CanvasScope owner;
+
+  @override
+  void placeChatCards(List objects) => owner.bars.placeChatCards(objects);
+
+  @override
+  bool hasChatCard(String path) => owner.bars.hasChatCard(path);
+
+  @override
+  String attachmentUrl(String id) => owner.widget.api.studyAttachmentUrl(owner.widget.apiWorkspace, id);
+
+  @override
+  String? deskDraftState(String taskId) =>
+      owner.desk.deskDrafts.where((d) => d['id'] == taskId).firstOrNull?['decision']?['state'] as String?;
+
+  @override
+  bool hasCard(Object? cardId) => owner.document?.cards.any((c) => c.id == cardId) ?? false;
+
+  @override
+  void decideDesk(String taskId, String decision) => owner.desk.decideDesk(taskId, decision);
+
+  @override
+  void revealCardById(Object? cardId) {
+    final card = owner.document?.cards.where((c) => c.id == cardId).firstOrNull;
+    if (card != null) owner.drawer.revealCard(card);
+  }
+
+  @override
+  StudyCard? pinnedCard(Map turn, String conversation, List history) =>
+      owner.drawer.pinnedCard(turn, conversation, history);
+
+  @override
+  void pinAnswer(Map turn, String conversation) => owner.drawer.pinAnswer(turn, conversation);
+
+  @override
+  void revealCard(StudyCard card) => owner.drawer.revealCard(card);
+
+  @override
+  Widget? resolveFabricRef(String kind, String id) => canvasFabricRef(owner, kind, id);
+
+  @override
+  void seekRecording(int seconds) {
+    final lecture = owner.widget.player?.lectureId;
+    if (lecture != null) owner.evidence.showCanvasRecording(lecture, seconds * 1000, play: true);
+  }
+
+  @override
+  void followEvidence(Map ref) => owner.evidence.followEvidence(ref);
+
+  @override
+  void focusSource(StudyAnchor anchor) => owner.evidence.focusSource(anchor);
+
+  @override
+  Widget citationMark(Map evidence, int number) => CanvasCitationMark(owner: owner, evidence: evidence, number: number);
+
+  @override
+  Widget provenance({
+    required List<Map> evidence,
+    required List suggestions,
+    Widget? trailing,
+    required ValueChanged<String> onFollowup,
+  }) => CanvasProvenance(
+    owner: owner,
+    evidence: evidence,
+    suggestions: suggestions,
+    trailing: trailing,
+    onFollowup: onFollowup,
+  );
 }

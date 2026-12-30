@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:coursive/features/study_canvas/model/study_selection_geometry.dart';
+import 'package:coursive/features/study_canvas/model/study_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

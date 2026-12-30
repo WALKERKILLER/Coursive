@@ -1,4 +1,8 @@
-import 'scope/canvas_ports.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
@@ -7,16 +11,10 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../library/canvas_folder_browser.dart';
 import '../practice/quiz_models.dart';
-
-import 'dart:async';
-import 'dart:math' as math;
-
-import 'readers/material_shelf.dart';
-
-import 'package:flutter/material.dart';
-
 import 'model/study_document.dart';
-import 'scope/study_edge_dock.dart';
+import 'readers/material_shelf.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_toolbar_layout.dart';
 
 mixin StudyShelf on CanvasChromeBase {
   /// The shelf sits beside the canvas on wide windows and above the bottom

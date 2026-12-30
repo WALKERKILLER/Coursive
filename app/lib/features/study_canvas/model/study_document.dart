@@ -1,6 +1,3 @@
-import '../../../core/ink_erase.dart';
-import '../../../l10n/l10n.dart';
-
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
@@ -8,32 +5,25 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
-import 'canvas_link_geometry.dart';
-import 'anchor_graph.dart';
-import 'spatial_list.dart';
+import '../../../core/ink_erase.dart';
+import '../../../l10n/l10n.dart';
+import 'ink_beautify.dart';
+import 'ink_surface.dart';
 import 'study_card.dart';
 import 'study_content.dart';
-import 'study_document_format.dart';
 import 'study_document_index.dart';
 import 'study_geometry.dart';
 import 'study_history.dart';
-import 'study_history_target.dart';
-import 'study_merge.dart';
-import 'widget_sandbox.dart';
 import 'study_ink.dart';
-import 'ink_beautify.dart';
-import 'ink_surface.dart';
-import 'ink_changes.dart';
-import 'ink_lasso.dart';
-export 'ink_surface.dart';
 import 'study_plugin_objects.dart';
-export 'study_geometry.dart' show studyId;
-export 'study_transcript.dart';
-export 'study_card.dart';
-export 'study_ink.dart';
+import 'widget_sandbox.dart';
+
 export 'ink_beautify.dart';
+export 'ink_surface.dart';
+export 'study_card.dart';
 export 'study_content.dart';
-export 'study_brush.dart';
+export 'study_geometry.dart' show studyId;
+export 'study_ink.dart';
 export 'study_plugin_objects.dart';
 
 typedef StudyDocument = DocumentModel;
@@ -264,16 +254,30 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   /// [inverse] brings it back as an ordinary edit.
   void receiptUndone(String key, PatchUndo? inverse) {
     endNudge();
-    final last = _undo.lastOrNull;
     final step = _undo.whereType<ReceiptUndo>().where((s) => s.key == key).firstOrNull;
-    if (step == null) return;
-    _undo.remove(step);
-    if (step.before case final before? when !sameContent(HistorySnapshot(this), before, without: step.undoneInk)) {
-      discardSnapshotUndo();
-    } else if (!identical(step, last)) {
+    final latest = step != null && identical(step, _undo.lastOrNull);
+    if (step != null) _undo.remove(step);
+    final before = step?.before;
+    if (step == null || before != null && !sameContent(HistorySnapshot(this), before, without: step.undoneInk)) {
+      // A snapshot from after this batch could resurrect its cards. Pen
+      // appends remain valid only while each still owns its entire tail.
+      // Check gesture IDs too: another device may have inserted ink.
+      final safe = <AppendUndo>{};
+      var end = strokes.length;
+      for (final entry in _undo.reversed) {
+        if (entry is ReceiptUndo) continue;
+        if (entry is! AppendUndo || entry.gesture == null || entry.start >= end) break;
+        if (strokes.getRange(entry.start, end).any((s) => s.gesture != entry.gesture)) break;
+        safe.add(entry);
+        // Undo of a fitted shape first replaces it with the freehand tail.
+        if (entry.tail.isEmpty) end = entry.start;
+      }
+      _undo.removeWhere((entry) => entry is DocumentUndo && !safe.contains(entry));
+      _redo.clear();
+    } else if (!latest) {
       _redo.clear();
     }
-    if (identical(step, last) && inverse != null && !inverse.isEmpty) _redo.add(inverse);
+    if (step != null && inverse != null && !inverse.isEmpty && !inverse.changesInk) _redo.add(inverse);
   }
 
   /// Used by the interaction benchmark as well as undo regression tests.
@@ -428,10 +432,17 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   /// Works a newer saved document into this one. Rows that are equal keep
   /// their instance. Throws [MergeOverlap] and changes nothing when an
   /// unsaved edit and the newer document disagree.
-  DocumentMerge mergeSaved(DocumentModel newer, {required bool unsaved}) {
+  DocumentMerge mergeSaved(DocumentModel newer, {required bool unsaved, Iterable<String> retractedCards = const []}) {
     if (unsaved && synced == null) throw const MergeOverlap();
     endNudge();
-    final merge = DocumentMerge(this, newer, unsaved ? synced : null);
+    // The daemon retains cards with saved handwriting. A pen contact
+    // during the request can add an anchor it hasn't seen yet.
+    final retained = {
+      if (unsaved)
+        for (final id in retractedCards)
+          if (newer.cardById(id) == null && inkOnCard(id).any((s) => newer.strokeById(s.id) == null)) id,
+    };
+    final merge = DocumentMerge(this, newer, unsaved ? synced : null, retained: retained);
     if (merge.objects > _maxObjects) throw const MergeOverlap();
     synced = HistorySnapshot(newer);
     revision = newer.revision;

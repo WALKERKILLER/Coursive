@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'study_content.dart';
-import '../../../l10n/l10n.dart';
-import 'widget_sandbox.dart';
 import '../../../core/models.dart' show MediaRef;
+import '../../../l10n/l10n.dart';
 import '../../../widgets/ui_fabric/fabric_state.dart';
 import '../../plugins/srs.dart';
-import 'study_transcript.dart';
+import 'study_content.dart';
 import 'study_geometry.dart';
+import 'widget_sandbox.dart';
 
 class StudyLayer {
   StudyLayer(this.id, this.name, {this.visible = true, this.locked = false});
@@ -498,3 +497,111 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) => switch (card.type) 
 
 /// Only an explicitly requested card set enters batch review.
 bool studyAnswerNeedsDraft(Map turn) => turn['result']?['keep_intent'] == 'cards';
+
+const double cardHeaderHeight = 36;
+
+/// Shared geometry for rendering, title hit testing and rotated corner grips.
+class StudyCardTransform {
+  StudyCardTransform(this.card);
+  final StudyCard card;
+  double get angle => card.rotation + card.quarterTurns * math.pi / 2;
+  Size get layoutSize => card.contentRect.size / card.contentScale;
+  Offset toWorld(Offset local) {
+    final p = local * card.contentScale - card.contentRect.size.center(Offset.zero);
+    return card.rect.center +
+        Offset(p.dx * math.cos(angle) - p.dy * math.sin(angle), p.dx * math.sin(angle) + p.dy * math.cos(angle));
+  }
+
+  Offset toLocal(Offset world) {
+    final p = world - card.rect.center;
+    return (Offset(p.dx * math.cos(angle) + p.dy * math.sin(angle), -p.dx * math.sin(angle) + p.dy * math.cos(angle)) +
+            card.contentRect.size.center(Offset.zero)) /
+        card.contentScale;
+  }
+
+  List<Offset> get corners => [
+    toWorld(Offset.zero),
+    toWorld(Offset(layoutSize.width, 0)),
+    toWorld(Offset(layoutSize.width, layoutSize.height)),
+    toWorld(Offset(0, layoutSize.height)),
+  ];
+
+  StudyCardEdge nearestEdge(Offset point) => StudyCardEdge.values.reduce(
+    (a, b) => (edgeCenter(a) - point).distanceSquared <= (edgeCenter(b) - point).distanceSquared ? a : b,
+  );
+
+  Offset edgeCenter(StudyCardEdge edge) {
+    final size = layoutSize;
+    return toWorld(switch (edge) {
+      StudyCardEdge.top => Offset(size.width / 2, 0),
+      StudyCardEdge.right => Offset(size.width, size.height / 2),
+      StudyCardEdge.bottom => Offset(size.width / 2, size.height),
+      StudyCardEdge.left => Offset(0, size.height / 2),
+    });
+  }
+
+  /// Only an explicit change to an open aside's local height overrides auto-fit.
+  double expandedHeightForFrame(Rect frame) {
+    if (!card.derivedAsideCard || card.collapsed) return card.expandedH;
+    final height = card.quarterTurns.isEven ? frame.height : frame.width;
+    return (height - card.contentRect.height).abs() > .5 ? height : card.expandedH;
+  }
+
+  /// Changes the local height while leaving the top edge in place.
+  Rect withLayoutHeight(double height) {
+    final worldHeight = math.max(24.0, height * card.contentScale);
+    return Rect.fromCenter(
+      center: toWorld(Offset(layoutSize.width / 2, worldHeight / card.contentScale / 2)),
+      width: card.quarterTurns.isEven ? card.rect.width : worldHeight,
+      height: card.quarterTurns.isEven ? worldHeight : card.rect.height,
+    );
+  }
+}
+
+const currentCanvasFormat = 10, anchorFormat = 9, positionLockFormat = 8;
+
+bool hasAnchorData(StudyCard card) =>
+    card.anchorLinks.isNotEmpty || card.termScope.isNotEmpty || card.termSlug.isNotEmpty;
+
+/// The oldest format that can hold a canvas, so older apps keep opening it.
+/// [floor] is the format it already had.
+int writtenFormat({
+  required int floor,
+  required List<StudyCard> cards,
+  required bool plugins,
+  required bool surfaceInk,
+  required bool linkAnchors,
+}) {
+  if (surfaceInk || cards.any((c) => c.paperWidth != 760 || c.readingMarks.isNotEmpty) || linkAnchors) {
+    return currentCanvasFormat;
+  }
+  var version = math.max(floor, plugins ? 5 : 3);
+  if (version >= anchorFormat) return version;
+  // A later card may need anchors even after a geometry lock raised the floor.
+  for (final card in cards) {
+    if (hasAnchorData(card)) return anchorFormat;
+    if (card.positionLocked) version = positionLockFormat;
+    if (version >= positionLockFormat) continue;
+    if (card.contentScale != 1) version = 7;
+    // Once rotation is supported, only scaling or a lock can raise the floor.
+    if (version >= 6) continue;
+    if (card.rotation != 0) {
+      version = 6;
+    } else if (card.quarterTurns != 0) {
+      version = math.max(version, card.type == 'image' ? 4 : 6);
+    }
+  }
+  return version;
+}
+
+// Rect width and height subtract two world coordinates. A rotation at a
+// limit can turn 24 into 23.99999999999997. Keep larger errors observable.
+Map<String, dynamic> cardRow(StudyCard card) {
+  final row = card.json();
+  for (final key in const ['w', 'h']) {
+    final size = row[key] as double;
+    if (size < 24 && size >= 24 - 1e-7) row[key] = 24.0;
+    if (size > 100000 && size <= 100000 + 1e-7) row[key] = 100000.0;
+  }
+  return row;
+}

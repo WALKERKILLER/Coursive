@@ -1,13 +1,10 @@
 import 'dart:math' as math;
-
 import 'dart:ui';
 
-import 'ink_centerlines.dart';
-import 'ink_fit.dart';
 import '../model/study_document.dart';
-import 'study_ink_alignment.dart';
-import 'study_ink_cluster.dart';
 import '../model/study_shape.dart';
+import 'ink_centerlines.dart';
+import 'study_ink_alignment.dart';
 
 /// Spatial components bound what the model can merge. Model indices refer to
 /// this frozen list, never to a slot in the live stroke index.

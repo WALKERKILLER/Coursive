@@ -8,9 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api.dart';
 import '../../../core/desktop_window.dart';
-import '../../../theme/tokens.dart';
 import '../../../l10n/l10n.dart';
-import '../model/study_brush.dart';
+import '../../../theme/tokens.dart';
 import '../model/study_ink.dart';
 import '../model/study_theme.dart';
 

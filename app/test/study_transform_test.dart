@@ -3,11 +3,11 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:coursive/features/study_canvas/camera/canvas_arrangement.dart';
-import 'package:coursive/features/study_canvas/selection/study_arrangement.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_snap.dart';
+import 'package:coursive/features/study_canvas/model/canvas_pointer_policy.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/model/study_transform.dart';
-import 'package:coursive/features/study_canvas/model/canvas_pointer_policy.dart';
+import 'package:coursive/features/study_canvas/selection/canvas_actions.dart';
 
 void main() {
   double rad(double n) => n * math.pi / 180;

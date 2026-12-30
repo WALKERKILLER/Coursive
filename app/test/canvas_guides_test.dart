@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:coursive/features/study_canvas/camera/canvas_guides.dart';
 import 'package:coursive/features/study_canvas/camera/canvas_snap.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/model/study_transform.dart';

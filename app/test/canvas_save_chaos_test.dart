@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:coursive/features/study_canvas/camera/canvas_arrangement.dart';
-import 'package:coursive/features/study_canvas/selection/study_arrangement.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_snap.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/model/study_transform.dart';
+import 'package:coursive/features/study_canvas/selection/canvas_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/study_ink.dart' show sheet;

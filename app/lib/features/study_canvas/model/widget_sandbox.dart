@@ -207,6 +207,7 @@ const _attrs = {
   'alt',
 };
 final _localPaint = RegExp(r'^url\(#[a-zA-Z_][\w.-]{0,127}\)$');
+final _cssEscapeOrComment = RegExp(r'\\|/\*');
 final _safeName = RegExp(r'^(data|aria)-[a-z0-9_-]+$');
 
 // Serialize a new tree, never interpolate an input document into host markup.
@@ -260,8 +261,7 @@ String _markup(String source, {String? nonce}) {
         continue;
       }
       if (vector &&
-          (value.contains('\\') ||
-              value.contains('/*') ||
+          (_cssEscapeOrComment.hasMatch(value) ||
               RegExp('url|:|/', caseSensitive: false).hasMatch(value) && !_localPaint.hasMatch(value))) {
         continue;
       }

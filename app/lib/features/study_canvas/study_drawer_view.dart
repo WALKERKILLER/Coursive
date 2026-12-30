@@ -1,39 +1,36 @@
-import 'scope/canvas_config.dart';
-import 'drawer_composer.dart';
-import '../../widgets/ui_fabric/fabric_chrome.dart';
-import 'study_ink_preview.dart';
-import 'study_audio.dart' show DrawerVoice;
-import 'scope/canvas_ports.dart';
-import 'selection/study_ui_fabric_bridge.dart';
-import '../../l10n/l10n.dart';
-import '../../theme/glass.dart';
-import '../../theme/prefs.dart';
-import '../../theme/tokens.dart';
-import '../../widgets/states.dart';
-import '../assistant/assistant_aurora.dart' show AssistantLiveText, AuroraEdge;
-import '../assistant/assistant_controller.dart';
-import '../assistant/attachment_composer.dart';
-import '../assistant/bot_avatar.dart' show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
-import '../assistant/bot_page.dart' show BotPage;
-import '../chat/chat_session_adapter.dart';
-import '../chat/shared_chat_surface.dart';
-import '../settings/model_picker.dart' show showModelPicker;
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-
-import '../chat/chat_message_view.dart' show chipQuoteSnippet, ChatMessageView;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'model/study_attachment.dart';
+import '../../l10n/l10n.dart';
+import '../../theme/glass.dart';
+import '../../theme/prefs.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
+import '../../widgets/ui_fabric/fabric_chrome.dart';
+import '../assistant/assistant_aurora.dart' show AssistantLiveText, AuroraEdge;
+import '../assistant/assistant_controller.dart';
+import '../assistant/attachment_composer.dart';
+import '../assistant/bot_avatar.dart' show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
+import '../assistant/bot_page.dart' show BotPage;
+import '../chat/chat_message_view.dart' show chipQuoteSnippet, ChatMessageView;
+import '../chat/chat_session_adapter.dart';
+import '../chat/shared_chat_surface.dart';
+import '../settings/model_picker.dart' show showModelPicker;
 import 'model/study_card.dart';
 import 'model/study_citations.dart';
+import 'model/study_context.dart';
 import 'model/study_document.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/drawer_composer.dart';
+import 'scope/study_document_time.dart' show DrawerVoice;
+import 'selection/study_ui_fabric_bridge.dart';
 
 mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
   final liveReply = ValueNotifier<int>(0);

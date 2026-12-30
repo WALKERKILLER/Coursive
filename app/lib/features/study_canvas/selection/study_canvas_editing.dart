@@ -1,25 +1,3 @@
-import '../../../core/api.dart' show errorText;
-import '../../../widgets/markdown_editing.dart';
-import '../readers/reference_picker.dart';
-import '../ink/study_ink_cluster.dart';
-import '../scope/canvas_config.dart';
-import '../scope/canvas_ports.dart';
-import 'study_interaction.dart';
-import 'study_transforms.dart';
-import 'study_selection_tools.dart';
-import 'study_selection_overlay.dart';
-import 'study_card_actions.dart';
-import 'study_card_fork.dart';
-import 'study_card_memory.dart';
-import 'study_connection_tools.dart';
-import 'study_agent_ui.dart' show sourceBounds, normalizeRegion;
-import '../../../l10n/l10n.dart';
-import '../../../theme/tokens.dart';
-import '../../../widgets/states.dart';
-import '../scope/canvas_pointer_contacts.dart';
-import '../camera/canvas_selection_transform.dart';
-import '../camera/canvas_snap.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,10 +7,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as file_path;
 
-import '../scope/study_canvas_papers.dart';
+import '../../../core/api.dart' show errorText;
+import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
+import '../../../widgets/markdown_editing.dart';
+import '../../../widgets/states.dart';
+import '../camera/canvas_snap.dart';
+import '../ink/study_ink_alignment.dart';
 import '../model/study_document.dart';
-import '../model/study_pdf_column.dart';
 import '../model/study_transform.dart';
+import '../readers/reference_picker.dart';
+import '../scope/canvas_config.dart';
+import '../scope/canvas_pointer_contacts.dart';
+import '../scope/canvas_ports.dart';
+import 'canvas_action_menu.dart';
+import 'study_agent_ui.dart' show sourceBounds, normalizeRegion;
+import 'study_card_actions.dart';
+import 'study_connection_tools.dart';
+import 'study_interaction.dart';
+import 'study_selection_tools.dart';
+import 'study_transforms.dart';
 
 class EditingController extends EditingBase
     with
