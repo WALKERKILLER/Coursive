@@ -1,0 +1,380 @@
+package devicelink
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+)
+
+const (
+	origin       = "https://" + serverName
+	dialSpacing  = 100 * time.Millisecond
+	dialLimit    = 8 * time.Second
+	helloLimit   = 10 * time.Second
+	probeOnline  = 20 * time.Second
+	probeSlowest = 5 * time.Minute
+)
+
+var errUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
+
+// race tries every address at once, a little apart, and keeps the first that
+// answers with the expected certificate. Another machine may have taken an
+// address, so a connection alone proves nothing.
+func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config) (net.Conn, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, dialLimit)
+	defer cancel()
+	type result struct {
+		conn    *tls.Conn
+		address string
+		err     error
+	}
+	results := make(chan result, len(addresses))
+	for i, address := range addresses {
+		go func() {
+			select {
+			case <-time.After(time.Duration(i) * dialSpacing):
+			case <-ctx.Done():
+				results <- result{err: ctx.Err()}
+				return
+			}
+			dialer := tls.Dialer{NetDialer: &net.Dialer{KeepAlive: 15 * time.Second}, Config: config}
+			conn, err := dialer.DialContext(ctx, "tcp", address)
+			if err != nil {
+				results <- result{err: err}
+				return
+			}
+			results <- result{conn.(*tls.Conn), address, nil}
+		}()
+	}
+	var failed error
+	for i := range addresses {
+		r := <-results
+		if r.err != nil {
+			failed = errors.Join(failed, r.err)
+			continue
+		}
+		go func() {
+			for range len(addresses) - i - 1 {
+				if late := <-results; late.conn != nil {
+					_ = late.conn.Close()
+				}
+			}
+		}()
+		return r.conn, r.address, nil
+	}
+	return nil, "", errors.Join(errUnreachable, failed)
+}
+
+// transport reaches the device with this certificate wherever it is now.
+// found receives the address that worked.
+func (n *Node) transport(id string, addresses func() []string, found func(string)) (*http.Transport, error) {
+	t, err := cloudsync.Pinned(id)
+	if err != nil {
+		return nil, err
+	}
+	config := t.TLSClientConfig
+	config.ServerName = serverName
+	config.Certificates = n.identity.Certificates
+	config.NextProtos = []string{"h2"}
+	t.ForceAttemptHTTP2 = true
+	t.MaxIdleConnsPerHost = 1
+	// Notices a dead path without waiting for the next request to time out.
+	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second}
+	t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		conn, address, err := n.race(ctx, addresses(), config)
+		if err == nil && found != nil {
+			found(address)
+		}
+		return conn, err
+	}
+	return t, nil
+}
+
+// Transport sends requests to a paired device. Any host in a URL reaches it.
+func (n *Node) Transport(id string) (http.RoundTripper, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.peers[id] == nil {
+		return nil, ErrUnknown
+	}
+	if t := n.dialers[id]; t != nil {
+		return t, nil
+	}
+	t, err := n.transport(id, func() []string {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if p := n.peers[id]; p != nil {
+			return slices.Clone(p.Addresses)
+		}
+		return nil
+	}, func(address string) {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if p := n.peers[id]; p != nil {
+			p.Addresses = usable(append([]string{address}, p.Addresses...))
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	n.dialers[id] = t
+	return t, nil
+}
+
+// refused tells whether the other side turned the certificate away, as it does
+// after the learner removed this device there.
+func refused(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "remote error: tls: bad certificate")
+}
+
+// Hello asks a peer how to reach it from now on.
+func (n *Node) Hello(ctx context.Context, id string) error {
+	t, err := n.Transport(id)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, helloLimit)
+	defer cancel()
+	var in welcome
+	status, err := call(ctx, t, http.MethodGet, "/link/v1/hello", nil, &in)
+	n.mu.Lock()
+	p := n.peers[id]
+	if p == nil {
+		n.mu.Unlock()
+		return ErrUnknown
+	}
+	news := false
+	switch {
+	case refused(err) || err == nil && status == http.StatusForbidden:
+		err = errRemoved
+		news = !p.Refused
+		p.Refused = true
+		delete(n.online, id)
+	case err == nil && status == http.StatusOK:
+		news = n.seenLocked(p)
+		if name := label(in.Name); name != "" {
+			p.Name = name
+		}
+		// The address in use stays first, then what the peer has now.
+		p.Addresses = usable(append(p.Addresses[:min(1, len(p.Addresses))], in.Addresses...))
+	default:
+		_, news = n.online[id]
+		delete(n.online, id)
+		err = errors.Join(errUnreachable, err)
+	}
+	if news {
+		_ = n.saveLocked()
+	}
+	n.mu.Unlock()
+	if news {
+		n.changed()
+	}
+	return err
+}
+
+func call(ctx context.Context, t http.RoundTripper, method, path string, body, into any) (int, error) {
+	var content io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return 0, err
+		}
+		content = bytes.NewReader(raw)
+	}
+	r, err := http.NewRequestWithContext(ctx, method, origin+path, content)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := t.RoundTrip(r)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if into != nil && resp.StatusCode == http.StatusOK {
+		err = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(into)
+	}
+	return resp.StatusCode, err
+}
+
+// Run keeps in contact with the devices this one can dial and notices when a
+// device stops calling.
+func (n *Node) Run(ctx context.Context) {
+	next, wait := map[string]time.Time{}, map[string]time.Duration{}
+	for {
+		now := time.Now()
+		var due []string
+		quiet := false
+		n.mu.Lock()
+		for id, p := range n.peers {
+			if len(p.Addresses) > 0 && !p.Refused && !now.Before(next[id]) {
+				due = append(due, id)
+			}
+		}
+		for id, seen := range n.online {
+			if now.Sub(seen) > seenFor {
+				delete(n.online, id)
+				quiet = true
+			}
+		}
+		n.mu.Unlock()
+		if quiet {
+			n.changed()
+		}
+		results := make([]error, len(due))
+		var calls sync.WaitGroup
+		for i, id := range due {
+			calls.Go(func() { results[i] = n.Hello(ctx, id) })
+		}
+		calls.Wait()
+		for i, id := range due {
+			if results[i] == nil {
+				wait[id] = probeOnline
+			} else {
+				wait[id] = min(max(2*wait[id], probeOnline), probeSlowest)
+			}
+			next[id] = time.Now().Add(wait[id])
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// Join uses an invitation. It returns once the link is understood; Status
+// follows the rest, because the other owner has to accept.
+func (n *Node) Join(ctx context.Context, link string) error {
+	invite, err := parseInvitation(link)
+	if err != nil {
+		return err
+	}
+	if invite.digest == n.id {
+		return errors.New("这是本机生成的配对码，请在另一台设备上使用")
+	}
+	ctx, cancel := context.WithTimeout(ctx, inviteLife)
+	j := &joining{Joining{State: "connecting"}, cancel}
+	n.mu.Lock()
+	if n.join != nil {
+		n.join.cancel()
+	}
+	n.join = j
+	n.mu.Unlock()
+	n.changed()
+	go func() {
+		defer cancel()
+		state, err := n.enter(ctx, invite, j)
+		n.mu.Lock()
+		if n.join != j {
+			n.mu.Unlock()
+			return
+		}
+		j.State = state
+		if err != nil {
+			j.Error = err.Error()
+		}
+		n.mu.Unlock()
+		n.changed()
+	}()
+	return nil
+}
+
+// CancelJoin stops waiting for the other device and clears its last outcome.
+func (n *Node) CancelJoin() {
+	n.mu.Lock()
+	j := n.join
+	n.join = nil
+	n.mu.Unlock()
+	if j != nil {
+		j.cancel()
+	}
+}
+
+func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string, error) {
+	reached := ""
+	t, err := n.transport(invite.digest, func() []string { return invite.addresses }, func(address string) {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		reached = address
+	})
+	if err != nil {
+		return "failed", ErrInvitation
+	}
+	defer t.CloseIdleConnections()
+	self := n.Self()
+	n.mu.Lock()
+	listening, port := n.server != nil, n.port
+	n.mu.Unlock()
+	in := enrolment{Code: invite.code, Name: self.Name, Platform: self.Platform}
+	if listening || n.desktop {
+		in.Addresses = candidates(port)
+	}
+	status, err := call(ctx, t, http.MethodPost, "/link/v1/enrol", in, nil)
+	switch {
+	case refused(err) || err == nil && status == http.StatusForbidden:
+		return "failed", ErrInvitation
+	case err != nil:
+		return "failed", errUnreachable
+	case status != http.StatusAccepted:
+		return "failed", ErrInvitation
+	}
+	n.mu.Lock()
+	j.State = "waiting"
+	n.mu.Unlock()
+	n.changed()
+	for {
+		var out welcome
+		status, err = call(ctx, t, http.MethodGet, "/link/v1/enrol", nil, &out)
+		if ctx.Err() != nil {
+			return "failed", errors.New("对方没有在五分钟内确认，请重新配对")
+		}
+		switch {
+		case refused(err) || err == nil && status == http.StatusForbidden:
+			return "declined", nil
+		case err != nil: // A lost connection does not lose the answer.
+			select {
+			case <-ctx.Done():
+			case <-time.After(time.Second):
+			}
+			continue
+		case status != http.StatusOK:
+			continue
+		}
+		now := time.Now().UnixMilli()
+		n.mu.Lock()
+		grants := Grants{Presence: true}
+		if p := n.peers[invite.digest]; p != nil {
+			grants = p.Grants // Pairing again changes nothing the learner chose here.
+		} else if len(n.peers) >= maxPeers {
+			n.mu.Unlock()
+			return "failed", errTooMany
+		}
+		n.peers[invite.digest] = &peer{
+			Device: Device{ID: invite.digest, Name: label(out.Name), Platform: label(out.Platform)}, Grants: grants,
+			Addresses: usable(append(append([]string{reached}, out.Addresses...), invite.addresses...)), PairedAt: now, LastSeen: now,
+		}
+		n.online[invite.digest] = time.Now()
+		j.Name = label(out.Name)
+		err = n.saveLocked()
+		n.mu.Unlock()
+		if err != nil {
+			return "failed", err
+		}
+		// The other device can only dial back if this one listens.
+		if n.desktop {
+			_ = n.Listen()
+		}
+		return "accepted", nil
+	}
+}

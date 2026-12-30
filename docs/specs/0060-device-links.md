@@ -95,4 +95,6 @@ Desktop devices accept connections first. Android and iPadOS dial out and accept
 
 Transport for step 2: [a test](../../daemon/internal/cloudsync/relay_test.go) runs HTTP/2 with a certificate on each side through a relay that both devices dialed. An unknown certificate is refused, and the relayed bytes contain no path, content or certificate. TLS does show the relay the server name, so a link must use the same fixed name for every device. The test runs on Linux in every change, and on Windows, macOS and an Android emulator when the transport changes. iPadOS is not covered.
 
+Identity, invitations, enrolment and removal: [node tests](../../daemon/internal/devicelink/node_test.go) pair three devices and remove one, refuse a used, expired or altered invitation, an unknown certificate and a token client on a link route, and find a device again after a restart at another address. No route or page uses them yet. The shared-token host now listens on the same port. Paired by hand on Linux, a daemon built before this change and one built after it sync in both roles.
+
 The rest is pending.

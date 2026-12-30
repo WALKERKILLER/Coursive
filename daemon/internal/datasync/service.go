@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
@@ -43,9 +44,11 @@ var (
 type FolderAccess func(bookmark string) (path string, release func(), err error)
 
 type Service struct {
-	joinRetry    *Settings
-	hostMu       sync.Mutex
-	host         *replicaHost
+	joinRetry *Settings
+	hostMu    sync.Mutex
+	host      *replicaHost
+	// Link accepts connections from other devices.
+	Link         *devicelink.Node
 	Adopt        func(Candidate) error
 	Mapping      *MigrationMap
 	Cloud        CloudJournal
@@ -590,9 +593,12 @@ func (s *Service) savePendingRefreshLocked(scope RefreshScope, timedOut bool) {
 	s.saveLocked()
 }
 
-// deviceName labels this device in the remote manifest and in backups;
-// the Android app passes the phone's model since the guest has no hostname.
-func (s *Service) deviceName() string {
+func (s *Service) deviceName() string { return DeviceName() }
+
+// DeviceName labels this device in the remote manifest, in backups and on
+// paired devices. The Android app passes the phone's model since the guest has
+// no hostname.
+func DeviceName() string {
 	if d := os.Getenv("COURSIVE_DEVICE"); d != "" {
 		return d
 	}
