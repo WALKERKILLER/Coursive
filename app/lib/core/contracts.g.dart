@@ -581,3 +581,39 @@ class Unsent {
   final bool known;
   final int items;
 }
+
+class TokenClient {
+  const TokenClient({
+    required this.name,
+    required this.address,
+    required this.lastSeen,
+  });
+
+  factory TokenClient.fromJson(Map json) => TokenClient(
+    name: json['name'] as String,
+    address: json['address'] as String,
+    lastSeen: json['last_seen'] as int,
+  );
+
+  final String name;
+  final String address;
+  final int lastSeen;
+}
+
+class SharedToken {
+  const SharedToken({
+    required this.active,
+    required this.since,
+    required this.clients,
+  });
+
+  factory SharedToken.fromJson(Map json) => SharedToken(
+    active: json['active'] as bool,
+    since: json['since'] as int,
+    clients: [for (final e in json['clients'] as List) TokenClient.fromJson(e as Map)],
+  );
+
+  final bool active;
+  final int since;
+  final List<TokenClient> clients;
+}

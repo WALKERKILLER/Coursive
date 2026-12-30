@@ -12040,6 +12040,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesRemovedHere => 'The other device removed this one. Pair again';
 
   @override
+  String get devicesOldTitle => 'Older connections';
+
+  @override
+  String get devicesOldBody =>
+      'This computer still accepts the connection code that older versions of the app share. Once every device is paired again, you can turn it off.';
+
+  @override
+  String devicesOldSeen(String name, String time) {
+    return '$name · last used $time';
+  }
+
+  @override
+  String devicesOldNone(String time) {
+    return 'No device has used it since recording began $time.';
+  }
+
+  @override
+  String get devicesOldUsb => 'Devices connected over USB';
+
+  @override
+  String get devicesOldRetire => 'Turn off the old code';
+
+  @override
+  String get devicesOldRetireTitle => 'Turn off the old code?';
+
+  @override
+  String devicesOldRetireNamed(String names) {
+    return 'These devices must pair again to keep syncing: $names. They keep the materials they already have.';
+  }
+
+  @override
+  String get devicesOldRetireBody =>
+      'Any device that still uses it must pair again to keep syncing. It keeps the materials it already has.';
+
+  @override
+  String get devicesOldRetired => 'The old code is off';
+
+  @override
+  String get devicesCopied => 'Another copy of these app files is connected. This one has stopped syncing';
+
+  @override
+  String get devicesUseCopy => 'Use this one instead';
+
+  @override
   String devicesOffline(String time) {
     return 'Offline · last connected $time';
   }

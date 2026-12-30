@@ -367,3 +367,92 @@ func TestListenWhileRunning(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// A copied data directory has the same identity. Only one copy may work, and
+// neither may keep taking the place of the other.
+func TestACopyOfADeviceIsTurnedAway(t *testing.T) {
+	desk := device(t, "Desk")
+	dir := t.TempDir()
+	open := func(dir string) *Node {
+		t.Helper()
+		n, err := Open(dir, "0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.networks = func() []string { return nil }
+		t.Cleanup(n.Close)
+		return n
+	}
+	first := open(dir)
+	pair(t, desk, first, Grants{Presence: true})
+	if err := first.Hello(t.Context(), desk.id); err != nil {
+		t.Fatal(err)
+	}
+
+	copied := t.TempDir()
+	if err := os.CopyFS(copied, os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	second := open(copied)
+	if second.id != first.id {
+		t.Fatal("the copy has another identity")
+	}
+	if err := second.Hello(t.Context(), desk.id); err != nil {
+		t.Fatal(err)
+	}
+	state := func(n *Node) string { return n.Devices().Paired[0].State }
+	if err := first.Hello(t.Context(), desk.id); !errors.Is(err, ErrReplaced) || state(first) != "replaced" {
+		t.Fatalf("the earlier copy: %v %s", err, state(first))
+	}
+
+	// It asks no more, however often something wakes it.
+	calls := func() int {
+		desk.mu.Lock()
+		defer desk.mu.Unlock()
+		return len(desk.conns)
+	}
+	first.dialers[desk.id].http.CloseIdleConnections()
+	until(t, "the connection to end", func() bool { return calls() == 1 })
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	go first.Run(ctx)
+	first.Wake()
+	if status, err := first.Call(t.Context(), desk.id, http.MethodGet, "/link/v1/hello", nil, nil); !errors.Is(err, ErrReplaced) {
+		t.Fatalf("a request of the replaced copy: %d %v", status, err)
+	}
+	time.Sleep(1200 * time.Millisecond)
+	if state(first) != "replaced" || calls() != 1 {
+		t.Fatalf("the replaced copy called again: %s %d", state(first), calls())
+	}
+	if err := second.Hello(t.Context(), desk.id); err != nil {
+		t.Fatalf("the copy in use: %v", err)
+	}
+
+	first.Claim()
+	until(t, "the claimed copy", func() bool { return state(first) == "online" })
+	if err := second.Hello(t.Context(), desk.id); !errors.Is(err, ErrReplaced) {
+		t.Fatalf("the other copy: %v", err)
+	}
+	if err := second.Join(t.Context(), invite(t, desk)); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "a request", func() bool { return len(desk.Devices().Requests) == 1 })
+	if err := desk.Answer(second.id, true, Grants{Presence: true}); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "the answer", func() bool { return outcome(second) == "accepted" })
+	if err := second.Hello(t.Context(), desk.id); err != nil {
+		t.Fatalf("pairing the replaced copy again: %v", err)
+	}
+	stop()
+
+	// A restart is not a copy, however many there are.
+	first.Close()
+	for range 2 * maxRuns {
+		again := open(dir)
+		if err := again.Hello(t.Context(), desk.id); err != nil {
+			t.Fatalf("after a restart: %v", err)
+		}
+		again.Close()
+	}
+}

@@ -103,7 +103,11 @@ Replication over the link: [a test](../../daemon/internal/datasync/link_test.go)
 
 Devices page: [app tests](../../app/test/devices_page_test.dart) cover the code, the request, joining a library, replacing another connection, one state per device and removal. Two real daemons on Linux were paired through the owner routes: both directions, an edit made while the computer was off, a restart and removal. While the host has not yet published its library, a paired client waits, because it would otherwise publish its own as the shared one.
 
-Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The number of changed items waiting for an offline device appears only on the device that syncs with it, not yet on the computer that shares the library. The shared token is not rotated yet. The camera, USB and background behaviour have not been tried on real devices.
+Shared token: [a test](../../daemon/internal/datasync/link_test.go) lists the devices that still use it, drops one from the list once it syncs with its certificate, and replaces the token. The paired device keeps syncing. The other one is told to pair again, also after a restart. The Devices page shows the list and names those devices before it turns the token off. A computer that never handed the token out shows nothing.
+
+Copied data: [a test](../../daemon/internal/devicelink/node_test.go) starts two copies of one device. The peer serves the newer one. The earlier one stops calling, says so on the Devices page and works again once its owner chooses it. Restarts are not mistaken for copies. A copy cannot become a device of its own yet, and two copies of the computer that shares the library are not told apart.
+
+Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The number of changed items waiting for an offline device appears only on the device that syncs with it, not yet on the computer that shares the library. An app from before this change does not name itself, so the shared-token list shows its address, and devices on a USB cable appear as one. The camera, USB and background behaviour have not been tried on real devices.
 
 The rest is pending.
 

@@ -22,12 +22,14 @@ import (
 
 var errPreparing = errors.New("对方正在准备资料库，完成后会自动继续")
 var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
+var errRetired = errors.New("那台电脑已停用旧连接码，请在「我的设备」中重新配对")
 
 // CloudTransport uses the same immutable object and causal manifest model
 // as folder replicas. Each instance belongs to a single attempt.
 type CloudTransport struct {
 	endpoint       *url.URL
 	token          string
+	device         string // Names this device to a computer that shares its library.
 	pinCompression bool
 	linked         bool // A certificate, not a token, names this device.
 	client         *http.Client
@@ -59,11 +61,15 @@ func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
 		}
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	device := ""
+	if c.TLSPin != "" {
+		device = c.label()
+	}
 	key := sum([]byte(c.User + "\x00" + c.Folder))
 	base.Path = path.Join("/", path.Clean(u.Path), "v1", key) + "/"
 	base.RawPath = ""
 	return &folderStorage{&CloudTransport{
-		pinCompression: c.TLSPin != "", endpoint: base, token: token, client: &hc, revisions: map[string]string{},
+		device: device, pinCompression: c.TLSPin != "", endpoint: base, token: token, client: &hc, revisions: map[string]string{},
 	}}, nil
 }
 
@@ -90,7 +96,7 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	base.Path = path.Join("/", path.Clean(u.Path), "v1", key) + "/"
 	base.RawPath = ""
 	return &folderStorage{&CloudTransport{
-		linked: true, pinCompression: true, endpoint: base, client: client, revisions: map[string]string{},
+		device: c.label(), linked: true, pinCompression: true, endpoint: base, client: client, revisions: map[string]string{},
 	}}, nil
 }
 
@@ -141,6 +147,9 @@ func (f *CloudTransport) send(req *http.Request, condition string) (*http.Respon
 	if !f.linked {
 		req.Header.Set("Authorization", "Bearer "+f.token)
 	}
+	if f.device != "" {
+		req.Header.Set(deviceHeader, f.device)
+	}
 	conditionalRead := req.Method == "GET" && condition != ""
 	if condition == "*" || conditionalRead {
 		req.Header.Set("If-None-Match", condition)
@@ -153,7 +162,7 @@ func (f *CloudTransport) send(req *http.Request, condition string) (*http.Respon
 		req.Body = body
 	}
 	resp, err := f.client.Do(req)
-	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
+	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved, devicelink.ErrReplaced} {
 		if errors.Is(err, known) {
 			return nil, known // Without the addresses that were tried.
 		}
@@ -186,6 +195,9 @@ func (f *CloudTransport) send(req *http.Request, condition string) (*http.Respon
 	case 401, 403:
 		if f.linked {
 			return nil, errNotShared
+		}
+		if f.device != "" {
+			return nil, errRetired
 		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
 	case http.StatusServiceUnavailable:

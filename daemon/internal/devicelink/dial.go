@@ -84,14 +84,15 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 // end it for the others.
 type dialer struct {
 	http *http.Transport
+	send func(*http.Request) (*http.Response, error)
 	dial func(context.Context) (net.Conn, error)
 	// removed runs when the other device turned this one away.
 	removed func()
 }
 
 func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
-	resp, err := d.http.RoundTrip(r)
-	if err != nil && !errors.Is(err, ErrUnreachable) && d.refused(r.Context()) {
+	resp, err := d.send(r)
+	if err != nil && !errors.Is(err, ErrUnreachable) && !errors.Is(err, ErrReplaced) && d.refused(r.Context()) {
 		err = ErrRemoved
 		d.removed()
 	}
@@ -130,6 +131,7 @@ func (n *Node) dialer(id string, addresses func() []string, found func(string)) 
 		}
 		return conn, err
 	}}
+	d.send = func(r *http.Request) (*http.Response, error) { return n.send(id, t, r) }
 	t.ForceAttemptHTTP2 = true
 	t.MaxIdleConnsPerHost = 1
 	// Notices a dead path without waiting for the next request to time out.
@@ -207,7 +209,7 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	}
 	news := false
 	switch {
-	case errors.Is(err, ErrRemoved): // Already noted.
+	case errors.Is(err, ErrRemoved), errors.Is(err, ErrReplaced): // Already noted.
 	case err == nil && status == http.StatusOK:
 		news = n.seenLocked(p)
 		news = news || p.Offers != in.Grants
@@ -297,7 +299,7 @@ func (n *Node) Run(ctx context.Context) {
 		quiet := false
 		n.mu.Lock()
 		for id, p := range n.peers {
-			if len(p.Addresses) > 0 && !p.Refused && !now.Before(next[id]) {
+			if len(p.Addresses) > 0 && !p.Refused && !n.replaced[id] && !now.Before(next[id]) {
 				due = append(due, id)
 			}
 		}
@@ -349,6 +351,12 @@ func (n *Node) Join(ctx context.Context, link string) error {
 	}
 	if invite.digest == n.id {
 		return errors.New("这是本机生成的配对码，请在另一台设备上使用")
+	}
+	n.mu.Lock()
+	replaced := n.replaced[invite.digest]
+	n.mu.Unlock()
+	if replaced {
+		n.Claim() // Pairing here again is a choice for this copy.
 	}
 	ctx, cancel := context.WithTimeout(ctx, inviteLife)
 	j := &joining{Joining{ID: invite.digest, State: "connecting"}, cancel}
