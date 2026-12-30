@@ -281,7 +281,7 @@ func (s *Server) Handler() http.Handler {
 		result, e := canvaspkg.SolveLayout(req)
 		return result, studyError(e)
 	})
-	h("GET /api/canvases/{id}/drafts", s.canvasRequest(false, s.deskDraftList))
+	h("GET /api/canvases/{id}/drafts", s.canvasRequest(s.deskDraftList))
 	h("GET /api/canvases/{id}/folder", s.canvasFolder)
 	h("POST /api/canvases/{id}/folder", s.canvasFolder)
 	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)

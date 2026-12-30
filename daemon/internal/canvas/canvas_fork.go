@@ -211,10 +211,6 @@ func (l *Service) prepareCard(ctx context.Context, root *os.Root, src, dst canva
 		}
 		card.Text, card.ConversationID, card.Generation = strings.TrimSpace(text.String()), "", ""
 		FlattenCard(&card)
-	case "note", "explanation", "knowledge", "practice":
-		if notebook && !(card.Type == "practice" && card.Generation == "desk-quiz") {
-			FlattenCard(&card)
-		}
 	}
 	if card.Type == "video" && card.Path == "" && card.OriginalPath != "" {
 		lecture := card.SourceLectureID

@@ -5,29 +5,40 @@ import { lectureEvidence, transcriptSources } from "./lesson-study.mjs";
 import { digest, transcriptIndex } from "./teaching-evidence.mjs";
 
 export class ClassroomContext {
-  constructor(call, lectureId, verify, readSlide) {
-    Object.assign(this, { call, lectureId, verify, readSlide });
+  // canvas is the API path of a canvas without a lecture of its own.
+  constructor(call, lectureId, verify, readSlide, canvas) {
+    Object.assign(this, { call, lectureId, verify, readSlide, canvas });
+  }
+
+  // A lecture belongs to one course. Any other canvas uses the courses it is linked to.
+  async courses() {
+    if (!this.lectureId) {
+      const { pack_ids = [] } = await this.call("GET", this.canvas);
+      if (!pack_ids.length) throw Error("画布没有关联课程");
+      return pack_ids;
+    }
+    const { course, lecture } = await this.call("GET", "/api/lectures/" + encodeURIComponent(this.lectureId));
+    if (!course?.id || lecture?.course_id !== course.id) throw Error("课程范围无效");
+    return [course.id];
   }
 
   async load() {
-    const { course, lecture } = await this.call("GET", "/api/lectures/" + encodeURIComponent(this.lectureId));
-    if (!course?.id || lecture?.course_id !== course.id) throw Error("课程范围无效");
-    const [roster, catalog] = await Promise.all([
-      this.call("GET", "/api/courses/" + encodeURIComponent(course.id) + "/lectures"),
-      this.call("GET", "/api/library/catalog?course_id=" + encodeURIComponent(course.id)),
-    ]);
-    return { lectures: roster.lectures, files: catalog.filter(f => f.course_id === course.id) };
+    const all = await Promise.all((await this.courses()).map(id => Promise.all([
+      this.call("GET", "/api/courses/" + encodeURIComponent(id) + "/lectures"),
+      this.call("GET", "/api/library/catalog?course_id=" + encodeURIComponent(id)).then(files => files.filter(f => f.course_id === id)),
+    ])));
+    return { lectures: all.flatMap(([roster]) => roster.lectures), files: all.flatMap(([, files]) => files) };
   }
 
   async inventory(id = this.lectureId) {
     this.pending ??= this.load().catch(e => { this.pending = null; throw e; });
     const { lectures, files } = await this.pending;
-    if (!lectures.some(l => l.id === id)) throw Error("节次不属于当前课程");
+    if (id && !lectures.some(l => l.id === id)) throw Error("节次不属于当前课程");
     const material = f => ({ name: f.name, path: f.path, type: f.file_type, ...(f.note_id && { note_id: f.note_id }) });
     return {
       lecture_id: id,
       lectures: lectures.map(l => ({ id: l.id, date: l.date, title: l.title, assets: l.assets, transcript_lines: l.segments })),
-      materials: files.filter(f => f.lecture_id === id && !["slides","canvas"].includes(f.category) &&
+      materials: files.filter(f => id && f.lecture_id === id && !["slides","canvas"].includes(f.category) &&
         ["mp4","mkv","mov","webm","srt","vtt","ppt","pptx","md","pdf"].includes(f.file_type)).map(material),
       shared_slides: files.filter(f => !f.lecture_id && ["ppt","pptx"].includes(f.file_type)).map(material),
     };
