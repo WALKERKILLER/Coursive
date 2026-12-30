@@ -82,12 +82,15 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 type dialer struct {
 	http *http.Transport
 	dial func(context.Context) (net.Conn, error)
+	// removed runs when the other device turned this one away.
+	removed func()
 }
 
 func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
 	resp, err := d.http.RoundTrip(r)
 	if err != nil && !errors.Is(err, ErrUnreachable) && d.refused(r.Context()) {
 		err = ErrRemoved
+		d.removed()
 	}
 	return resp, err
 }
@@ -117,7 +120,7 @@ func (n *Node) dialer(id string, addresses func() []string, found func(string)) 
 	config.ServerName = serverName
 	config.Certificates = n.identity.Certificates
 	config.NextProtos = []string{"h2"}
-	d := &dialer{http: t, dial: func(ctx context.Context) (net.Conn, error) {
+	d := &dialer{http: t, removed: func() { n.refusedBy(id) }, dial: func(ctx context.Context) (net.Conn, error) {
 		conn, address, err := n.race(ctx, addresses(), config)
 		if err == nil {
 			found(address)
@@ -130,6 +133,22 @@ func (n *Node) dialer(id string, addresses func() []string, found func(string)) 
 	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second}
 	t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) { return d.dial(ctx) }
 	return d, nil
+}
+
+// refusedBy notes that a peer no longer accepts this device.
+func (n *Node) refusedBy(id string) {
+	n.mu.Lock()
+	p := n.peers[id]
+	news := p != nil && !p.Refused
+	if news {
+		p.Refused = true
+		delete(n.online, id)
+		_ = n.saveLocked()
+	}
+	n.mu.Unlock()
+	if news {
+		n.changed()
+	}
 }
 
 // Transport sends requests to a paired device. Any host in a URL reaches it.
@@ -173,6 +192,10 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	defer cancel()
 	var in welcome
 	status, err := call(ctx, t, http.MethodGet, "/link/v1/hello", nil, &in)
+	if err == nil && status == http.StatusForbidden {
+		n.refusedBy(id)
+		err = ErrRemoved
+	}
 	n.mu.Lock()
 	p := n.peers[id]
 	if p == nil {
@@ -181,13 +204,11 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	}
 	news := false
 	switch {
-	case errors.Is(err, ErrRemoved) || err == nil && status == http.StatusForbidden:
-		err = ErrRemoved
-		news = !p.Refused
-		p.Refused = true
-		delete(n.online, id)
+	case errors.Is(err, ErrRemoved): // Already noted.
 	case err == nil && status == http.StatusOK:
 		news = n.seenLocked(p)
+		news = news || p.Offers != in.Grants
+		p.Offers = in.Grants
 		if name := label(in.Name); name != "" {
 			p.Name = name
 		}
@@ -289,7 +310,7 @@ func (n *Node) Join(ctx context.Context, link string) error {
 		return errors.New("这是本机生成的配对码，请在另一台设备上使用")
 	}
 	ctx, cancel := context.WithTimeout(ctx, inviteLife)
-	j := &joining{Joining{State: "connecting"}, cancel}
+	j := &joining{Joining{ID: invite.digest, State: "connecting"}, cancel}
 	n.mu.Lock()
 	if n.join != nil {
 		n.join.cancel()
@@ -386,7 +407,7 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 			return "failed", errTooMany
 		}
 		n.peers[invite.digest] = &peer{
-			Device: Device{ID: invite.digest, Name: label(out.Name), Platform: label(out.Platform)}, Grants: grants,
+			Device: Device{ID: invite.digest, Name: label(out.Name), Platform: label(out.Platform)}, Grants: grants, Offers: out.Grants,
 			Addresses: usable(append(append([]string{reached}, out.Addresses...), invite.addresses...)), PairedAt: now, LastSeen: now,
 		}
 		n.online[invite.digest] = time.Now()

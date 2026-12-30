@@ -69,7 +69,7 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 			if errors.Is(err, ErrConfirmJoin) {
 				state.State = "confirm_join"
 			}
-			if errors.Is(err, ErrIncomplete) || errors.Is(err, errMissingMarker) {
+			if errors.Is(err, ErrIncomplete) || errors.Is(err, errMissingMarker) || errors.Is(err, errPreparing) {
 				state.State = "waiting"
 			}
 		}

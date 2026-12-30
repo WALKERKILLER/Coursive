@@ -1,0 +1,121 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
+)
+
+// Pairing this device with others of the same owner. Only the app calls these.
+// Contract: docs/specs/0060-device-links.md
+
+type inviteDevice struct {
+	// USB reaches a tablet on a cable without a shared network.
+	USB bool `json:"usb"`
+}
+
+type joinDevice struct {
+	Link string `json:"link"`
+}
+
+type answerDevice struct {
+	Accept bool              `json:"accept"`
+	Grants devicelink.Grants `json:"grants"`
+}
+
+func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Request) (any, error))) {
+	device := func(do func(*devicelink.Node, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
+		return func(_ http.ResponseWriter, r *http.Request) (any, error) {
+			if s.Data == nil || s.Data.Link == nil {
+				return nil, apiError{http.StatusServiceUnavailable, "设备连接不可用，请重新启动 Coursive"}
+			}
+			out, err := do(s.Data.Link, r)
+			var known apiError
+			switch {
+			case err == nil:
+				if out == nil {
+					out = s.Data.Link.Devices()
+				}
+				return out, nil
+			case errors.As(err, &known):
+				return nil, err
+			case errors.Is(err, devicelink.ErrUnknown):
+				return nil, apiError{http.StatusNotFound, err.Error()}
+			}
+			return nil, badRequest(err.Error())
+		}
+	}
+	h("GET /api/devices", device(func(*devicelink.Node, *http.Request) (any, error) { return nil, nil }))
+	h("POST /api/devices/invitations", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		var in inviteDevice
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		var usb []string
+		if in.USB {
+			if err := datasync.ReverseUSB(r.Context()); err != nil {
+				return nil, err
+			}
+			usb = []string{"127.0.0.1:" + devicelink.Port}
+		}
+		return n.Invite(usb...)
+	}))
+	h("POST /api/devices/join", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		var in joinDevice
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		return nil, n.Join(s.Ctx, in.Link)
+	}))
+	h("DELETE /api/devices/join", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
+		n.CancelJoin()
+		return nil, nil
+	}))
+	h("POST /api/devices/requests/{id}", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		var in answerDevice
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		if in.Accept && in.Grants.Sync {
+			if err := s.shareLibrary(r); err != nil {
+				return nil, err
+			}
+		}
+		return nil, n.Answer(r.PathValue("id"), in.Accept, in.Grants)
+	}))
+	h("PATCH /api/devices/{id}", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		var in devicelink.Grants
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		if in.Sync {
+			if err := s.shareLibrary(r); err != nil {
+				return nil, err
+			}
+		}
+		return nil, n.Allow(r.PathValue("id"), in)
+	}))
+	h("DELETE /api/devices/{id}", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		id := r.PathValue("id")
+		if err := n.Remove(id); err != nil {
+			return nil, err
+		}
+		// Without the device there is nothing left to sync with.
+		if s.Data.Status().Peer == id {
+			_, err := s.Data.BeginSwitch(s.Ctx, datasync.Settings{Kind: "off"})
+			return nil, err
+		}
+		return nil, nil
+	}))
+}
+
+// shareLibrary makes this computer the one its paired devices sync with.
+func (s *Server) shareLibrary(r *http.Request) error {
+	if err := s.Data.HostReplica(r.Context()); err != nil {
+		return err
+	}
+	s.Data.Soon(s.Ctx)
+	return nil
+}

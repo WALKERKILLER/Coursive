@@ -12,6 +12,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
 var updateContracts = flag.Bool("update-contracts", false, "write the types of the app and the assistant")
@@ -34,6 +35,11 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[canvas.DeletedCards](), app: "receives"},
 	{of: reflect.TypeFor[canvas.RestoreCard](), app: "sends"},
 	{of: reflect.TypeFor[canvas.RestoredCard](), app: "receives"},
+	{of: reflect.TypeFor[devicelink.Devices](), app: "receives"},
+	{of: reflect.TypeFor[devicelink.Invitation](), app: "receives"},
+	{of: reflect.TypeFor[inviteDevice](), app: "sends"},
+	{of: reflect.TypeFor[joinDevice](), app: "sends"},
+	{of: reflect.TypeFor[answerDevice](), app: "sends"},
 }
 
 const contractHeader = "// Generated from the daemon's Go types by contracts_test.go. Do not edit.\n" +

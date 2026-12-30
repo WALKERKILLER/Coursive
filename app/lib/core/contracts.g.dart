@@ -205,3 +205,184 @@ class RestoredCard {
   final String card;
   final String baseHash;
 }
+
+class Device {
+  const Device({
+    required this.id,
+    required this.name,
+    required this.platform,
+  });
+
+  factory Device.fromJson(Map json) => Device(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    platform: json['platform'] as String,
+  );
+
+  final String id;
+  final String name;
+  final String platform;
+}
+
+class Grants {
+  const Grants({
+    required this.sync,
+    required this.presence,
+    required this.approve,
+    required this.run,
+  });
+
+  factory Grants.fromJson(Map json) => Grants(
+    sync: json['sync'] as bool,
+    presence: json['presence'] as bool,
+    approve: json['approve'] as bool,
+    run: json['run'] as bool,
+  );
+
+  final bool sync;
+  final bool presence;
+  final bool approve;
+  final bool run;
+
+  Map<String, Object?> toJson() => {
+    'sync': sync,
+    'presence': presence,
+    'approve': approve,
+    'run': run,
+  };
+}
+
+class LinkedDevice {
+  const LinkedDevice({
+    required this.id,
+    required this.name,
+    required this.platform,
+    required this.grants,
+    required this.offers,
+    required this.state,
+    required this.pairedAt,
+    required this.lastSeen,
+    required this.addresses,
+  });
+
+  factory LinkedDevice.fromJson(Map json) => LinkedDevice(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    platform: json['platform'] as String,
+    grants: Grants.fromJson(json['grants'] as Map),
+    offers: Grants.fromJson(json['offers'] as Map),
+    state: json['state'] as String,
+    pairedAt: json['paired_at'] as int,
+    lastSeen: json['last_seen'] as int,
+    addresses: [for (final e in json['addresses'] as List) e as String],
+  );
+
+  final String id;
+  final String name;
+  final String platform;
+  final Grants grants;
+  final Grants offers;
+  final String state;
+  final int pairedAt;
+  final int lastSeen;
+  final List<String> addresses;
+}
+
+class Joining {
+  const Joining({
+    required this.id,
+    required this.state,
+    required this.name,
+    required this.error,
+  });
+
+  factory Joining.fromJson(Map json) => Joining(
+    id: json['id'] as String,
+    state: json['state'] as String,
+    name: json['name'] as String,
+    error: json['error'] as String,
+  );
+
+  final String id;
+  final String state;
+  final String name;
+  final String error;
+}
+
+class Devices {
+  const Devices({
+    required this.self,
+    required this.canInvite,
+    required this.paired,
+    required this.requests,
+    this.joining,
+  });
+
+  factory Devices.fromJson(Map json) => Devices(
+    self: Device.fromJson(json['self'] as Map),
+    canInvite: json['can_invite'] as bool,
+    paired: [for (final e in json['paired'] as List) LinkedDevice.fromJson(e as Map)],
+    requests: [for (final e in json['requests'] as List) Device.fromJson(e as Map)],
+    joining: json['joining'] == null ? null : Joining.fromJson(json['joining'] as Map),
+  );
+
+  final Device self;
+  final bool canInvite;
+  final List<LinkedDevice> paired;
+  final List<Device> requests;
+  final Joining? joining;
+}
+
+class Invitation {
+  const Invitation({
+    required this.link,
+    required this.expiresAt,
+  });
+
+  factory Invitation.fromJson(Map json) => Invitation(
+    link: json['link'] as String,
+    expiresAt: json['expires_at'] as int,
+  );
+
+  final String link;
+  final int expiresAt;
+}
+
+class InviteDevice {
+  const InviteDevice({
+    required this.usb,
+  });
+
+  final bool usb;
+
+  Map<String, Object?> toJson() => {
+    'usb': usb,
+  };
+}
+
+class JoinDevice {
+  const JoinDevice({
+    required this.link,
+  });
+
+  final String link;
+
+  Map<String, Object?> toJson() => {
+    'link': link,
+  };
+}
+
+class AnswerDevice {
+  const AnswerDevice({
+    required this.accept,
+    required this.grants,
+  });
+
+  final bool accept;
+  final Grants grants;
+
+  Map<String, Object?> toJson() => {
+    'accept': accept,
+    'grants': grants.toJson(),
+  };
+}

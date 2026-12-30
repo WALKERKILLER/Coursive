@@ -17,6 +17,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import 'settings_common.dart';
+import 'devices_page.dart';
 import 'library_sync_page.dart';
 import 'library_upgrade.dart';
 import '../../l10n/l10n.dart';
@@ -268,6 +269,14 @@ class _DataSettingsState extends State<DataSettings> {
     }
   }
 
+  void _openDevices() => Navigator.of(context)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => DevicesPage(api: widget.api, events: widget.events),
+        ),
+      )
+      .then((_) => _load());
+
   void _openSync() => Navigator.of(context)
       .push(
         MaterialPageRoute<void>(
@@ -293,6 +302,19 @@ class _DataSettingsState extends State<DataSettings> {
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           children: [
             if (widget.api == null) const LibraryUpgradeActions(),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.xs),
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: Corners.all(Corners.md)),
+                child: Icon(Icons.devices_rounded, color: cs.onPrimaryContainer),
+              ),
+              title: Text(l10n.devicesTitle),
+              subtitle: Text(l10n.devicesPairTile, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _openDevices,
+            ),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.xs),
               leading: Container(
