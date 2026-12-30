@@ -11772,6 +11772,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasEditLinks => 'Manage connections';
 
   @override
+  String get canvasNoCourse => 'This canvas is not linked to a course';
+
+  @override
+  String get canvasLinkCourse => 'Link a course';
+
+  @override
+  String get studyShelfNoCoursePractice =>
+      'The linked courses have no practice yet';
+
+  @override
+  String get studyShelfNoCourseNotes => 'The linked courses have no notes yet';
+
+  @override
   String get canvasCourseFiles => 'Course materials';
 
   @override

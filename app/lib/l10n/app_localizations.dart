@@ -20779,6 +20779,30 @@ abstract class AppLocalizations {
   /// **'管理知识关联'**
   String get canvasEditLinks;
 
+  /// No description provided for @canvasNoCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个画布还没有关联课程'**
+  String get canvasNoCourse;
+
+  /// No description provided for @canvasLinkCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联课程'**
+  String get canvasLinkCourse;
+
+  /// No description provided for @studyShelfNoCoursePractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联的课程还没有练习'**
+  String get studyShelfNoCoursePractice;
+
+  /// No description provided for @studyShelfNoCourseNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联的课程还没有笔记'**
+  String get studyShelfNoCourseNotes;
+
   /// No description provided for @canvasCourseFiles.
   ///
   /// In zh, this message translates to:

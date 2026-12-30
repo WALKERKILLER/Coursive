@@ -86,7 +86,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	imported, e := lib.ImportNotebookAsset(ctx, book.ID, "fixture.pdf", bytes.NewReader(b), true)
+	imported, e := lib.ImportStudyModule(canvas.StandaloneContext(ctx, book.ID), book.ID, "fixture.pdf", bytes.NewReader(b))
 	if e != nil {
 		t.Fatal(e)
 	}

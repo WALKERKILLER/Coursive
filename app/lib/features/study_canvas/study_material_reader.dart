@@ -190,7 +190,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     _frameRequest = null;
     focusedMarkdown.saveVisiblePosition();
     final card = focusedMaterial;
-    if (!widget.standalone && card?.type == 'lecture' && returnToMaterial != null) {
+    if (card?.type == 'lecture' && returnToMaterial != null) {
       unawaited(widget.ctl.pause());
     }
     update(() {
@@ -490,14 +490,12 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       final bytes = await canvasScope.transfer.recordingFrame(source, ms, check);
       check();
       final name = 'frame-$ms.png';
-      final result = widget.standalone
-          ? await widget.api.upload(
-              '${widget.canvasPath}/assets',
-              {'name': name},
-              Stream.value(bytes),
-              bytes.length,
-            )
-          : await widget.api.importStudyAsset(widget.canvasId, name, Stream.value(bytes), bytes.length);
+      final result = await widget.api.importStudyAsset(
+        widget.canvasId,
+        name,
+        Stream.value(bytes),
+        bytes.length,
+      );
       check();
       final card = StudyCard.fromJson((result['objects'] as List).single as Map);
       if (card.type != 'image') {

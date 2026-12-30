@@ -180,7 +180,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       d.inkChanges.onCommit = _inkCommitted;
       persistence.savedEdit = restoring ? 0 : d.edit;
       initialMaterialsEdit = null;
-      if (!restoring && !widget.standalone) unawaited(canvasScope.drawer.refreshLinkedNotes(d));
+      if (!restoring) unawaited(canvasScope.drawer.refreshLinkedNotes(d));
       if (!restoring &&
           widget.seedLessonMaterials &&
           synced == null &&
@@ -255,7 +255,7 @@ class DocumentRepository extends DocumentRepositoryBase {
         return;
       }
       if ((remote['base_hash'] as String? ?? '') == d.baseHash) {
-        if (!widget.standalone && !canvasScope.edits.editingCanvas && refreshNotes) {
+        if (!canvasScope.edits.editingCanvas && refreshNotes) {
           await canvasScope.drawer.refreshLinkedNotes(d);
         }
         return;

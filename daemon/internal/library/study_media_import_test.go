@@ -79,7 +79,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 				t.Fatal(name, err)
 			}
 		}
-		out, err := l.ImportNotebookAsset(t.Context(), n.ID, name, bytes.NewReader(input), true)
+		out, err := l.ImportStudyModule(canvas.StandaloneContext(t.Context(), n.ID), n.ID, name, bytes.NewReader(input))
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -114,7 +114,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 			t.Fatalf("missing context from %s: %q (%s)", source.Label, source.Text, source.Availability)
 		}
 	}
-	if _, err := l.ImportNotebookAsset(t.Context(), n.ID, "broken.docx", strings.NewReader("invalid document"), true); !errors.Is(err, canvas.ErrStudyInvalid) {
+	if _, err := l.ImportStudyModule(canvas.StandaloneContext(t.Context(), n.ID), n.ID, "broken.docx", strings.NewReader("invalid document")); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("invalid upload was accepted", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestNotebookSlidesBecomePages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := l.ImportNotebookAsset(t.Context(), n.ID, name, bytes.NewReader(input), true)
+		out, err := l.ImportStudyModule(ctx, n.ID, name, bytes.NewReader(input))
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -163,7 +163,7 @@ func TestNotebookSlidesBecomePages(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"broken.pptx", "broken.ppt"} {
-		if _, err := l.ImportNotebookAsset(t.Context(), n.ID, name, strings.NewReader("invalid document"), true); !errors.Is(err, canvas.ErrStudyInvalid) {
+		if _, err := l.ImportStudyModule(ctx, n.ID, name, strings.NewReader("invalid document")); !errors.Is(err, canvas.ErrStudyInvalid) {
 			t.Fatal(name, "was accepted", err)
 		}
 	}

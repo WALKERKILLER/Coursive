@@ -210,6 +210,7 @@ class StudyCanvasState extends State<StudyCanvas>
     unawaited(_canvasScope.input.startStylus());
     _canvasScope.tools.loadBrushSettings();
     _canvasScope.drawer.loadLayout();
+    unawaited(_canvasScope.drawer.loadCourses());
   }
 
   void _listenForCanvasChanges() {
@@ -240,8 +241,11 @@ class StudyCanvasState extends State<StudyCanvas>
           unawaited(_canvasScope.evidence.focusSource(StudyAnchor.fromJson(data!['anchor'] as Map)));
         }
       }
-      if (e['type'] == 'notes_changed' && !widget.standalone) {
-        if (data?['card_id'] != null && data?['lecture_id'] == widget.ctl.lectureId) {
+      if (e['type'] == 'canvas_changed' && data?['canvas_id'] == widget.canvasId && data?['reason'] == null) {
+        unawaited(_canvasScope.drawer.loadCourses());
+      }
+      if (e['type'] == 'notes_changed') {
+        if (data?['card_id'] != null && data?['lecture_id'] == widget.player?.lectureId) {
           unawaited(_canvasScope.repository.refreshFromSync());
         }
         final d = _canvasScope.document;
