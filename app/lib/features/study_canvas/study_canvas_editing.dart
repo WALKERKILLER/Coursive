@@ -192,7 +192,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     try {
       return await loadPDFPage(root, page) as Map;
     } catch (_) {
-      if (!canvasScope.reader.inlinePDF) rethrow;
+      if (!canvasScope.reader.inlinePDF || !root.nativePdf) rethrow;
     }
     final lease = acquirePaper(root);
     try {

@@ -54,7 +54,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       c.type == 'pdf' &&
       canvasScope.reader.inlinePDF &&
       c.pdfColumn.isNotEmpty &&
-      document!.cardById(c.pdfColumn)?.type == 'pdfdoc';
+      (document!.cardById(c.pdfColumn)?.nativePdf ?? false);
   @override
   final cardHeaderActions = <String, GlobalKey>{};
   final _revision = ValueNotifier(0), _liveInk = ValueNotifier(0);
