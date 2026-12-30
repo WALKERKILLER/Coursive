@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {createHash} from "node:crypto";
 
 // Six lines kept in the system prompt. Only append examples for this turn.
@@ -11,6 +10,7 @@ export const UI_FABRIC = [
   "ui:ref 仅用本轮结果，kind: quiz id: 编号（或 timeline/plugin）。勿复述时间轴，保留证据标记。",
 ].join("\n");
 
+/** @type {[RegExp, string][]} */
 const examples = [
   [/画图|绘图|画.{0,5}曲线|函数图[像象]|plot\b|graph the/iu, "plot\nexpr: sin(x)\nx: -5..5"],
   [/公式|调参|参数.{0,6}变化|formula\b/iu, "formula\nexpr: a^2\nparam a: 1 (0..3, 0.1)"],

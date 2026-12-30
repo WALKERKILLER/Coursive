@@ -1,4 +1,3 @@
-// @ts-nocheck
 // One request owns one prompt, from attachment hydration through the final checkpoint.
 import { prepareFiles } from "./attachments.mjs";
 import { beginTurn } from "./conversation-tree.mjs";

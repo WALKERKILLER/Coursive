@@ -15,6 +15,7 @@ const mmss = (ms) => {
 /** Transcript as ~30 s paragraphs "[MM:SS] …", sampled evenly to fit. */
 function transcriptDigest(segs) {
 	const paras = [];
+	/** @type {{start: number, text: string[]} | null} */
 	let cur = null;
 	for (const g of segs) {
 		if (!cur || g.end_ms - cur.start >= 30000) {

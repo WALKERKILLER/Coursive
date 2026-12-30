@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Minimal client for the daemon daemon API (the agent's only data source).
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -73,6 +72,7 @@ async function request(method, path, body, headers, signal) {
 	return data;
 }
 
+/** @type {(method: string, path: string, body?: any, options?: {signal?: AbortSignal}) => Promise<any>} */
 export const api = async (method, path, body, { signal } = {}) => request(method, path, JSON.stringify(body), undefined, signal);
 
 export const get = (path, options) => api("GET", path, undefined, options);
@@ -119,12 +119,12 @@ export function commitTaskIndex(revision, content) {
 }
 
 /** Fetch binary content (an image) from daemon. */
-export async function fetchBytes(path, { maxBytes = Infinity, signal, post } = {}) {
+export async function fetchBytes(path, /** @type {{maxBytes?: number, signal?: AbortSignal, post?: any}} */ { maxBytes = Infinity, signal, post } = {}) {
 	const res = await fetch(BASE + path, { ...(post?{method:"POST",body:JSON.stringify(post)}:{}), headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
 	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
-	for await (const chunk of res.body) {
+	for await (const chunk of res.body ?? []) {
 		size += chunk.length;
 		if (size > maxBytes) throw new Error("选中图像超过大小限制，请缩小选区");
 		chunks.push(chunk);
@@ -209,7 +209,7 @@ export const saveNotebookCanvas = (id, document) => api('PUT', canvasPath(id) + 
 export const notebookPDFPage = (id, source, page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
 // Encode the complete opaque identifier as a single segment.
 const searchParams = (q) => new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
-export const listCanvases = ({ packId, q, limit, offset } = {}) => get('/api/canvases?' + searchParams({ pack_id: packId, q, limit, offset }));
+export const listCanvases = (/** @type {{packId?: string, q?: string, limit?: number, offset?: number}} */ { packId, q, limit, offset } = {}) => get('/api/canvases?' + searchParams({ pack_id: packId, q, limit, offset }));
 export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/canvases', { title, pack_ids });
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
@@ -235,9 +235,9 @@ export const bindCanvasSession = (id,session) => hostApi("PUT",canvasPath(id)+"/
 // Card notes kept with a canvas; never a source to cite.
 export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
-export const unifiedSearch = (q, { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
+export const unifiedSearch = (q, /** @type {{canvasId?: string, packId?: string, limit?: number, folders?: boolean}} */ { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
-export async function exportCanvasBundle(id, { media = false, mode = media ? "archive" : "share", revision, base } = {}) {
+export async function exportCanvasBundle(id, /** @type {{media?: boolean, mode?: string, revision?: number, base?: string}} */ { media = false, mode = media ? "archive" : "share", revision, base } = {}) {
  if (!["share", "private", "archive"].includes(mode)) throw new Error("Unknown bundle mode");
  const query = new URLSearchParams({ mode });
  if(revision!==undefined)query.set("revision",String(revision));

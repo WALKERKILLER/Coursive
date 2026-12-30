@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
 import { replaceFile } from "./atomic-file.mjs";
@@ -109,7 +108,7 @@ export function prevRun(schedule, now) {
 export function nextRun(schedule, now) {
 	if (schedule.type === "once") {
 		const t = prevRun(schedule, new Date(8.64e15));
-		return t > now ? t : null;
+		return t && t > now ? t : null;
 	}
 	for (let i = 0; i <= 7; i++) {
 		const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
@@ -128,7 +127,7 @@ export function due(task, now) {
 	if (!task.enabled) return null;
 	const t = prevRun(task.schedule, now);
 	if (!t || t.getTime() <= task.handled) return null;
-	const late = now - t;
+	const late = now - t.getTime();
 	return { action: late <= (task.catch_up ? CATCH_UP_MS : LATE_MS) ? "run" : "skip", scheduled: t.getTime() };
 }
 
@@ -184,7 +183,7 @@ export class TaskScheduler {
 	#revision;
 	#document = { tasks: [] };
 
-	constructor(dir, runner, { now = () => new Date(), notify = () => {}, commit = commitTaskIndex } = {}) {
+	constructor(dir, runner, /** @type {{now?: () => Date, notify?: (event: any) => void, commit?: typeof commitTaskIndex}} */ { now = () => new Date(), notify = () => {}, commit = commitTaskIndex } = {}) {
 		this.file = join(dir, "tasks.json");
 		this.runsFile = join(dir, "tasks-runs.jsonl");
 		this.runner = runner;
@@ -193,6 +192,7 @@ export class TaskScheduler {
 		this.commit = commit;
 		this.tasks = [];
 		this.queue = []; // {task_id, scheduled, manual}
+		/** @type {any} */
 		this.running = null; // {task_id, run_id, ac, started}
 		this.runs = [];
 	}
@@ -313,7 +313,7 @@ export class TaskScheduler {
 		return this.tasks.map((t) => this.view(t));
 	}
 
-	create(input, { proposalId, recordedTaskId } = {}) {
+	create(input, /** @type {{proposalId?: string, recordedTaskId?: string}} */ { proposalId, recordedTaskId } = {}) {
 		return this.#withTasks(async () => {
 			const id = recordedTaskId ?? (proposalId ? proposalTaskId(proposalId) : undefined);
 			if (id) {
@@ -391,7 +391,7 @@ export class TaskScheduler {
 	}
 
 	/** Runs of every task, newest first, optionally of one status. */
-	allRuns({ status, limit = 100 } = {}) {
+	allRuns(/** @type {{status?: string, limit?: number}} */ { status, limit = 100 } = {}) {
 		const out = [];
 		for (let i = this.runs.length - 1; i >= 0 && out.length < limit; i--) {
 			const r = this.runs[i];

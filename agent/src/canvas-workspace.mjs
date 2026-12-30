@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { validateWidgetProposal, teachingPlanSchema, teachingAdvice } from "./widget-proposal.mjs";
 import proposeTool from "./tool-registry/propose.json" with { type: "json" };
 import { locator } from "./tool-registry/locator.mjs";
@@ -106,7 +105,7 @@ const quizTool = tool(
 );
 const textResult = (value) => ({ content: [{ type: "text", text: neutralize(JSON.stringify(value)) }] });
 
-export function workspaceIntent(text, {skill, proposal_grant, quiz_grant}={}) {
+export function workspaceIntent(text, /** @type {{skill?: string, proposal_grant?: boolean, quiz_grant?: boolean}} */ {skill, proposal_grant, quiz_grant}={}) {
   const answerOnly=skill==="socratic" || /只(?:需|要)?(?:回答|讲解|解释|问答)|(?:不|别|勿|无需|不用|不要).{0,6}(?:建卡|制卡|创建卡|[改动]画布|生成.{0,2}卡|添加.{0,2}卡)|answer only|(?:do not|don't|no) (?:create |add )?(?:any )?cards?/iu.test(text);
   const quiz=!answerOnly && quiz_grant===true && !skill;
   const edit=!answerOnly && (proposal_grant===true || skill==="handout" || quiz);
