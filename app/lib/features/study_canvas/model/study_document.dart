@@ -605,6 +605,9 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     _redo.clear();
   }
 
+  /// Makes a change that another path already saved the newest undo step.
+  void addPatchUndo(PatchUndo before) => _record(before);
+
   @override
   void changed() {
     review.reconcile(strokeById);

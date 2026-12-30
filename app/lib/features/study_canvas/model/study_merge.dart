@@ -231,6 +231,7 @@ class DocumentMerge {
   final MergedRows<StudyConnection> _links;
 
   Set<String> get cards => _cards.changed;
+  Set<String> get ink => _ink.changed;
   int get objects => _cards.rows.length + _plugins.rows.length;
 
   /// Undoes the merge itself, by ID.
