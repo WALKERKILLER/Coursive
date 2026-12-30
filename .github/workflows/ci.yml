@@ -96,6 +96,8 @@ jobs:
       - run: node scripts/run-gates.mjs
       - name: Release rules
         run: node --test scripts/release.test.mjs scripts/release-latest.test.mjs
+      - name: Source checks
+        run: node --test scripts/check-entropy.test.mjs scripts/architecture/invariants.test.mjs
       - name: Brand exports match the master
         run: node scripts/check-brand-assets.mjs
       - name: Lockfiles name the official npm registry
