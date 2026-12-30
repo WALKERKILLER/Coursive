@@ -337,7 +337,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     final paper =
         card != null &&
         canvasScope.reader.inlinePDF &&
-        (card.type == 'pdfdoc' || canvasScope.scene.pdfPageCard(card)) &&
+        (card.nativePdf || canvasScope.scene.pdfPageCard(card)) &&
         !header;
     final policy = CanvasPointerPolicy(canvasScope.tools.activeTool);
     final reading = card != null && !header && card.readingSurface;

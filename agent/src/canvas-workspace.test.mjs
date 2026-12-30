@@ -282,9 +282,11 @@ test("vision inference respects known model families and explicit edit requests 
     "glm-4v",
     "pixtral-12b",
     "doubao-vision",
+    "next-year-model-1",
+    "deepseek-vl2",
   ])
     assert(familyVision(id), id);
-  for (const id of ["gpt-4o-audio-preview", "openai/gpt-4o-mini-audio-preview", "gpt-4o-realtime-preview", "gpt-4o-transcribe", "qwen-text-only", "gemini-embedding", "o1-miniature-text-only", "custom-text"])
+  for (const id of ["gpt-4o-audio-preview", "openai/gpt-4o-mini-audio-preview", "gpt-4o-realtime-preview", "gpt-4o-transcribe", "qwen-text-only", "gemini-embedding", "o1-miniature-text-only", "custom-text", "deepseek-chat", "gpt-3.5-turbo", "whisper-1", "bge-reranker-v2"])
     assert(!familyVision(id), id);
   for (const q of [
     "这页第1题怎么做？",

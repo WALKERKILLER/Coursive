@@ -162,10 +162,10 @@ class CanvasInkScene extends CustomPainter {
       final card = d.cardById(stroke.anchor);
       if (inlinePDF &&
           card != null &&
-          ((card.type == 'pdfdoc' && !card.collapsed) ||
+          ((card.nativePdf && !card.collapsed) ||
               (card.type == 'pdf' &&
                   card.pdfColumn.isNotEmpty &&
-                  d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
+                  (d.cardById(card.pdfColumn)?.nativePdf ?? false)))) {
         continue;
       }
       visible.add((stroke, _darkFor(tone, card)));

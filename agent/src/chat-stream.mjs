@@ -4,6 +4,7 @@ import { prepareFiles } from "./attachments.mjs";
 import { beginTurn } from "./conversation-tree.mjs";
 import { httpError, withResponseSignal } from "./http.mjs";
 import { branchState, contextBlock, sessionStats } from "./session-view.mjs";
+import { chatError } from "./vision.mjs";
 
 export function chatRoute(deps) {
 	return (req, _params, res) => withResponseSignal(res, signal => prompt(req, res, signal, deps));
@@ -113,7 +114,7 @@ function forward(ev, emit) {
 				const m = ev.message;
 				emit("message_end", {
 					usage: m.usage ? { input: m.usage.input, output: m.usage.output, cost: m.usage.cost?.total ?? 0 } : null,
-					error: m.stopReason === "error" ? m.errorMessage : null,
+					error: m.stopReason === "error" ? chatError(m.errorMessage) : null,
 				});
 			}
 			break;

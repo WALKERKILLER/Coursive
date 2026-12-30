@@ -72,6 +72,9 @@ export function drawerRequest(request) {
    selected.add(key);
    if(chip.kind==="passage" && Number.isInteger(a.start) && Number.isInteger(a.end) && a.end>a.start){
     selection.selections[key]={object_id:key,start:a.start,end:a.end};
+   } else if(a.kind==="pdf" && Array.isArray(a.region)) {
+    // A crop reads the words under it. It never widens to the page.
+    selection.selections[key]={object_id:key,region:a.region};
    }
    if(chip.kind==="passage"){
     const q=(typeof chip.quote==="string" && chip.quote.trim()) || (typeof a.quote==="string" && a.quote.trim()) || "";

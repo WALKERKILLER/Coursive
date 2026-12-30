@@ -144,9 +144,18 @@ export class Catalog {
 	}
 }
 
+// Used only when neither the learner, the provider nor the catalog says what a
+// model accepts. New multimodal models appear constantly, so assume images work
+// unless the name says otherwise.
+const TEXT_ONLY = [
+	/embed|rerank|moderation|tts|whisper|(?:^|-)asr|audio|realtime|transcribe/,
+	/(?:^|-)text(?:-only)?(?:$|-)/,
+	/^(?:gpt-3\.5|o1-(?:mini|preview)|deepseek-(?!.*(?:vl|ocr))|qwq|codestral)/,
+];
+
 export function familyVision(id) {
- const model=String(id).toLowerCase().split("/").at(-1);
- return !/(?:embedding|tts|audio-only|^gpt-4o(?:-mini)?-(?:audio|realtime|transcribe)|text-only|^o1-(?:mini|preview))/.test(model) && /^(?:gemini-|gpt-4o|gpt-4\.1|o(?:1|3|4-mini)(?:-|$)|claude-(?:3|.*-4)|qwen.*-vl|qvq|glm-4(?:\.\d+)?v|pixtral|doubao.*vision)/.test(model);
+	const model = String(id).toLowerCase().split("/").at(-1);
+	return !TEXT_ONLY.some((name) => name.test(model));
 }
 
 function meta(m) {

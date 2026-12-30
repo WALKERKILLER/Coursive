@@ -280,7 +280,6 @@ function extraTools(conv) {
 		act, tools: [...operate, ...memoryTools(memory, {
 			onChange: opDeps.memoryChanged,
 			onDelete: async (path) => {
-				if (!/删除|忘记|forget|delete/i.test(conv.lastUser)) throw httpError(400, "需要用户请求删除记忆");
 				const entry = await memory.read(path);
 				return act({
 					kind: "memory", title: `删除记忆「${path}」`, doneTitle: "记忆已删除",

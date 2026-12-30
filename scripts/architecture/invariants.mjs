@@ -46,6 +46,20 @@ for (const [root, extension] of [["daemon/internal", ".go"], ["agent/src", ".mjs
   }
 }
 
+// Search must not offer replaced contracts next to current ones.
+const frozen = [];
+for (const directory of ["docs/decisions", "docs/specs"]) {
+  for (const name of await readdir(directory)) {
+    if (!/^\d{4}-.*\.md$/.test(name)) continue;
+    const status = /^(?:## Status\n+|Status: )(.+)$/m.exec(await readFile(join(directory, name), "utf8"))?.[1];
+    if (/^(?:Superseded by|Deprecated)/.test(status ?? "")) frozen.push(`/${directory}/${name}`);
+  }
+}
+const ignored = (await readFile(".ignore", "utf8")).split("\n").filter((line) => line.startsWith("/docs/"));
+if (frozen.sort().join("\n") !== ignored.sort().join("\n")) {
+  throw new Error(".ignore must list exactly the superseded and deprecated records:\n" + frozen.join("\n"));
+}
+
 // Exercise both projections, including the generated daemon receipt policy.
 const { execFileSync } = await import("node:child_process");
 execFileSync(process.execPath, ["--test", "agent/src/go-tool-contract-parity.test.mjs"], { stdio: "inherit" });

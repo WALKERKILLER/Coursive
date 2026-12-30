@@ -394,6 +394,7 @@ void main() {
         (c) => c['kind'] == 'card',
       );
       expect((chip['object_id'], chip['anchor']['page']), ('page', 3));
+      expect(chip['anchor']['region'], isNull);
       expect(api.request!.containsKey('visuals'), isFalse);
       if (images) {
         expect(api.uploads, hasLength(1));
@@ -413,14 +414,15 @@ void main() {
     });
   }
 
-  testWidgets('a lasso inside a PDF binds the entire current page', (t) async {
+  for (final type in ['pdfdoc', 'pdf']) {
+    testWidgets('a lasso inside a $type asks about that part of the current page', (t) async {
     final d = StudyDocument()
       ..camera = Offset.zero
       ..zoom = 1;
     d.cards.add(
       StudyCard(
         id: 'page',
-        type: 'pdfdoc',
+        type: type,
         layer: 'main',
         rect: const Rect.fromLTWH(200, 200, 400, 420),
         pageAspect: .75,
@@ -436,9 +438,13 @@ void main() {
       (c) => c['kind'] == 'card',
     );
     expect((chip['object_id'], chip['anchor']['page']), ('page', 3));
+    final [_, _, w, h] = (chip['anchor']['region'] as List).cast<double>();
+    expect(w, inInclusiveRange(.2, .4));
+    expect(h, inInclusiveRange(.2, .4));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
+  }
 
   testWidgets('empty lasso dismisses without creating a question', (t) async {
     final api = SelectionApi(

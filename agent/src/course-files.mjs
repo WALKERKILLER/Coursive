@@ -11,6 +11,7 @@ export const COURSE_FILES_GROUP = {
 };
 
 const courseField = Type.Optional(Type.String({ description: "Course ID. Omit to use the course in this chat or the current page." }));
+// A message that plainly asks for the change runs it. Any other wording gets a card.
 const editingInstruction = /整理|挪到|挪动|移到|搬到|移走|移动|归档|归类|改名|重命名|导入|收录|编修|修改|改成|改一下|换成|替换|rename|move|organize|archive|import|edit|replace/i;
 
 export async function resolveWorkspaceCourse(api, conv, requested) {
@@ -128,13 +129,13 @@ export function courseFileTools(deps, conv, act) {
 				}), { minItems: 1, maxItems: 24 }),
 			}),
 			execute: async (_id, p) => {
-				if (!editingInstruction.test(conv.lastUser ?? "")) throw new Error("本轮用户消息需要明确请求整理或修改资料");
 				const proposed = await api("POST", `${await base(p.course_id)}/batches`, { edits: p.edits });
 				const count = proposed.lines.length;
 				return act({
 					kind: "course_files",
 					title: `整理 ${count} 份课程资料`,
 					doneTitle: `已整理 ${count} 份课程资料`,
+					asked: editingInstruction.test(conv.lastUser ?? ""),
 					forceConfirm: p.edits.length > 1 || p.edits.some((edit) => edit.op === "edit_markdown"),
 					lines: proposed.lines,
 					op: { type: "course_files", id: proposed.id },
@@ -149,7 +150,6 @@ export function courseFileTools(deps, conv, act) {
 			description: "Create one named folder in the course's intake directory. Requires an explicit user request.",
 			parameters: Type.Object({ course_id: courseField, name: Type.String({ minLength: 1, maxLength: 100 }) }),
 			execute: async (_id, p) => {
-				if (!/新建|创建|建个|建一|建.*文件夹|create|mkdir/i.test(conv.lastUser ?? "")) throw Error("需要用户请求创建文件夹");
 				const course_id = await courseId(p.course_id);
 				return act({
 					kind: "course_files", title: `新建课程文件夹「${p.name}」`, doneTitle: `课程文件夹「${p.name}」已就绪`,
@@ -164,7 +164,6 @@ export function courseFileTools(deps, conv, act) {
 			description: "Add a same-course Markdown note as a linked canvas card. Requires a student request to add a card or pin a note.",
 			parameters: Type.Object({ course_id: courseField, note_id: Type.String(), lecture_id: Type.String() }),
 			execute: async (_id, p) => {
-				if (!/画布|canvas/i.test(conv.lastUser ?? "")) throw Error("需要用户请求在画布添加笔记");
 				const course_id = await courseId(p.course_id);
 				const note = await api("GET", `/api/notes/${enc(p.note_id)}`);
 				const lecture = await api("GET", `/api/lectures/${enc(p.lecture_id)}`);

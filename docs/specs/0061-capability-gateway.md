@@ -107,4 +107,6 @@ Step 1: the [capability registry](../../agent/src/tool-registry/capabilities.jso
 
 Local materials: [library tests](../../daemon/internal/library/local_materials_test.go) cover an absent recording, slide sets, paging and filters. [Bridge tests](../../daemon/internal/server/desk_local_materials_test.go) cover course scope, the trust-only folder and reading a listed file. [Assistant tests](../../agent/src/course-files.test.mjs) cover the use names.
 
-Steps 2 to 5 are pending.
+Step 2, first part: wording no longer refuses an operation of the resident assistant. Changes that always need a card dropped their word check. A single file change or card move, which automatic mode runs at once, shows a card unless the message plainly asks for it. An instruction inside material therefore reaches a card at most ([tests](../../agent/src/operate.test.mjs)). Invocation records and outcomes, which can replace that last word check, are pending.
+
+Steps 3 to 5 are pending.
