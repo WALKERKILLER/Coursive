@@ -297,7 +297,19 @@ void main() {
         policy.resolve(kind: PointerDeviceKind.touch, header: true),
         tool == StudyTool.select ? StudyContactOwner.card : StudyContactOwner.camera,
       );
-      for (final kind in CanvasPointerPolicy.pens) {
+      const eraser = PointerDeviceKind.invertedStylus;
+      expect(policy.resolve(kind: eraser), StudyContactOwner.ink);
+      expect(policy.resolve(kind: eraser, header: true, selected: true), StudyContactOwner.ink);
+      expect(policy.resolve(kind: eraser, reading: true), StudyContactOwner.ink);
+      expect(policy.resolve(kind: eraser, paper: true), StudyContactOwner.paper);
+      expect(policy.resolve(kind: eraser, panOverride: true), StudyContactOwner.camera);
+      expect([
+        policy.selects(eraser),
+        policy.activates(eraser),
+        policy.followsLinks(eraser),
+        policy.readsWithDrag(eraser),
+      ], everyElement(isFalse));
+      for (final kind in CanvasPointerPolicy.pointing.difference({PointerDeviceKind.mouse})) {
         final blank = switch (tool) {
           StudyTool.pan || StudyTool.select => StudyContactOwner.camera,
           StudyTool.region => StudyContactOwner.selection,

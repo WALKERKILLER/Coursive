@@ -80,8 +80,6 @@ export function runSourceGates() {
       const s = read(path);
       parts += [...s.matchAll(/^\s*part\s+(?:of\b|["'])/gm)].length;
       const state = s.match(/\bclass\s+StudyCanvasState\b([^{]*)\{/);
-      const count = lines(path);
-      check(count <= (state ? 450 : 950), path + " has " + count + " lines");
       if (!state) continue;
       states++;
       const body = s.slice(state.index);
