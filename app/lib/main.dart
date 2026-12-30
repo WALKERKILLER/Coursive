@@ -20,6 +20,7 @@ import 'core/ui_slots.dart';
 import 'features/plugins/plugin_contributions.dart';
 import 'features/plugins/plugin_web_page.dart';
 import 'core/profile.dart';
+import 'core/ui_views.dart';
 import 'features/assistant/assistant_controller.dart';
 import 'features/assistant/task_inbox.dart';
 import 'features/schedule/schedule_store.dart';
@@ -43,6 +44,7 @@ Future<void> main(List<String> arguments) async {
   if (Platform.isAndroid) BackgroundWork(app);
   final screen = ScreenContext();
   final players = PlayerHub();
+  final views = UiViews(app, screen, players);
   final plugins = PluginStore(app);
   final pluginPages = PluginNavigationRegistry();
   final pluginSlots = UiSlotRegistry();
@@ -56,7 +58,7 @@ Future<void> main(List<String> arguments) async {
       ChangeNotifierProvider.value(value: app),
       ChangeNotifierProvider.value(value: screen),
       ChangeNotifierProvider.value(value: players),
-      ChangeNotifierProvider(create: (_) => AssistantController(app, screen, players)),
+      ChangeNotifierProvider(create: (_) => AssistantController(app, screen, players, views: views)),
       ChangeNotifierProvider(create: (_) => ScheduleStore(app)),
       ChangeNotifierProvider(create: (_) => TaskInbox(app)),
       ChangeNotifierProvider.value(value: plugins),

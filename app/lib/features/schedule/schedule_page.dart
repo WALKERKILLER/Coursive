@@ -285,6 +285,7 @@ class _SchedulePageState extends State<SchedulePage> {
     return ReportScreen(
       value: {
         'screen': l10n.commonSchedule,
+        'page': 'schedule',
         'open_items': '$open',
         'overdue': '$overdue',
         'selected_day': isoDate(_selected),

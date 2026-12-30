@@ -271,7 +271,7 @@ class _SettingsPageState extends State<SettingsPage> {
     // Route transitions paint a background above the shell's Material, so the
     // category tiles need their own to show selection and ink.
     return ReportScreen(
-      value: {'screen': l10n.commonSettings},
+      value: {'screen': l10n.commonSettings, 'page': 'settings'},
       child: Material(
         type: MaterialType.transparency,
         child: LayoutBuilder(

@@ -95,6 +95,7 @@ type Server struct {
 	DeskPairFile, DeskOrigin string
 	desk                     deskSessions
 	bridge                   appBridge
+	views                    uiViews
 	syncMu                   sync.Mutex
 	courseDone               chan struct{}
 	lastCourse               time.Time
@@ -150,6 +151,8 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/profile/avatar", s.profileAvatar)
 	h("PUT /api/profile/avatar", s.profileAvatar)
 	h("POST /api/desk/{kind}/{id}/focus/{view}/{action}", s.deskFocus)
+	h("PUT /api/ui/views/{view}", s.reportView)
+	h("GET /api/ui/snapshot", s.uiSnapshot)
 	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
 	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
 	h("POST /api/desk/{kind}/{id}/drafts/{task}", s.submitDeskDraft)

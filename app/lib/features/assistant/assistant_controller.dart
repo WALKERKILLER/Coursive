@@ -6,6 +6,7 @@ import '../../core/activity_tracker.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../../core/app_state.dart';
+import '../../core/ui_views.dart';
 import '../../core/format.dart';
 import 'bot_avatar.dart';
 import '../../l10n/l10n.dart';
@@ -93,7 +94,7 @@ class AssistantController extends ChangeNotifier {
     }
   }
 
-  AssistantController(this.app, this.screen, this.players) {
+  AssistantController(this.app, this.screen, this.players, {this.views}) {
     app.addListener(_onApp);
     screen.addListener(_followScreen);
     _events = app.events.listen(_onAppEvent);
@@ -101,6 +102,7 @@ class AssistantController extends ChangeNotifier {
   final AppState app;
   final ScreenContext screen;
   final PlayerHub players;
+  final UiViews? views;
 
   List<ChatSession> sessions = [];
   String? sessionId;
@@ -701,8 +703,14 @@ class AssistantController extends ChangeNotifier {
 
   // ---- chat ----
 
-  Map<String, String> _context() {
+  Map<String, String> _context(String? epoch) {
     final c = <String, String>{...screen.value};
+    final canvas = screen.canvas;
+    if (canvas?['selected_cards'] case final List cards) c['selected_cards'] = cards.join(', ');
+    if (canvas?['document'] case {'card_id': final String card, 'page': final int page}) {
+      c['document_page'] = '$page (card $card)';
+    }
+    if (epoch != null) c['view_epoch'] = epoch;
     final p = players.value;
     if (p != null) {
       c['player_lecture_id'] = p.lectureId;
@@ -718,6 +726,7 @@ class AssistantController extends ChangeNotifier {
     final msg = text.trim();
     final activity = ActivityTracker.instance;
     await _preferenceWrite;
+    final epoch = views == null ? null : await views!.flush();
     if (_disposed || msg.isEmpty || selection != _selection || busy || loadingSession || !ready) {
       return;
     }
@@ -754,7 +763,7 @@ class AssistantController extends ChangeNotifier {
             'message': msg,
             if (user.files.isNotEmpty) 'files': user.files,
             'context': {
-              ..._context(),
+              ..._context(epoch),
               if (references.isNotEmpty)
                 'references': references.entries.map((e) => '${e.key} ${e.value}').join('\n'),
             },

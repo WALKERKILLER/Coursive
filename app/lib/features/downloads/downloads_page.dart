@@ -215,6 +215,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     return ReportScreen(
       value: {
         'screen': l10n.screenDownloads,
+        'page': 'downloads',
         'view': _view == 0 ? l10n.commonTasks : l10n.commonDownloaded,
       },
       child: _view == 1

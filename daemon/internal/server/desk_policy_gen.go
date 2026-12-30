@@ -41,5 +41,6 @@ var deskPolicies = map[string]deskPolicy{
 	"read_material_passage":    {workspaceContent, false, false},
 	"create_canvas":            {requestReview, true, false},
 	"open_canvas":              {requestReview, true, false},
+	"ui_snapshot":              {catalogMetadata, false, false},
 	"get_action_status":        {catalogMetadata, false, false},
 }

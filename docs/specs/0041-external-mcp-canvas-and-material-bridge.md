@@ -55,6 +55,8 @@ The batch limits are **32 explicitly selected regular files, 128 MiB per file an
 
 Read-only `get_action_status(request_id)` returns pending, accepted, dismissed or expired to the originating session. Pending responses are immediate; accepted responses include the operation receipt and, for a foreground open, the confirmed canvas ID and base after its focus acknowledgment. Polling cannot approve or repeat a change. An expired navigation never grants access to an inactive canvas. A completed creation retains its receipt even if navigation times out.
 
+Read-only `ui_snapshot(expected_epoch)` names the page, selected cards, document page and playback position of a window, and only while that window shows a canvas this session may read. It returns `stale` when the view with that epoch is gone. It carries no text or handwriting ([gateway contract](0061-capability-gateway.md#operating-the-interface)).
+
 ### Draft materialization and undo
 
 New external proposals and built-in organization drafts support `add.format` with values `markdown` and `text`. New authoring defaults to Markdown. Persist the normalized format in the staged operation before acceptance. Keep the existing `type: "text"` and store the explicit format on the new card. Preserve it through daemon and Flutter read, edit, save and reload. The card’s `markdownReader` recognizes that field and uses the shared reader for headings, emphasis, block quotes and lists. Plain cards retain their plain renderer. Assistant-authored Markdown blocks automatic remote images in the canvas, preview and focused reader. Local material handling retains its existing path checks.

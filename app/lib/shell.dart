@@ -178,7 +178,7 @@ class _AppShellState extends State<AppShell> {
     });
     unawaited(context.read<AppState>().home?.save(tab: Tabs.names[i]));
     context.read<TaskInbox>().viewing = i == Tabs.tasks;
-    context.read<ScreenContext>().set({'screen': _dests[i].screen});
+    context.read<ScreenContext>().set({'screen': _dests[i].screen, 'page': Tabs.names[i]});
   }
 
   @override
@@ -222,7 +222,7 @@ class _AppShellState extends State<AppShell> {
                   // lecture page drops what it reported.
                   onGenerateRoute: (_) => MaterialPageRoute(
                     builder: (_) => ReportScreen(
-                      value: {'screen': _dests[i].screen},
+                      value: {'screen': _dests[i].screen, 'page': Tabs.names[i]},
                       child: _root(i),
                     ),
                   ),
