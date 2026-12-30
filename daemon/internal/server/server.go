@@ -124,7 +124,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/canvases/{id}/layout" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/canvases/{id}/layout" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") && !strings.HasPrefix(r.URL.Path, "/api/ui/") {
 				var dir string
 				if pattern == "PUT /api/canvases/{id}/document" && s.Lib != nil && s.Lib.Native != nil {
 					graph := s.Lib.Native.Snapshot()
