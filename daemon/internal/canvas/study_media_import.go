@@ -33,12 +33,7 @@ func StudyUploadLimit(name string) int64 {
 	}
 }
 
-func ImageReadingSize(path string) (float64, float64) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 600, 400
-	}
-	defer f.Close()
+func imageReadingSize(f io.Reader) (float64, float64) {
 	cfg, _, err := image.DecodeConfig(io.LimitReader(f, 1<<20))
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
 		return 600, 400

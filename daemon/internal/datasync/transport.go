@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"io"
 	"net/http"
 	"net/url"
@@ -16,6 +15,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // Transport operates on one exchange root. The engine owns paths, manifests,
@@ -49,7 +51,8 @@ func uploadProbe(ctx context.Context) context.Context {
 }
 
 func validFolderPath(p string) bool {
-	return p != "" && path.Clean(p) == p && !strings.HasPrefix(p, "/") && !strings.Contains(p, "\\") && p != ".." && !strings.HasPrefix(p, "../")
+	return p != "" && path.Clean(p) == p && !strings.HasPrefix(p, "/") &&
+		!strings.Contains(p, "\\") && p != ".." && !strings.HasPrefix(p, "../")
 }
 func (f *folderStorage) get(ctx context.Context, p string) ([]byte, error) {
 	r, e := f.open(ctx, p)
@@ -64,10 +67,10 @@ func (f *folderStorage) get(ctx context.Context, p string) ([]byte, error) {
 	return b, err
 }
 func (f *LocalFolder) open(ctx context.Context, p string) (io.ReadCloser, error) {
-	if !validFolderPath(p) {
+	if !vault.ValidRelative(p) {
 		return nil, errors.New("同步路径无效")
 	}
-	return f.root.Open(filepath.FromSlash(p))
+	return vault.OpenFile(f.root, p)
 }
 func (f *WebDAV) open(ctx context.Context, p string) (io.ReadCloser, error) {
 	if !validFolderPath(p) {
@@ -110,10 +113,10 @@ func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) 
 
 }
 func (f *LocalFolder) put(ctx context.Context, p string, r io.Reader) error {
-	if !validFolderPath(p) {
+	if !vault.ValidRelative(p) {
 		return errors.New("同步路径无效")
 	}
-	if e := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); e != nil {
+	if e := vault.At(f.root).MkdirAll(path.Dir(p), 0700); e != nil {
 		return e
 	}
 	return filecommit.Replace(f.root, filepath.FromSlash(p), r, 0600)
@@ -320,36 +323,37 @@ func (f *leasedFolder) close() {
 }
 
 func (s *Service) localStorage(path string) (*folderStorage, error) {
-	abs, e := filepath.Abs(path)
+	dir, e := vault.OpenExternalRoot(path)
 	if e != nil {
-		return nil, e
+		return nil, errors.New("请选择本机普通目录，不支持符号链接")
 	}
-	real, e := filepath.EvalSymlinks(abs)
-	st, statErr := os.Lstat(abs)
-	if e != nil || statErr != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+	st, statErr := os.Lstat(dir.Name())
+	real, e := vault.RootPath(dir)
+	if e != nil || statErr != nil || st.Mode()&os.ModeSymlink != 0 {
+		dir.Close()
 		return nil, errors.New("请选择本机普通目录，不支持符号链接")
 	}
 	for _, root := range []string{s.Roots.Library, s.Roots.Data} {
 		r, err := filepath.EvalSymlinks(root)
 		if err != nil {
+			dir.Close()
 			return nil, fmt.Errorf("工作目录不可用 %s：%w", root, err)
 		}
-		if real == r || strings.HasPrefix(real, r+string(os.PathSeparator)) || strings.HasPrefix(r, real+string(os.PathSeparator)) {
+		toWork, e1 := filepath.Rel(real, r)
+		toSync, e2 := filepath.Rel(r, real)
+		if e1 == nil && filepath.IsLocal(toWork) || e2 == nil && filepath.IsLocal(toSync) {
+			dir.Close()
 			return nil, errors.New("同步目录必须与工作库和私有配置目录分开")
 		}
 	}
-	root, e := os.OpenRoot(real)
-	if e != nil {
-		return nil, e
-	}
-	return &folderStorage{&LocalFolder{root}}, nil
+	return &folderStorage{&LocalFolder{dir}}, nil
 }
 
 func (f *LocalFolder) create(ctx context.Context, p string, b []byte) error {
-	if !validFolderPath(p) {
+	if !vault.ValidRelative(p) {
 		return errors.New("无效的同步路径")
 	}
-	if err := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); err != nil {
+	if err := vault.At(f.root).MkdirAll(path.Dir(p), 0700); err != nil {
 		return err
 	}
 	return filecommit.Create(f.root, filepath.FromSlash(p), bytes.NewReader(b), 0600)
@@ -491,7 +495,7 @@ func (f *folderStorage) localFolder() *LocalFolder {
 }
 
 func (f *LocalFolder) version(name string) (fileVersion, error) {
-	if !validFolderPath(name) {
+	if !vault.ValidRelative(name) {
 		return fileVersion{}, os.ErrInvalid
 	}
 	name = filepath.FromSlash(name)

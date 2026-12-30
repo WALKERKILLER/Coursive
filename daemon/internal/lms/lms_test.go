@@ -472,6 +472,16 @@ func TestForgetSkipsARemovedProviderAlreadyQueuedForRefresh(t *testing.T) {
 	}
 }
 
+func openDir(t *testing.T, name string) *os.Root {
+	t.Helper()
+	dir, err := os.OpenRoot(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dir.Close() })
+	return dir
+}
+
 func TestDownload(t *testing.T) {
 	s, _ := newService(t, demo())
 	var fetched []string
@@ -479,10 +489,13 @@ func TestDownload(t *testing.T) {
 		fetched = append(fetched, a.URL)
 		return os.WriteFile(dest, []byte("pdf"), 0o644)
 	}
-	dir := filepath.Join(t.TempDir(), "course")
-	path, err := s.Download(context.Background(), "demo", "c1", "f1", dir)
-	if err != nil || filepath.Base(path) != "讲义_第1章.pdf" {
-		t.Fatal(path, err)
+	dir := openDir(t, t.TempDir())
+	name, err := s.Download(context.Background(), "demo", "c1", "f1", dir)
+	if err != nil || name != "讲义_第1章.pdf" {
+		t.Fatal(name, err)
+	}
+	if b, err := dir.ReadFile(name); err != nil || string(b) != "pdf" {
+		t.Fatalf("saved %q %v", b, err)
 	}
 	if _, err := s.Download(context.Background(), "demo", "c1", "f1", dir); err != nil || len(fetched) != 1 {
 		t.Fatal("same file fetched again", fetched, err)
@@ -498,5 +511,56 @@ func TestDownload(t *testing.T) {
 func TestSafeName(t *testing.T) {
 	if SafeName(" ../a:b?.pdf ", "x") != "_a_b_.pdf" || SafeName("..", "x") != "x" {
 		t.Fatal(SafeName(" ../a:b?.pdf ", "x"))
+	}
+}
+
+func TestDownloadContainsPlatformNamesAndPreservesOldVersion(t *testing.T) {
+	p := demo()
+	s, _ := newService(t, p)
+	folder := t.TempDir()
+	dir := openDir(t, folder)
+	p.files["c1"] = []sources.File{{ID: "../../bad", Name: ".."}}
+	s.Fetch = func(context.Context, sources.Address, string) error {
+		t.Fatal("invalid path reached downloader")
+		return nil
+	}
+	if _, err := s.Download(t.Context(), "demo", "c1", "../../bad", dir); err == nil {
+		t.Fatal("accepted unsafe fallback")
+	}
+	p.files["c1"] = []sources.File{{ID: "f", Name: "notes", Size: 5}}
+	file := filepath.Join(folder, "notes")
+	if err := os.WriteFile(file, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.Fetch = func(context.Context, sources.Address, string) error { return context.Canceled }
+	if _, err := s.Download(t.Context(), "demo", "c1", "f", dir); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "old" {
+		t.Fatalf("lost previous version: %q %v", b, err)
+	}
+	// The engine continues from what it left beside the same path.
+	var paths []string
+	s.Fetch = func(_ context.Context, _ sources.Address, dest string) error {
+		paths = append(paths, dest)
+		if len(paths) == 1 {
+			return context.DeadlineExceeded
+		}
+		return os.WriteFile(dest, []byte("newer"), 0600)
+	}
+	if _, err := s.Download(t.Context(), "demo", "c1", "f", dir); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	if _, err := s.Download(t.Context(), "demo", "c1", "f", dir); err != nil {
+		t.Fatal(err)
+	}
+	if paths[0] != paths[1] || filepath.Dir(paths[0]) != folder {
+		t.Fatalf("an interrupted download starts again elsewhere: %v", paths)
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "newer" {
+		t.Fatalf("new version: %q %v", b, err)
+	}
+	if entries, err := os.ReadDir(folder); err != nil || len(entries) != 1 {
+		t.Fatalf("left behind: %v %v", entries, err)
 	}
 }
