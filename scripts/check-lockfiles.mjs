@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 
 const OFFICIAL = 'https://registry.npmjs.org/';
-const files = process.argv.length > 2 ? process.argv.slice(2) : ['agent/package-lock.json', 'site/package-lock.json'];
+const files = process.argv.length > 2 ? process.argv.slice(2) : ['agent/package-lock.json', 'site/package-lock.json', 'relay/cloudflare/package-lock.json'];
 
 let failed = false;
 for (const file of files) {

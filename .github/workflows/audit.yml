@@ -48,7 +48,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source --config osv-scanner.toml \
-            -L agent/package-lock.json -L site/package-lock.json \
+            -L agent/package-lock.json -L site/package-lock.json -L relay/cloudflare/package-lock.json \
             -L app/pubspec.lock -L scripts/flutter-architecture/pubspec.lock \
             -L requirements.txt:scripts/desktop/pdf-notes-requirements.txt \
             -L requirements.txt:scripts/desktop/pdf-windows-requirements.txt

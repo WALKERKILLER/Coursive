@@ -2,7 +2,7 @@
 
 Artifact-Version: 1
 Status: Approved
-Approved-By: maintainer, explicit approval of 2026-12-30
+Approved-By: maintainer, explicit approval of 2026-12-30; self-hosted relay on a server or Cloudflare, explicit request of 2026-12-31
 
 ## Intent
 
@@ -35,7 +35,9 @@ The local daemon owns every link. The app and the assistant host speak only to t
 - A relayed session keeps probing for a direct path after a network change, on resume and with bounded backoff. Traffic in progress does not cancel the probe, and an active VPN does not disqualify a local address. Migration drains requests on the old path.
 - Heartbeats detect a dead path within 30 seconds. Every request has a deadline.
 - One device ID has one active session per peer. A duplicate installation receives `replaced` and stops redialing until its owner chooses which copy keeps the identity.
-- The relay forwards the same mutually authenticated TLS bytes between two outbound connections. It sees routing identifiers, timing, sizes and network addresses. It cannot read or alter content. It holds no queue, library object or device certificate. It is off by default and self-hosted from the [cloud command](../../daemon/cmd/coursive-cloud/README.md).
+- The relay forwards the same mutually authenticated TLS bytes between two outbound connections. It sees routing identifiers, timing, sizes and network addresses. It cannot read or alter content. It holds no queue, library object or device certificate.
+- The relay is off by default and self-hosted, on a server or in the owner's Cloudflare account ([tutorial](../tutorials/self-hosted-relay.md), [protocol](../reference/relay-protocol.md)). A computer that uses one gives its address to paired devices and in invitations, so a phone needs no setup. The relay key stays on the computer and is never returned by the API. A connection that arrives through a relay never reaches the shared-token host.
+- A public relay for devices without their own is intended after the self-hosted one. It speaks the same protocol. Admission, quotas, cost and its privacy notice need their own approved spec first.
 
 ### Grants
 
