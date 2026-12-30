@@ -458,6 +458,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/lectures/{id}/courseware/page-preview", s.classroomPagePreview)
 	h("POST /api/courses/{id}/canvas-note", s.linkCourseNote)
 	h("POST /api/courses/{id}/material-folder", s.courseFolder)
+	h("GET /api/courses/{id}/local-materials", s.localMaterials)
 	h("GET /api/courses/{id}/material-files", s.courseFiles)
 	h("GET /api/courses/{id}/material-files/read", s.readCourseFile)
 	h("POST /api/courses/{id}/material-files/batches", s.previewCourseFiles)

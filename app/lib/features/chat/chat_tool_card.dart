@@ -32,6 +32,7 @@ final _toolLabels = {
   'list_courseware': (l10n.toolListCourseware, Icons.folder_open_outlined),
   'read_courseware': (l10n.toolReadCourseware, Icons.article_outlined),
   'search_courseware': (l10n.toolSearchCourseware, Icons.plagiarism_outlined),
+  'list_local_materials': (l10n.toolListCourseware, Icons.folder_open_outlined),
   'list_course_files': (l10n.toolListCourseware, Icons.folder_open_outlined),
   'read_course_file': (l10n.toolReadCourseware, Icons.article_outlined),
   'organize_course_files': (l10n.toolOrganizeCourses, Icons.drive_file_move_outlined),
