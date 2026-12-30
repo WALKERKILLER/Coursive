@@ -48,4 +48,4 @@ Each step is one pull request. Steps do not depend on each other.
 
 ## Evidence
 
-Pending until implementation. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).
+Replay is implemented: [verification tests](../../daemon/internal/canvasfiles/verify_test.go) cover concurrent edits, a damaged part, a missing parent and output without canvas text. The other steps are pending. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).
