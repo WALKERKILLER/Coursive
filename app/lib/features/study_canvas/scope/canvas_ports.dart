@@ -40,6 +40,7 @@ import '../model/study_attachment.dart';
 import '../readers/study_canvas_local_video.dart';
 import 'study_canvas_papers.dart';
 import '../model/study_document.dart';
+import '../model/study_history.dart' show HistorySnapshot, PatchUndo;
 import '../ink/study_ink_cluster.dart';
 import '../model/study_shape.dart';
 import '../model/study_transform.dart';
@@ -723,6 +724,9 @@ abstract class DeskBase extends CanvasComponent {
   Future<void> manageDeskSessions();
   Future<void> restoreDesk();
   Future<bool> loadDeskDrafts();
+
+  /// The open document now contains these decisions, by task.
+  void batchesShown(Map<String, String> batches, {required HistorySnapshot before, required PatchUndo inverse});
   Future<void> deskChanged(Map event);
   Future<void> openDesk();
   Future<void> restoreFolderUndo();

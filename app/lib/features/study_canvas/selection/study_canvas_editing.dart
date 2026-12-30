@@ -14,6 +14,7 @@ import 'study_card_memory.dart';
 import 'study_connection_tools.dart';
 import 'study_agent_ui.dart' show sourceBounds, normalizeRegion;
 import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/states.dart';
 import '../scope/canvas_pointer_contacts.dart';
 import '../camera/canvas_selection_transform.dart';
@@ -529,6 +530,13 @@ class EditingController extends EditingBase
     },
     child: Column(
       children: [
+        if (!newText && !card.linkedNote && !card.lessonNote && card.text != textBase)
+          _ChangedElsewhere(
+            onKeepMine: () {
+              textBase = card.text;
+              unawaited(saveText());
+            },
+          ),
         Expanded(
           child: MarkdownEditing(
             controller: textInput,
@@ -740,5 +748,37 @@ class EditingController extends EditingBase
     } else {
       detail.region = region;
     }
+  }
+}
+
+/// Shown above the editor when the card's saved text changed underneath it.
+class _ChangedElsewhere extends StatelessWidget {
+  const _ChangedElsewhere({required this.onKeepMine});
+  final VoidCallback onKeepMine;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: ColoredBox(
+        color: colors.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.only(left: Space.md),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.studyCardChangedElsewhere,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSecondaryContainer),
+                ),
+              ),
+              TextButton(onPressed: onKeepMine, child: Text(l10n.studyCardKeepMine)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -15,9 +15,19 @@ sealed class UndoStep {
 }
 
 class ReceiptUndo extends UndoStep {
-  ReceiptUndo(this.key, this.apply, int at) : super(at);
+  ReceiptUndo(this.key, this.apply, int at, {this.before, this.arrived = false}) : super(at);
   final String key;
+
+  /// The change came by itself, not from the learner's own press.
+  final bool arrived;
   final Future<void> Function() apply;
+
+  /// The canvas as it was before the change. Earlier steps stay usable only
+  /// if undoing the change brings this back.
+  final HistorySnapshot? before;
+
+  /// Strokes finished just before the change and undone ahead of it.
+  final undoneInk = <String>{};
 }
 
 sealed class DocumentUndo extends UndoStep {
@@ -51,7 +61,10 @@ class ConnectionUndo extends DocumentUndo {
 
 /// Ink, fitted shapes and duplicated groups only replace the corresponding tails.
 class AppendUndo extends DocumentUndo {
-  AppendUndo(this.start, this.tail, {this.cardStart, this.cards = const []});
+  AppendUndo(this.start, this.tail, {this.cardStart, this.cards = const [], this.gesture});
+
+  /// The pen contact this step added, if it was one.
+  final String? gesture;
   final int? cardStart;
   final List<StudyCard> cards;
   final int start;
@@ -104,6 +117,51 @@ class HistorySnapshot extends DocumentUndo {
   final List<StudyStroke> strokes;
   final List<StudyConnection> connections;
   final List<StudyPluginObject> pluginObjects;
+}
+
+/// The former state of named cards, strokes and connections. It names them by
+/// ID, so ink and cards added since stay where they are.
+class PatchUndo extends DocumentUndo {
+  PatchUndo.capture(
+    StudyHistoryTarget d, {
+    Iterable<String> cards = const [],
+    Iterable<String> ink = const [],
+    Iterable<String> links = const [],
+  }) : _groups = d.review.saved,
+       _cards = {for (final id in cards) id: (d.cards.indexWhere((c) => c.id == id), d.cardById(id)?.copy())},
+       _ink = {for (final id in ink) id: (d.strokeSlot(id), d.strokeById(id))},
+       _links = {for (final id in links) id: (d.connectionSlot(id), d.connectionById(id)?.copy())};
+
+  final List<InkBeautifyGroup> _groups;
+  final Map<String, (int, StudyCard?)> _cards;
+  final Map<String, (int, StudyStroke?)> _ink;
+  final Map<String, (int, StudyConnection?)> _links;
+  bool get isEmpty => _cards.isEmpty && _ink.isEmpty && _links.isEmpty;
+
+  @override
+  PatchUndo inverse(StudyHistoryTarget d) =>
+      PatchUndo.capture(d, cards: _cards.keys, ink: _ink.keys, links: _links.keys);
+
+  static void _put<T>(List<T> rows, Map<String, (int, T?)> old, String Function(T) id) {
+    if (old.isEmpty) return;
+    rows.removeWhere((row) => old.containsKey(id(row)));
+    final back = [
+      for (final (slot, row) in old.values)
+        if (row != null) (slot, row),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final (slot, row) in back) {
+      rows.insert(slot.clamp(0, rows.length), row);
+    }
+  }
+
+  @override
+  void restore(StudyHistoryTarget d) {
+    _put(d.cards, {for (final e in _cards.entries) e.key: (e.value.$1, e.value.$2?.copy())}, (c) => c.id);
+    _put(d.strokes, _ink, (s) => s.id);
+    _put(d.connections, {for (final e in _links.entries) e.key: (e.value.$1, e.value.$2?.copy())}, (e) => e.id);
+    d.review.saved = _groups;
+    d.changed();
+  }
 }
 
 /// The preview needs the same geometry and aside rules as the real card.
