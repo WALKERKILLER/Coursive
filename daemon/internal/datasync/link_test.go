@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -203,7 +204,10 @@ func TestRetiringTheSharedTokenKeepsPairedDevices(t *testing.T) {
 	desk, address := linkNode(t, host.Service)
 	phoneLink, _ := linkNode(t, phone.Service)
 	if err := host.HostReplica(t.Context()); err != nil {
-		t.Skip("only a computer shares its library")
+		if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+			t.Skip("only a computer shares its library")
+		}
+		t.Fatal(err)
 	}
 	t.Cleanup(host.StopHost)
 	host.sync(t)
@@ -215,10 +219,9 @@ func TestRetiringTheSharedTokenKeepsPairedDevices(t *testing.T) {
 	}
 
 	old := host.host.token
-	shared := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &old, Folder: "Coursive", Adopt: true}
+	shared := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &old, Folder: "Coursive"}
 	const kept = "library/" + testContent + "notes/kept.md"
 	for _, d := range []*device{phone, tablet} {
-		d.Adopt = nil
 		awaitSwitch(t, d.Service, shared)
 	}
 	phone.write(t, kept, "kept", time.Hour)

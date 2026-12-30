@@ -25,7 +25,10 @@ import (
 )
 
 const port = devicelink.Port
-const localAddress = "https://127.0.0.1:" + port + "/"
+
+// localAddress is where this computer, or a tablet on its USB cable, reaches
+// the library that it shares.
+func (h *replicaHost) localAddress() string { return "https://127.0.0.1:" + h.link.Port() + "/" }
 
 type invite struct {
 	URL  string `json:"url"`
@@ -206,7 +209,7 @@ func (s *Service) startReplica(ctx context.Context) (*replicaHost, error) {
 		return nil, e
 	}
 	if !s.Status().Embedded {
-		_, e = s.Configure(ctx, Settings{Kind: "cloud", URL: localAddress, User: "owner", Folder: "Coursive", Pass: &h.token, TLSPin: h.pin, Auto: true, embedded: true})
+		_, e = s.Configure(ctx, Settings{Kind: "cloud", URL: h.localAddress(), User: "owner", Folder: "Coursive", Pass: &h.token, TLSPin: h.pin, Auto: true, embedded: true})
 		if e != nil {
 			s.stopHost()
 			return nil, e
@@ -226,7 +229,7 @@ func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 		if e = ReverseUSB(ctx); e != nil {
 			return nil, e
 		}
-		return []string{h.offer(localAddress)}, nil
+		return []string{h.offer(h.localAddress())}, nil
 	}
 	var out []string
 	addresses, e := net.InterfaceAddrs()
