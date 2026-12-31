@@ -33,11 +33,13 @@ jobs:
         run: go test -v -count=1 ./internal/cloudsync -run 'TestHTTP2'
       - name: Pairing, removal and a new address
         working-directory: daemon
+        shell: bash
         run: |
           go test -v -count=1 ./internal/relay ./internal/devicelink
           go test -v -count=1 ./internal/datasync -run TestPairedDevices
       - name: Library and recording folders
         working-directory: daemon
+        shell: bash
         run: |
           go test -v -count=1 ./internal/bootstrap -run 'TestLibrary(Move|Copy|Location)|TestInterruptedLibraryMove|TestMissingLibraryFolder'
           go test -v -count=1 ./internal/library ./internal/server -run TestRecordingFolder
