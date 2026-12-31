@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../theme/markdown_theme.dart';
 import '../../../theme/tokens.dart';
 import '../fabric_context.dart';
 import '../math_eval.dart';
@@ -27,7 +28,7 @@ class FabricMath extends StatelessWidget {
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Math.tex(
-      normalizedTex,
+      mathOnSurface(normalizedTex, Theme.of(context).colorScheme),
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: true),
       textStyle: style ?? Theme.of(context).textTheme.titleLarge,
       onError: (_, _) => Text(tex, style: style),
