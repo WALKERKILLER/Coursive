@@ -194,6 +194,9 @@ func (s *stream) Close() error {
 	return nil
 }
 
+// Done is closed when the connection has ended.
+func (s *stream) Done() <-chan struct{} { return s.ctx.Done() }
+
 func (s *stream) LocalAddr() net.Addr  { return s.where }
 func (s *stream) RemoteAddr() net.Addr { return s.where }
 

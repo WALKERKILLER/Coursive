@@ -46,6 +46,7 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[inviteDevice](), app: "sends"},
 	{of: reflect.TypeFor[joinDevice](), app: "sends"},
 	{of: reflect.TypeFor[answerDevice](), app: "sends"},
+	{of: reflect.TypeFor[useRelay](), app: "sends"},
 	{of: reflect.TypeFor[datasync.Unsent](), app: "receives"},
 	{of: reflect.TypeFor[datasync.SharedToken](), app: "receives"},
 }

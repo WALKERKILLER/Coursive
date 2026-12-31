@@ -100,7 +100,14 @@ class _DeviceInviteDialogState extends State<DeviceInviteDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SettingsSteps([_usb ? l10n.devicesInviteUsb : l10n.devicesInviteNetwork, l10n.devicesInviteScan]),
+        SettingsSteps([
+          _usb
+              ? l10n.devicesInviteUsb
+              : widget.devices.value?.relay?.state == 'ready'
+              ? l10n.devicesInviteOnline
+              : l10n.devicesInviteNetwork,
+          l10n.devicesInviteScan,
+        ]),
         const SizedBox(height: Space.md),
         Center(
           child: SizedBox.square(

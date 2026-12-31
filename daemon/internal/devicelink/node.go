@@ -32,6 +32,7 @@ import (
 	"unicode"
 
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+	"github.com/walkerkiller/coursive/daemon/internal/relay"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -74,8 +75,10 @@ type peer struct {
 	// Offers are the grants that the other device gave this one.
 	Offers    Grants   `json:"offers"`
 	Addresses []string `json:"addresses,omitempty"`
-	PairedAt  int64    `json:"paired_at"`
-	LastSeen  int64    `json:"last_seen"`
+	// Relay is where to meet the device when no address works.
+	Relay    *relay.Route `json:"relay,omitempty"`
+	PairedAt int64        `json:"paired_at"`
+	LastSeen int64        `json:"last_seen"`
 	// Refused is set when the other device no longer accepts this one.
 	Refused bool `json:"refused,omitempty"`
 }
@@ -84,6 +87,7 @@ type peer struct {
 type request struct {
 	Device
 	addresses []string
+	relay     *relay.Route
 	at        time.Time
 	accepted  bool
 	answered  chan struct{}
@@ -110,6 +114,8 @@ type Node struct {
 	Here func() *Place
 	// Elsewhere runs after a peer reported another lecture or canvas.
 	Elsewhere func()
+	// Seal and Unseal protect the relay's key on disk.
+	Seal, Unseal func(string) (string, error)
 
 	port     string
 	desktop  bool
@@ -135,6 +141,10 @@ type Node struct {
 	run      string          // this start of this device
 	runs     map[string]runs // the starts of each peer
 	replaced map[string]bool // the peers that serve a copy of this device
+	relayed  map[string]bool // the peers whose last contact came through a relay
+	relay    *relay.Listener
+	served   *relay.Listener // the one that server answers
+	relaying sync.Mutex      // Held while the relay changes.
 	moved    atomic.Bool
 	woken    atomic.Bool
 }
@@ -161,7 +171,7 @@ func Open(dataDir, port string) (*Node, error) {
 		root: root, data: data,
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
 		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
-		run: newRun(), runs: map[string]runs{}, replaced: map[string]bool{},
+		run: newRun(), runs: map[string]runs{}, replaced: map[string]bool{}, relayed: map[string]bool{},
 	}
 	n.networks = func() []string { return candidates(Port) } // Only the addresses matter.
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
@@ -272,8 +282,8 @@ func (n *Node) Invite(extra ...string) (Invitation, error) {
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	addresses := usable(append(slices.Clone(extra), candidates(n.port)...))
-	if len(addresses) == 0 {
+	addresses, route := usable(append(slices.Clone(extra), candidates(n.port)...)), n.routeLocked()
+	if len(addresses) == 0 && route == nil {
 		return Invitation{}, errors.New("未找到可用的网络地址，请连接网络或使用 USB")
 	}
 	now := time.Now()
@@ -281,7 +291,7 @@ func (n *Node) Invite(extra ...string) (Invitation, error) {
 	code := rand.Text()
 	until := now.Add(inviteLife)
 	n.invites[code] = until
-	return Invitation{Link: invitation{addresses, n.id, code}.String(), ExpiresAt: until.UnixMilli()}, nil
+	return Invitation{Link: invitation{addresses, route, n.id, code}.String(), ExpiresAt: until.UnixMilli()}, nil
 }
 
 // Answer accepts or declines a device that used an invitation.
@@ -299,7 +309,7 @@ func (n *Node) Answer(id string, accept bool, grants Grants) error {
 			return errTooMany
 		}
 		prior := n.peers[id]
-		n.peers[id] = &peer{Device: r.Device, Grants: grants, Addresses: r.addresses, PairedAt: time.Now().UnixMilli(), LastSeen: time.Now().UnixMilli()}
+		n.peers[id] = &peer{Device: r.Device, Grants: grants, Addresses: r.addresses, Relay: r.relay, PairedAt: time.Now().UnixMilli(), LastSeen: time.Now().UnixMilli()}
 		if err := n.saveLocked(); err != nil {
 			if prior == nil {
 				delete(n.peers, id)
@@ -365,6 +375,7 @@ func (n *Node) Remove(id string) error {
 	delete(n.requests, id)
 	delete(n.runs, id)
 	delete(n.replaced, id)
+	delete(n.relayed, id)
 	transport := n.dialers[id]
 	delete(n.dialers, id)
 	var open []net.Conn
@@ -378,7 +389,7 @@ func (n *Node) Remove(id string) error {
 		_ = c.Close()
 	}
 	if transport != nil {
-		transport.http.CloseIdleConnections()
+		transport.http.Load().CloseIdleConnections()
 	}
 	n.changed()
 	return nil
@@ -402,12 +413,16 @@ func (n *Node) Serve(replica, legacy http.Handler) error {
 	return nil
 }
 
-// Resume accepts links again after a start if any device is paired.
+// Resume accepts links again after a start if any device is paired or this
+// computer uses a relay.
 func (n *Node) Resume() error {
 	n.mu.Lock()
-	paired := len(n.peers) > 0
+	wanted := len(n.peers) > 0
 	n.mu.Unlock()
-	if !n.desktop || !paired {
+	if _, err := n.data.Stat(relayFile); err == nil {
+		wanted = true
+	}
+	if !n.desktop || !wanted {
 		return nil
 	}
 	return n.Listen()
@@ -419,16 +434,25 @@ func (n *Node) Handle(pattern string, allow func(Grants) bool, serve http.Handle
 	n.handlers = append(n.handlers, handler{pattern, allow, serve})
 }
 
-// Listen accepts connections. It does nothing if this device already does.
+// Listen accepts connections, also through the relay if there is one. It does
+// nothing if this device already does.
 func (n *Node) Listen() error {
+	fresh, err := n.listen()
+	if fresh && n.Unseal != nil {
+		n.resumeRelay()
+	}
+	return err
+}
+
+func (n *Node) listen() (bool, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.server != nil {
-		return nil
+		return false, nil
 	}
 	l, err := net.Listen("tcp4", net.JoinHostPort("", n.port))
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, n.port, _ = net.SplitHostPort(l.Addr().String())
 	server := &http.Server{
@@ -441,7 +465,7 @@ func (n *Node) Listen() error {
 	}
 	n.server = server
 	go func() { _ = server.ServeTLS(l, "", "") }()
-	return nil
+	return true, nil
 }
 
 func (n *Node) stop() {
@@ -449,6 +473,7 @@ func (n *Node) stop() {
 	server := n.server
 	n.server = nil
 	n.mu.Unlock()
+	n.dropRelay()
 	if server != nil {
 		_ = server.Close()
 	}
@@ -464,7 +489,7 @@ func (n *Node) Close() {
 	_ = n.saveLocked() // Keeps when each device was last seen.
 	n.mu.Unlock()
 	for _, t := range dialers {
-		t.http.CloseIdleConnections()
+		t.http.Load().CloseIdleConnections()
 	}
 	_ = n.root.Close()
 	_ = n.data.Close()

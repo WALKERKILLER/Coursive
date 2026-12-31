@@ -276,6 +276,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		slog.Warn("device links unavailable", "err", err)
 	} else {
 		link.Name = datasync.DeviceName
+		link.Seal, link.Unseal = vault.Seal, vault.Unseal
 		link.Changed = func() { bus.Publish("devices_changed", nil) }
 		link.Here = srv.Here
 		srv.ServeCards(link)

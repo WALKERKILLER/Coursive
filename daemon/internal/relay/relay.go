@@ -33,9 +33,9 @@ const (
 var (
 	ErrAbsent  = errors.New("the other device is not connected to the relay")
 	ErrBusy    = errors.New("the relay has too many connections to this device")
-	ErrKey     = errors.New("中继拒绝了这个访问密钥，请检查后重试")
-	ErrAddress = errors.New("请填写以 https:// 开头的中继地址")
-	ErrNoRelay = errors.New("这个地址不是 Coursive 中继，请检查后重试")
+	ErrKey     = errors.New("the relay refused the key")
+	ErrAddress = errors.New("a relay needs an https address")
+	ErrNoRelay = errors.New("this address is not a Coursive relay")
 )
 
 // Route is where a device can be met. Knowing it lets another device knock.
@@ -84,6 +84,9 @@ func Room(secret string) string {
 	sum := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(sum[:])
 }
+
+// Carries reports whether a connection runs through a relay.
+func Carries(c net.Conn) bool { return c.RemoteAddr().Network() == "relay" }
 
 // signal is a text message. Everything else is data.
 type signal struct {

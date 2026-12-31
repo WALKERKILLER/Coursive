@@ -335,7 +335,7 @@ func (s *Server) askForWork(n *devicelink.Node, r *http.Request) (any, error) {
 	switch {
 	case !ok:
 		return nil, devicelink.ErrUnknown
-	case !d.Offers.Run || len(d.Addresses) == 0:
+	case !d.Offers.Run || len(d.Addresses) == 0 && d.Relay == "":
 		return nil, badRequest("那台设备没有允许在这里交给它任务")
 	case len(in.Args) == 0:
 		return nil, badRequest("请求内容无效")

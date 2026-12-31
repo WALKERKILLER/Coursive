@@ -34,6 +34,10 @@ type LinkedDevice struct {
 	PairedAt  int64    `json:"paired_at"`
 	LastSeen  int64    `json:"last_seen"`
 	Addresses []string `json:"addresses"`
+	// Relay is where the device can be met when no address works, or empty.
+	Relay string `json:"relay"`
+	// Relayed tells that the last contact came through a relay.
+	Relayed bool `json:"relayed"`
 }
 
 // Devices is everything the Devices page shows.
@@ -45,6 +49,8 @@ type Devices struct {
 	// Requests are devices that used an invitation and wait for an answer.
 	Requests []Device `json:"requests"`
 	Joining  *Joining `json:"joining,omitempty"`
+	// Relay is the one that this computer uses.
+	Relay *Relay `json:"relay,omitempty"`
 }
 
 func (n *Node) Devices() Devices {
@@ -53,7 +59,7 @@ func (n *Node) Devices() Devices {
 	defer n.mu.Unlock()
 	now := time.Now()
 	n.expireLocked(now)
-	out := Devices{Self: self, CanInvite: n.desktop, Paired: []LinkedDevice{}, Requests: []Device{}}
+	out := Devices{Self: self, CanInvite: n.desktop, Paired: []LinkedDevice{}, Requests: []Device{}, Relay: n.relayLocked()}
 	for _, p := range n.sortedLocked() {
 		state := "offline"
 		if p.Refused {
@@ -63,9 +69,13 @@ func (n *Node) Devices() Devices {
 		} else if now.Sub(n.online[p.ID]) <= seenFor {
 			state = "online"
 		}
+		where := ""
+		if p.Relay != nil {
+			where = p.Relay.URL
+		}
 		out.Paired = append(out.Paired, LinkedDevice{
 			Device: p.Device, Grants: p.Grants, Offers: p.Offers, State: state, PairedAt: p.PairedAt, LastSeen: p.LastSeen,
-			Addresses: append([]string{}, p.Addresses...),
+			Addresses: append([]string{}, p.Addresses...), Relay: where, Relayed: n.relayed[p.ID],
 		})
 	}
 	for _, r := range n.requests {

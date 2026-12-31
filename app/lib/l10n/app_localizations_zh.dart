@@ -12242,4 +12242,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String remoteWorkExpired(Object device) {
     return '「$device」一直没有连接，任务已过期';
   }
+
+  @override
+  String get devicesRelay => '不在同一网络时';
+
+  @override
+  String get devicesRelayIntro => '使用你自己部署的中继，配对的设备在别的网络也能连接这台电脑。数据在设备之间加密，中继看不到内容。';
+
+  @override
+  String get devicesRelayUse => '使用中继';
+
+  @override
+  String get devicesRelayGuide => '如何部署';
+
+  @override
+  String get devicesRelayAddress => '中继地址';
+
+  @override
+  String get devicesRelayKey => '访问密钥';
+
+  @override
+  String get devicesRelayKeyHint => '部署中继时设置的密钥';
+
+  @override
+  String get devicesRelayKeyKeep => '留空则继续使用已保存的密钥';
+
+  @override
+  String get devicesRelayReady => '已连接。之前配对的设备需要先在同一网络连接一次，之后才会使用中继。';
+
+  @override
+  String get devicesRelayChange => '更改';
+
+  @override
+  String get devicesRelayStop => '停用中继';
+
+  @override
+  String get devicesRelayStopTitle => '停用中继？';
+
+  @override
+  String get devicesRelayStopBody => '配对的设备之后只能在同一网络连接这台电脑。本机保存的访问密钥会被删除。';
+
+  @override
+  String get devicesRelayed => '当前通过中继连接';
+
+  @override
+  String get devicesInviteOnline => '让另一台设备连接互联网';
+
+  @override
+  String get devicesRelayNeedsKey => '请填写部署中继时设置的访问密钥';
+
+  @override
+  String get devicesRelayRefused => '中继拒绝了这个访问密钥，请检查后重试';
+
+  @override
+  String get devicesRelayBadAddress => '请填写以 https:// 开头的中继地址';
+
+  @override
+  String get devicesRelayUnknown => '这个地址不是 Coursive 中继，请检查后重试';
+
+  @override
+  String get devicesRelayUnreachable => '无法连接中继，请检查地址和网络';
 }

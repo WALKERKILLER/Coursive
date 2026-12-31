@@ -411,7 +411,7 @@ func TestACopyOfADeviceIsTurnedAway(t *testing.T) {
 		defer desk.mu.Unlock()
 		return len(desk.conns)
 	}
-	first.dialers[desk.id].http.CloseIdleConnections()
+	first.dialers[desk.id].http.Load().CloseIdleConnections()
 	until(t, "the connection to end", func() bool { return calls() == 1 })
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()

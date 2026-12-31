@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/relay"
 )
 
 const (
@@ -24,6 +26,7 @@ var ErrInvitation = errors.New("配对码无效或已过期，请在另一台设
 // works once.
 type invitation struct {
 	addresses []string
+	relay     *relay.Route
 	digest    string
 	code      string
 }
@@ -32,6 +35,10 @@ type invitation struct {
 func (i invitation) String() string {
 	raw, _ := hex.DecodeString(i.digest)
 	q := url.Values{"v": {"1"}, "k": {base64.RawURLEncoding.EncodeToString(raw)}, "c": {i.code}, "a": i.addresses}
+	if i.relay != nil {
+		q.Set("r", i.relay.URL)
+		q.Set("m", i.relay.Room)
+	}
 	return "coursive://pair?" + q.Encode()
 }
 
@@ -46,7 +53,8 @@ func parseInvitation(link string) (invitation, error) {
 	if err != nil || len(key) != 32 || q.Get("v") != "1" || len(i.code) < 16 || len(i.code) > 128 {
 		return invitation{}, ErrInvitation
 	}
-	if i.addresses = usable(i.addresses); len(i.addresses) == 0 {
+	i.relay = known(&relay.Route{URL: q.Get("r"), Room: q.Get("m")})
+	if i.addresses = usable(i.addresses); len(i.addresses) == 0 && i.relay == nil {
 		return invitation{}, ErrInvitation
 	}
 	return i, nil

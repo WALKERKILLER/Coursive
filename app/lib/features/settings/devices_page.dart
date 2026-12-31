@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'device_invite.dart';
+import 'device_relay.dart';
 import 'device_scan.dart';
 import 'settings_common.dart';
 import 'sync_switch.dart';
@@ -407,6 +408,7 @@ class _DevicesPageState extends State<DevicesPage> {
                 ),
             ],
           ),
+        if (devices.canInvite) DeviceRelay(call: _call, relay: devices.relay, changed: _show),
         if (_old case final old? when old.active)
           SettingsGroup(
             title: l10n.devicesOldTitle,
@@ -570,6 +572,7 @@ class _DeviceTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final (state, attention, action) = _state();
     final small = theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    final online = device.state == 'online';
     return ExpansionTile(
       shape: const Border(),
       collapsedShape: const Border(),
@@ -621,6 +624,7 @@ class _DeviceTile extends StatelessWidget {
             onChanged: enabled ? (on) => allow(run: on) : null,
           ),
         if (device.addresses.isNotEmpty) Text(l10n.devicesAddresses(device.addresses.join('  ')), style: small),
+        if (online && device.relayed) Text(l10n.devicesRelayed, style: small),
         SelectableText(l10n.devicesFingerprint(device.id), style: small),
         const SizedBox(height: Space.sm),
         TextButton.icon(
