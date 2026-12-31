@@ -30,6 +30,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `agent/` | Assistant host: conversations, course-aware tools, scheduled tasks, and agent plugins loaded as Pi extensions |
 | `assets/brand/` | Logo master and every platform icon, produced by [export-brand-icons.sh](../scripts/export-brand-icons.sh) |
 | `site/` | Public website (Astro, static): an interactive replica of the app, the download page with mirror probing, three languages; deployed to GitHub Pages ([decision 0110](decisions/0110-static-website-with-a-live-app-replica.md)) |
+| `relay/` | Deployments of the self-hosted relay: a server image and a Cloudflare Worker |
 | `scripts/` | Governance gates and repository tooling |
 
 ### Ownership and data flow
@@ -75,6 +76,7 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 | `daemon/internal/datasync` | Backup archives, a WebDAV client and the three-way sync of the library and the assistant's portable data ([spec 0014](specs/0014-data-sync-and-backup.md), [decision 0012](decisions/0012-webdav-sync-with-a-shared-manifest.md)) |
 | `daemon/internal/datasync/folder*.go` | Course-scoped folder transport, immutable objects, device manifests and portable record merging ([contract](specs/0023-course-folder-sync.md)) |
 | `daemon/internal/store` | SQLite schema and FTS index ([schema.sql](../daemon/internal/store/schema.sql)); rebuildable from library files (schedule and activity via their JSON mirrors) |
+| `daemon/internal/relay` and `relay/` | The relay for devices that cannot reach each other: protocol, device side and server, and the deployments for a server and Cloudflare ([protocol](reference/relay-protocol.md)) |
 | `daemon/internal/events` | Event fan-out over SSE. Numbered events and a bounded replay window let a client resume, or reload after a gap ([contract](specs/0060-device-links.md#events)). The [notification feed](../daemon/internal/events/feed.go) deduplicates by ID, persists to `notifications.json` and publishes `notification` events. |
 | `daemon/internal/agent` | Supervises the Node host, proxies `/agent/*`, [installs and prunes its runtime](specs/0008-assistant-runtime-setup.md) and [unpacks the Android workspace](../daemon/internal/agent/rootfs.go) |
 | `agent/src/ui-fabric.mjs` | Six lines of assistant guidance, intent examples, older-turn compaction and fence-aware evidence checks ([protocol](specs/0053-intelligent-ui-fabric-protocol.md)) |

@@ -1,5 +1,6 @@
 // Command coursive-cloud runs a single-owner v5 replica behind a local
-// TLS reverse proxy, or on loopback for development.
+// TLS reverse proxy, or on loopback for development. With the argument relay it
+// runs a relay instead, which stores nothing.
 package main
 
 import (
@@ -18,6 +19,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "relay" {
+		runRelay(os.Args[2:])
+		return
+	}
 	addr := flag.String("listen", "127.0.0.1:7742", "loopback host:port")
 	dir := flag.String("root", "", "dedicated replica directory")
 	auto := flag.Bool("tls-auto", false, "persist a pinned TLS identity under root")

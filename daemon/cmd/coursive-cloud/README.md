@@ -32,3 +32,7 @@ Each authenticated path starts at `/v1/<namespace>/`. The namespace is the SHA-2
 - Protocol version 1 sends `envelope: null`. An unrecognized version or non-null envelope stops synchronization. A future encrypted version needs key distribution, authenticated metadata and a defined object identity scheme. Anyone administering the current storage can read its contents.
 
 A single process owns the directory. Do not run multiple writers or edit files directly. Back up the entire root together. The local command provides no hosted service, quota enforcement or object reclamation.
+
+## Relay
+
+`coursive-cloud relay` runs a [relay](../../../docs/tutorials/self-hosted-relay.md) for devices that cannot reach each other. It is a separate service: it stores nothing, cannot read what it forwards and does not use the options above.

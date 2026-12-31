@@ -1,0 +1,24 @@
+# RELAY_DOMAIN and RELAY_KEY come from a .env file beside this one.
+# Guide: docs/tutorials/self-hosted-relay.md
+services:
+  relay:
+    build:
+      context: ../..
+      dockerfile: relay/server/Dockerfile
+    restart: unless-stopped
+    environment:
+      COURSIVE_RELAY_KEY: ${RELAY_KEY:?set RELAY_KEY in .env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?set RELAY_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  caddy:

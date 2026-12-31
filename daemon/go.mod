@@ -6,6 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/MoeForge/moejs v0.1.1
+	github.com/coder/websocket v1.8.17
 	github.com/emersion/go-ical v0.0.0-20261112170022-46c5b53a1723
 	github.com/richardlehane/mscfb v1.0.10
 	github.com/teambition/rrule-go v1.8.2
