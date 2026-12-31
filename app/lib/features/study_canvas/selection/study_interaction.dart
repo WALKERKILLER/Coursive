@@ -38,12 +38,7 @@ mixin StudyInteraction on EditingBase {
   void startErase(Offset local, Offset p, {StudyStroke? prefix}) {
     final d = document!..beginErase(prefix: prefix);
     if (prefix != null) canvasScope.viewport.visibility.pictures.scheduleErase(d.inkChanges.flushErase);
-    if (selectionReady || selection.isNotEmpty) {
-      update(() {
-        selectionReady = false;
-        selection.clear();
-      });
-    }
+    if (selectionReady || selection.isNotEmpty || detail.objectId != null) clearSelection();
     regionSelection = null;
     detail.clear();
     canvasScope.input.contacts.last = p;
@@ -255,14 +250,21 @@ mixin StudyInteraction on EditingBase {
   }
 
   @override
-  void clearSelection() => update(() {
+  void clearSelection() {
+    resetSelection();
+    refreshSelection();
+  }
+
+  @override
+  void resetSelection() {
     selectionReady = false;
     selectionBounds = null;
     regionSelection = null;
+    selectionPolygon = [];
     selection.clear();
     detail.clear();
     canvasScope.input.cursor.value++;
-  });
+  }
 
   @override
   bool get hasSelectedImage => document!.cards.any(

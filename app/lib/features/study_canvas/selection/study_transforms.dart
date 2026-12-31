@@ -66,11 +66,11 @@ mixin StudyTransforms on EditingBase {
   void refreshSelection() {
     // Region controls can dock below the workspace and resize it. Direct
     // manipulation in Select changes only placements and selection chrome.
-    if (canvasScope.tools.activeTool != StudyTool.select || selectionReady || selectionToolbarDocked) {
+    if (shouldDockSelection != selectionToolbarDocked) {
       update(() {});
       return;
     }
-    canvasScope.viewport.visibility.revision.value++;
+    if (selectionTransform.drag != null) canvasScope.viewport.visibility.revision.value++;
     selectionTransform.controls.value++;
     measureSelectionControls();
   }
@@ -104,7 +104,7 @@ mixin StudyTransforms on EditingBase {
     } else {
       selectionBounds = boundsOfSelection();
     }
-    canvasScope.scene.invalidateScene();
+    canvasScope.viewport.visibility.revision.value++;
     canvasScope.input.cursor.value++;
     selectionTransform.rotationLabel = null;
     if (mounted) refreshSelection();
@@ -149,7 +149,8 @@ mixin StudyTransforms on EditingBase {
     selectionTransform.angleSnap = StudyAngleSnap();
     selectionTransform.rotatePivot = corner == null ? pivot : null;
     canvasScope.repository.persistence.cancelSave();
-    update(() {});
+    canvasScope.viewport.visibility.revision.value++;
+    refreshSelection();
   }
 
   void _moveGrip(PointerMoveEvent e) {

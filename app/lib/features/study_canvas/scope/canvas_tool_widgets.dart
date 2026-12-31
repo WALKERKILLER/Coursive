@@ -51,11 +51,19 @@ const penPalette = [
   0xffcbd4e4,
 ];
 
+bool get mobileCanvas => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+Clip get canvasOverlayClip => mobileCanvas ? Clip.hardEdge : Clip.antiAlias;
+OutlinedBorder canvasShape(double radius, {BorderSide side = BorderSide.none}) => mobileCanvas
+    ? RoundedRectangleBorder(borderRadius: Corners.all(radius), side: side)
+    : RoundedSuperellipseBorder(borderRadius: Corners.all(radius), side: side);
+
 Map<int, String> get paperColors => {
-  0xffffffff: l10n.canvasPaperWhite,
+  0xffffffff: l10n.commonFollowTheme,
+  0xfffdfdfb: l10n.canvasPaperWhite,
   0xfffff6dd: l10n.canvasPaperWarm,
   0xffeef5e8: l10n.canvasPaperGreen,
   0xffeef0f4: l10n.canvasPaperGrey,
+  0xff191c20: l10n.themeDark,
 };
 
 class CanvasBrushPreview extends CustomPainter {

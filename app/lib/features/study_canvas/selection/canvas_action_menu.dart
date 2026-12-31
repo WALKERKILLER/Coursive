@@ -12,6 +12,7 @@ import '../camera/canvas_snap.dart';
 import '../model/study_card.dart';
 import '../model/study_document.dart';
 import '../model/study_geometry.dart';
+import '../readers/reference_picker.dart';
 import '../scope/canvas_config.dart';
 import '../scope/canvas_ports.dart';
 import '../scope/canvas_tool_widgets.dart';
@@ -65,7 +66,12 @@ class BatchUndoPill extends StatelessWidget {
 
 List<Widget> primaryCanvasActions(CanvasScope scope, {StudyCard? directCard, double reserved = 0}) {
   final r = canvasActions(scope);
-  final items = CanvasActionRegistry.primary(r.actions, scope.viewport.size.width - Space.xl - reserved);
+  final expected = r.selection;
+  final refCard = directCard ?? (expected.single ? r.document.cardById(expected.ids.single) : null);
+  final showRef = refCard != null && !refCard.derivedAsideCard && !refCard.isSection && scope.edits.textCard == null;
+  final ms = scope.media.localVideoTimes[refCard?.id] ?? (refCard?.type == 'lecture' ? scope.widget.playheadMs : 0);
+  final width = scope.viewport.size.width - Space.xl - reserved - (showRef ? 44 : 0);
+  final items = CanvasActionRegistry.primary(r.actions, width);
   return [
     for (final action in items)
       if (action.id == 'canvas/snapshot')
@@ -77,8 +83,19 @@ List<Widget> primaryCanvasActions(CanvasScope scope, {StudyCard? directCard, dou
           label: action.id == 'canvas/ask' ? l10n.studyAskAI : null,
           tooltip: action.label,
           color: action.id == 'canvas/delete' ? scope.chrome.danger : null,
-          onPressed: () => unawaited(r.execute(action.id)),
+          onPressed: () {
+            if (!identical(scope.document, r.document) ||
+                expected.tool != scope.tools.activeTool ||
+                expected.region != scope.edits.regionSelection ||
+                !setEquals(expected.ids, scope.edits.selection) ||
+                !setEquals(expected.strokes, scope.edits.detail.strokeIds)) {
+              if (scope.mounted) scope.toast(l10n.studySelectionChanged);
+              return;
+            }
+            unawaited(canvasActions(scope).execute(action.id));
+          },
         ),
+    if (showRef) ReferenceHandle(cardLink(scope.widget.canvasId, refCard, region: expected.region, ms: ms)),
     Builder(
       builder: (anchor) {
         void more() => openCanvasMenu(scope, anchor: anchor);
@@ -99,7 +116,7 @@ List<Widget> primaryCanvasActions(CanvasScope scope, {StudyCard? directCard, dou
 
 void selectCanvasCard(CanvasScope scope, StudyCard card) {
   final e = scope.edits;
-  e.clearSelection();
+  e.resetSelection();
   e.selection.add(card.id);
   e.refreshSelection();
 }
@@ -120,7 +137,7 @@ Future<void> openCanvasMenu(CanvasScope scope, {BuildContext? anchor, Offset? at
     color: canvasMenuFill(scope.context),
     shape: canvasMenuShape(scope.context),
     elevation: 0,
-    clipBehavior: Clip.antiAlias,
+    clipBehavior: canvasOverlayClip,
     constraints: const BoxConstraints(minWidth: 240, maxWidth: 320),
     position: RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size),
     items: [
@@ -144,10 +161,8 @@ Future<void> openCanvasMenu(CanvasScope scope, {BuildContext? anchor, Offset? at
 Color canvasMenuFill(BuildContext context) =>
     Color.alphaBlend(GlassSurface.fillOf(context, depth: GlassDepth.float), Theme.of(context).colorScheme.surface);
 
-ShapeBorder canvasMenuShape(BuildContext context) => RoundedSuperellipseBorder(
-  borderRadius: Corners.all(Corners.lg),
-  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-);
+ShapeBorder canvasMenuShape(BuildContext context) =>
+    canvasShape(Corners.lg, side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant));
 
 /// Context and overflow menus use the same shortcut and availability labels.
 PopupMenuItem<String> canvasMenuItem(BuildContext context, CanvasAction action, {Key? key}) {
@@ -226,7 +241,7 @@ mixin StudySelectionOverlay on EditingBase {
       if (!listEquals(obstacles, selectionObstacles)) {
         selectionObstacles = obstacles;
         if (selectionReady) {
-          update(() {});
+          refreshSelection();
         } else {
           selectionTransform.controls.value++;
         }
