@@ -37,25 +37,32 @@ func OpenFile(root *os.Root, name string) (*os.File, error) {
 	return openRegular(dir, path.Base(name))
 }
 
-// openRegular refuses a link and a file replaced while it was being opened.
+// openRegular refuses a link and anything else that is not a file. Another
+// device or writer may publish a new version between the two looks. That is
+// ordinary, so look again; a name that never settles is refused.
 func openRegular(dir *os.Root, base string) (*os.File, error) {
-	before, err := dir.Lstat(base)
-	if err != nil {
-		return nil, err
-	}
-	if !before.Mode().IsRegular() {
-		return nil, fs.ErrInvalid
-	}
-	f, err := dir.Open(base)
-	if err != nil {
-		return nil, err
-	}
-	after, err := f.Stat()
-	if err != nil || !os.SameFile(before, after) {
+	for range 100 {
+		before, err := dir.Lstat(base)
+		if err != nil {
+			return nil, err
+		}
+		if !before.Mode().IsRegular() {
+			return nil, fs.ErrInvalid
+		}
+		f, err := dir.Open(base)
+		if err != nil {
+			return nil, err
+		}
+		after, err := f.Stat()
+		if err == nil && os.SameFile(before, after) {
+			return f, nil
+		}
 		f.Close()
-		return nil, fs.ErrInvalid
+		if err != nil {
+			return nil, err
+		}
 	}
-	return f, nil
+	return nil, fs.ErrInvalid
 }
 
 func Digest(ctx context.Context, root *os.Root, name string) (string, int64, error) {
