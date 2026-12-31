@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+// Use the version gpt_markdown brings. As a direct dependency, Flutter 3.50 and
+// later would generate this app's localizations for material_ui widgets, and
+// Flutter's own widgets would have no Chinese strings.
+// ignore: depend_on_referenced_packages
 import 'package:material_ui/material_ui.dart' as ui;
 
 /// The Markdown package draws with `material_ui`, whose [ui.Theme] is a
