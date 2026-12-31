@@ -56,6 +56,16 @@ You need a server with a public address, Docker, and a domain that points to it.
 
 Without Docker, build `./cmd/coursive-cloud` in `daemon`, set `COURSIVE_RELAY_KEY` and run `coursive-cloud relay`. It listens on `127.0.0.1:8787`. Put a proxy with HTTPS and WebSocket support in front of it. Coursive accepts only `https://` addresses.
 
+## In Coursive
+
+Do this on the computer that your other devices connect to. They need no setup of their own.
+
+1. Open 设置 → 数据与同步 → 我的设备 and choose 使用中继 under 不在同一网络时.
+2. Enter the relay's address and key. Coursive connects before it saves them.
+3. Add a new device with a QR code as usual. It can be on any network.
+
+A device that you paired earlier learns of the relay the next time it connects on the same network. The same applies after you change the relay's address. Devices still connect directly when they can, and use the relay otherwise. The device's entry on that page says when a relay is in use.
+
 ## What the relay's operator can see
 
 The operator sees when your devices connect, from which addresses and how much they send. Names, files and notes are encrypted between your devices. The [protocol](../reference/relay-protocol.md) has the details.
