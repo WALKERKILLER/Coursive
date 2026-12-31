@@ -17,7 +17,7 @@ func respond(w http.ResponseWriter, code int, v any) {
 }
 
 func (h *DaemonHost) snapshot() map[string]any {
-	m := map[string]any{"version": server.Version, "library": h.root}
+	m := map[string]any{"version": server.Version, "library": h.location()}
 	if g, done := h.slot.Acquire(); g != nil {
 		defer done()
 		m = g.server.HealthSnapshot()
@@ -35,6 +35,11 @@ func (h *DaemonHost) handler() http.Handler {
 	controls.HandleFunc("POST /api/upgrade/start", h.action)
 	controls.HandleFunc("POST /api/upgrade/{id}/quiesced", h.confirm)
 	controls.HandleFunc("POST /api/upgrade/cleanup", h.action)
+	controls.HandleFunc("GET /api/upgrade/location", h.showLocation)
+	controls.HandleFunc("POST /api/upgrade/location", h.changeLocation)
+	controls.HandleFunc("POST /api/upgrade/location/check", h.changeLocation)
+	controls.HandleFunc("POST /api/upgrade/location/retry", h.changeLocation)
+	controls.HandleFunc("DELETE /api/upgrade/location/previous", h.showLocation)
 	owner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if tok == "" && r.Method == "GET" {
@@ -89,7 +94,7 @@ func (h *DaemonHost) action(w http.ResponseWriter, r *http.Request) {
 	fail := func(e error) { respond(w, 409, map[string]string{"error": e.Error()}) }
 	switch r.URL.Path {
 	case "/api/upgrade/preflight":
-		report, err := upgrade.Preflight(r.Context(), req.Source, h.root)
+		report, err := upgrade.Preflight(r.Context(), req.Source, h.location())
 		if err != nil {
 			fail(err)
 			return
@@ -112,7 +117,7 @@ func (h *DaemonHost) action(w http.ResponseWriter, r *http.Request) {
 		}
 		h.state.State = "cleaning"
 		h.mu.Unlock()
-		err := upgrade.Cleanup(r.Context(), h.root, s.LibraryID)
+		err := upgrade.Cleanup(r.Context(), h.location(), s.LibraryID)
 		h.set("upgrade", func(s *Status) {
 			s.State = "active"
 			if err == nil {
@@ -126,4 +131,48 @@ func (h *DaemonHost) action(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(w, 200, h.status())
 	}
+}
+
+func (h *DaemonHost) showLocation(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		if err := h.forgetPrevious(r.Context()); err != nil {
+			respond(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+	}
+	place, err := h.place(r.Context())
+	if err != nil {
+		respond(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	respond(w, 200, place)
+}
+
+func (h *DaemonHost) changeLocation(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Folder string `json:"folder"`
+		// Default leaves a missing folder for the default one.
+		Default bool `json:"default"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil {
+		respond(w, 400, map[string]string{"error": "invalid input"})
+		return
+	}
+	var out any
+	var err error
+	code := 202
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/check"):
+		out, err = h.planMove(r.Context(), req.Folder)
+		code = 200
+	case strings.HasSuffix(r.URL.Path, "/retry"):
+		out, err = h.reopen(req.Default)
+	default:
+		out, err = h.beginMove(r.Context(), req.Folder)
+	}
+	if err != nil {
+		respond(w, 409, map[string]string{"error": err.Error()})
+		return
+	}
+	respond(w, code, out)
 }

@@ -12443,4 +12443,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageRecordings => 'Recordings outside the library';
+
+  @override
+  String get libraryMoveAction => 'Move to another folder';
+
+  @override
+  String get libraryMovePick => 'Choose where to put the library';
+
+  @override
+  String get libraryMoveConfirmTitle => 'Move the library?';
+
+  @override
+  String libraryMoveTo(String path) {
+    return 'New location: $path';
+  }
+
+  @override
+  String libraryMoveSame(String size) {
+    return 'The library moves there directly. It is $size.';
+  }
+
+  @override
+  String libraryMoveCopy(String size, String free) {
+    return '$size will be copied. The target disk has $free free. You can keep working while it copies. The original folder stays until you delete it.';
+  }
+
+  @override
+  String get libraryMoveCloud => 'Do not choose a folder that a cloud drive syncs. That can damage the library.';
+
+  @override
+  String get libraryMoveStart => 'Move';
+
+  @override
+  String libraryMoveCopying(String done, String total) {
+    return 'Copying $done of $total. You can keep working.';
+  }
+
+  @override
+  String get libraryMoveTitle => 'Moving the library';
+
+  @override
+  String get libraryMoveHint => 'Keep Coursive open. It continues when the move is done.';
+
+  @override
+  String get libraryMoveStageCopy => 'Copying the latest changes';
+
+  @override
+  String get libraryMoveStageVerify => 'Checking files';
+
+  @override
+  String get libraryMoveFailed => 'The move did not finish. The library is still in its original folder.';
+
+  @override
+  String libraryMovePrevious(String path) {
+    return 'The original folder was kept: $path. Delete it yourself once you have checked your files.';
+  }
+
+  @override
+  String get libraryMoveForget => 'Dismiss';
+
+  @override
+  String get libraryLocationFixed => 'On this device the library stays inside the app and cannot be moved.';
+
+  @override
+  String get libraryMissingTitle => 'The library is missing';
+
+  @override
+  String libraryMissingBody(String path) {
+    return 'The library should be at $path. Connect its disk, then try again.';
+  }
+
+  @override
+  String get libraryMissingDefault => 'Use the default folder';
+
+  @override
+  String get libraryMissingDefaultBody =>
+      'Coursive opens the library in the default folder, or creates an empty one there. The missing library is not changed.';
 }

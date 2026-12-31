@@ -1,7 +1,7 @@
 # Storage locations
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: maintainer, feature request of 2026-12-30; the detailed contract was written from that request and not reviewed line by line
 
 ## Intent
@@ -26,13 +26,13 @@ Non-goals: moving recordings that are already in the library, storing the librar
 
 ### Library folder
 
-- On computers the learner can move the library to another folder. Coursive uses a folder named `Coursive` inside the chosen one. It must be absent or empty, and separate from the current library, the private data folder, the sync folder and the recording folder.
+- On computers the learner can move the library to another folder. Coursive uses a folder named `Coursive` inside the chosen one. It must be absent or empty, and separate from the current library, the private data folder, the sync folder and the recording folder. The backup of an old library version must be cleaned first, because it lies next to the library.
 - Before anything changes, the target must pass a real test: create, sync, rename without replacing, a database in write-ahead mode, and enough free space.
 - The app saves its open work first, as for other library switches. A client that cannot save cancels the move.
 - On the same volume the folder is renamed. On another volume files are copied while the library stays usable. Coursive then pauses, copies what changed, compares the number and size of files, and switches. The old folder stays where it is. The interface shows it and never deletes it.
 - The switch is one write of `config.json`. A failure before it, or a library that does not open after it, returns to the old folder. After a crash the next start opens the old folder if the switch was not written, and removes only a copy that Coursive marked as unfinished.
-- If a chosen library folder is missing at start, Coursive shows its path and a retry. It does not create an empty library there.
-- `GET /api/locations/library` returns `folder`, `fixed` and the kept `previous` folder. `POST /api/locations/library` with `check` returns the target, whether it is on the same volume, and the needed and free bytes. Without `check` it starts the move and answers 202; progress uses the existing library events. `DELETE /api/locations/library/previous` forgets the old folder's entry and deletes nothing.
+- If a chosen library folder is missing at start, Coursive shows its path and a retry. It does not create an empty library there. The learner can also return to the default folder, after a warning that the missing library stays where it is.
+- The routes stay available while the library is closed, so they belong to the existing library switch group. `GET /api/upgrade/location` returns `folder`, `fixed`, `missing` and the kept `previous` folder. `POST /api/upgrade/location/check` returns the target, whether it is on the same volume, and the needed and free bytes. `POST /api/upgrade/location` starts the move and answers 202; progress uses the existing library events. `POST /api/upgrade/location/retry` opens a library that was missing, or the default folder with `default`. `DELETE /api/upgrade/location/previous` forgets the old folder's entry and deletes nothing.
 - A library given on the command line cannot be moved. Android and iPadOS keep the library in the app's private storage, because its database needs file locking that shared storage and memory cards do not reliably offer.
 
 ### Access
@@ -60,4 +60,4 @@ Both settings belong to the learner. The assistant and external clients cannot c
 
 The recording folder is implemented. [Daemon tests](../../daemon/internal/library/recording_folder_test.go) cover downloads, resume, an absent drive, a changed folder and files that belong to the learner. [Route tests](../../daemon/internal/server/locations_test.go) cover refusals and range requests. [Settings tests](../../app/test/recording_folder_test.dart) cover computers and Android volumes. Writing to a real memory card has not been tested on a device.
 
-The library move is pending.
+The library move is implemented. [Daemon tests](../../daemon/internal/bootstrap/move_test.go) cover rename and copy, edits during the copy, a client that cannot save, a new folder that does not open, interrupted moves, a missing folder and refusals. [Settings tests](../../app/test/library_location_test.dart) cover the choice, progress and the missing folder. A daemon on Linux also moved a 700 MB library between two file systems, was killed during the copy and opened the original library. The same tests [run on Windows and macOS](../../.github/workflows/library-sync-platforms.yml), except for a real second drive.

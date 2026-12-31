@@ -98,6 +98,20 @@ class Api {
     await post('/api/upgrade/${Uri.encodeComponent(id)}/quiesced', {'ready': ready});
   }
 
+  Future<Map<String, dynamic>> libraryLocation() async =>
+      (await get('/api/upgrade/location') as Map).cast<String, dynamic>();
+
+  /// Tests a folder and says what a move there needs. It changes nothing.
+  Future<Map<String, dynamic>> checkLibraryMove(String folder) async =>
+      (await post('/api/upgrade/location/check', {'folder': folder}, const Duration(minutes: 5)) as Map)
+          .cast<String, dynamic>();
+  Future<Map> moveLibrary(String folder) async =>
+      await post('/api/upgrade/location', {'folder': folder}, const Duration(minutes: 5)) as Map;
+  Future<Map> retryMissingLibrary({bool useDefault = false}) async =>
+      await post('/api/upgrade/location/retry', {'default': useDefault}) as Map;
+  Future<Map<String, dynamic>> forgetPreviousLibrary() async =>
+      (await delete('/api/upgrade/location/previous') as Map).cast<String, dynamic>();
+
   Future<void> cleanupLibraryBackup() async {
     await post('/api/upgrade/cleanup', {
       'confirm': true,
