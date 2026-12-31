@@ -12,6 +12,7 @@ import '../core/open_path.dart';
 import '../core/study_reference.dart';
 import '../core/markdown_time.dart';
 export '../core/markdown_time.dart' show coursiveMarkdownBodyStart, prepareMarkdown;
+import '../theme/markdown_theme.dart';
 import '../theme/tokens.dart';
 import 'states.dart';
 import 'ui_fabric/fabric_context.dart';
@@ -332,6 +333,7 @@ class CoursiveMarkdown extends StatelessWidget {
       markdown,
       style: component ? (style ?? const TextStyle()).merge(DefaultTextStyle.of(context).style).merge(override) : style,
       useDollarSignsForLatex: true,
+      latexWorkaround: (tex) => mathOnSurface(tex, cs),
       isStreaming: isStreaming && !inline,
       animation: animation,
       codeBuilder: codeBuilder,
@@ -455,24 +457,20 @@ class CoursiveMarkdown extends StatelessWidget {
         return _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage);
       },
     );
-    if (documentBuilder != null && !component && raw == this.data) return documentBuilder!(context, md);
-    if (!compactHeadings) return md;
-    final theme = Theme.of(context);
-    final tt = theme.textTheme;
-    return Theme(
-      data: theme.copyWith(
-        textTheme: tt.copyWith(
-          headlineLarge: tt.headlineLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.35),
-          headlineMedium: tt.headlineMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
-          headlineSmall: tt.headlineSmall?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.35),
-          titleLarge: tt.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
-          titleMedium: tt.titleMedium?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35),
-        ),
-      ),
-      child: md,
-    );
+    final document = documentBuilder != null && !component && raw == this.data
+        ? Builder(builder: (context) => documentBuilder!(context, md))
+        : md;
+    return MarkdownTheme(headings: compactHeadings ? _compactHeadings : null, child: document);
   }
 }
+
+TextTheme _compactHeadings(TextTheme tt) => tt.copyWith(
+  headlineLarge: tt.headlineLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.35),
+  headlineMedium: tt.headlineMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+  headlineSmall: tt.headlineSmall?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.35),
+  titleLarge: tt.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
+  titleMedium: tt.titleMedium?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35),
+);
 
 /// Turns an image reference from Markdown into a fetchable URL.
 String resolveImageUrl(BuildContext context, String url, String baseDir) {

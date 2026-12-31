@@ -12,6 +12,7 @@ import '../../core/mobile_platform.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/stylus_contact.dart';
 import '../../l10n/l10n.dart';
+import '../../theme/markdown_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/md_reader.dart' show MdReaderController;
 import '../../widgets/states.dart';
@@ -267,104 +268,110 @@ class MaterialReaderController extends MaterialReaderBase
         source: source,
         buildPage: readingPage,
       );
-      final markdownTheme = GptMarkdownTheme.of(context);
-      final tableStyle = markdownTheme.styleSheet.table ?? const TableStyle();
-      return GptMarkdownTheme(
-        gptThemeData: markdownTheme.copyWith(
-          styleSheet: markdownTheme.styleSheet.copyWith(table: tableStyle.copyWith(overflow: TableOverflow.wrap)),
-        ),
-        key: documentReaders.putIfAbsent(card.id, GlobalKey.new),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 800;
-            if (aside != null &&
-                (_positionedReaderAside != aside.id || (_readerFollowingPassage && _readerWideLayout != wide))) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _readerFollowingPassage && readerHostsAside(aside)) {
-                  unawaited(_returnToReaderPassage(card, aside, automatic: true));
-                }
-              });
-            }
-            _positionedReaderAside = aside?.id;
-            _readerWideLayout = wide;
-            final cs = Theme.of(context).colorScheme;
-            return Flex(
-              direction: wide ? Axis.horizontal : Axis.vertical,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: NotificationListener<UserScrollNotification>(
-                    onNotification: (event) {
-                      if (event.direction != ScrollDirection.idle) _readerFollowingPassage = false;
-                      return false;
-                    },
-                    child: page,
-                  ),
-                ),
-                if (aside != null)
-                  ConstrainedBox(
-                    constraints: wide
-                        ? BoxConstraints.tightFor(width: (constraints.maxWidth * .32).clamp(280.0, 420.0))
-                        : BoxConstraints(maxHeight: constraints.maxHeight * .48),
-                    child: Material(
-                      color: cs.surfaceContainerLow,
-                      shape: wide
-                          ? Border(left: BorderSide(color: cs.outlineVariant))
-                          : Border(top: BorderSide(color: cs.outlineVariant)),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              const SizedBox(width: Space.md),
-                              Expanded(
-                                child: Text(
-                                  canvasScope.scene.cardHeader(aside),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                              if (_readerPassageAnchor(card, aside) != null)
-                                Tooltip(
-                                  message: l10n.studyBackToPassage,
-                                  excludeFromSemantics: true,
-                                  child: TextButton.icon(
-                                    onPressed: () {
-                                      _readerFollowingPassage = true;
-                                      unawaited(_returnToReaderPassage(card, aside));
-                                    },
-                                    icon: const Icon(Icons.reply, size: 18),
-                                    label: Text(l10n.studyBackToPassage),
-                                  ),
-                                ),
-                              if (aside.passageNote &&
-                                  document!.editable(aside.layer) &&
-                                  canvasScope.edits.editingPassage != aside.id)
-                                IconButton(
-                                  tooltip: l10n.studyEditAnnotation,
-                                  style: canvasToolFeedback(context),
-                                  onPressed: () => update(() => canvasScope.edits.editingPassage = aside.id),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                              IconButton(
-                                tooltip: l10n.commonCollapse,
-                                style: canvasToolFeedback(context),
-                                onPressed: () => update(dismissReaderAside),
-                                icon: Icon(wide ? Icons.chevron_right : Icons.expand_more),
-                              ),
-                            ],
-                          ),
-                          Flexible(
-                            child: aside.passageAside
-                                ? _passageConversation(aside)
-                                : _textReadingBody(aside, sidebar: true),
-                          ),
-                        ],
+      return MarkdownTheme(
+        child: Builder(
+          builder: (context) {
+            final markdownTheme = GptMarkdownTheme.of(context);
+            final tableStyle = markdownTheme.styleSheet.table ?? const TableStyle();
+            return GptMarkdownTheme(
+              gptThemeData: markdownTheme.copyWith(
+                styleSheet: markdownTheme.styleSheet.copyWith(table: tableStyle.copyWith(overflow: TableOverflow.wrap)),
+              ),
+              key: documentReaders.putIfAbsent(card.id, GlobalKey.new),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 800;
+                  if (aside != null &&
+                      (_positionedReaderAside != aside.id || (_readerFollowingPassage && _readerWideLayout != wide))) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && _readerFollowingPassage && readerHostsAside(aside)) {
+                        unawaited(_returnToReaderPassage(card, aside, automatic: true));
+                      }
+                    });
+                  }
+                  _positionedReaderAside = aside?.id;
+                  _readerWideLayout = wide;
+                  final cs = Theme.of(context).colorScheme;
+                  return Flex(
+                    direction: wide ? Axis.horizontal : Axis.vertical,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: NotificationListener<UserScrollNotification>(
+                          onNotification: (event) {
+                            if (event.direction != ScrollDirection.idle) _readerFollowingPassage = false;
+                            return false;
+                          },
+                          child: page,
+                        ),
                       ),
-                    ),
-                  ),
-              ],
+                      if (aside != null)
+                        ConstrainedBox(
+                          constraints: wide
+                              ? BoxConstraints.tightFor(width: (constraints.maxWidth * .32).clamp(280.0, 420.0))
+                              : BoxConstraints(maxHeight: constraints.maxHeight * .48),
+                          child: Material(
+                            color: cs.surfaceContainerLow,
+                            shape: wide
+                                ? Border(left: BorderSide(color: cs.outlineVariant))
+                                : Border(top: BorderSide(color: cs.outlineVariant)),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    const SizedBox(width: Space.md),
+                                    Expanded(
+                                      child: Text(
+                                        canvasScope.scene.cardHeader(aside),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.titleSmall,
+                                      ),
+                                    ),
+                                    if (_readerPassageAnchor(card, aside) != null)
+                                      Tooltip(
+                                        message: l10n.studyBackToPassage,
+                                        excludeFromSemantics: true,
+                                        child: TextButton.icon(
+                                          onPressed: () {
+                                            _readerFollowingPassage = true;
+                                            unawaited(_returnToReaderPassage(card, aside));
+                                          },
+                                          icon: const Icon(Icons.reply, size: 18),
+                                          label: Text(l10n.studyBackToPassage),
+                                        ),
+                                      ),
+                                    if (aside.passageNote &&
+                                        document!.editable(aside.layer) &&
+                                        canvasScope.edits.editingPassage != aside.id)
+                                      IconButton(
+                                        tooltip: l10n.studyEditAnnotation,
+                                        style: canvasToolFeedback(context),
+                                        onPressed: () => update(() => canvasScope.edits.editingPassage = aside.id),
+                                        icon: const Icon(Icons.edit_outlined),
+                                      ),
+                                    IconButton(
+                                      tooltip: l10n.commonCollapse,
+                                      style: canvasToolFeedback(context),
+                                      onPressed: () => update(dismissReaderAside),
+                                      icon: Icon(wide ? Icons.chevron_right : Icons.expand_more),
+                                    ),
+                                  ],
+                                ),
+                                Flexible(
+                                  child: aside.passageAside
+                                      ? _passageConversation(aside)
+                                      : _textReadingBody(aside, sidebar: true),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             );
           },
         ),

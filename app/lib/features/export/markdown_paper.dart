@@ -25,6 +25,15 @@ class _Capture extends SingleChildRenderObjectWidget {
 /// independent of the current scroll offset and the device screen resolution.
 Future<PaperLayout> renderPaper(BuildContext context, StudyCard card) async {
   final key = GlobalKey();
+  final theme = Theme.of(context);
+  const ink = Color(0xff172333);
+  // The exported page is always light.
+  final paper = theme.brightness == Brightness.light
+      ? theme
+      : ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: theme.colorScheme.primary),
+          textTheme: theme.textTheme.apply(bodyColor: ink, displayColor: ink),
+        );
   final entry = OverlayEntry(
     builder: (_) => Positioned(
       left: -10000,
@@ -34,15 +43,18 @@ Future<PaperLayout> renderPaper(BuildContext context, StudyCard card) async {
         child: ExcludeSemantics(
           child: _Capture(
             key: key,
-            child: Material(
-              color: const Color(0xfffbfcfe),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: CoursiveMarkdown(
-                  card.text,
-                  allowRemoteImages: false,
-                  onRef: (_) {},
-                  style: const TextStyle(fontSize: 16, height: 1.55, color: Color(0xff172333)),
+            child: Theme(
+              data: paper,
+              child: Material(
+                color: const Color(0xfffbfcfe),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: CoursiveMarkdown(
+                    card.text,
+                    allowRemoteImages: false,
+                    onRef: (_) {},
+                    style: const TextStyle(fontSize: 16, height: 1.55, color: ink),
+                  ),
                 ),
               ),
             ),

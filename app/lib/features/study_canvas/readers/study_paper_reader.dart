@@ -348,6 +348,7 @@ class _PaperSegmentsState extends State<_PaperSegments> {
             config: GptMarkdownConfig(
               style: m.style,
               styleSheet: m.styleSheet,
+              latexWorkaround: m.latexWorkaround,
               inlineLatexBuilder: m.inlineLatexBuilder,
               codeBuilder: m.codeBuilder,
               onLinkTap: m.onLinkTap,
