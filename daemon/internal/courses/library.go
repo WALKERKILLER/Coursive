@@ -249,7 +249,14 @@ func (l *Service) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 		return l.removeTranscript(ctx, lectureID)
 	case "courseware", "parse":
 		return l.removeCourseware(ctx, lectureID, "", kind == "parse")
-	case "video", "slides":
+	case "video":
+		outside, err := l.removeRecording(ctx, lectureID)
+		if err != nil {
+			return outside, err
+		}
+		freed, err := l.removeLectureMedia(ctx, lectureID, kind)
+		return outside + freed, err
+	case "slides":
 		return l.removeLectureMedia(ctx, lectureID, kind)
 	default:
 		return 0, canvas.ErrStudyInvalid

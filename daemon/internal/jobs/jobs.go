@@ -833,6 +833,10 @@ func (m *Manager) localVideo(ctx context.Context, lectureID string) string {
 			return standard
 		}
 	}
+	if f, r, err := m.Lib.OpenRecording(ctx, lectureID); err == nil {
+		f.Close()
+		return r.Path
+	}
 	return ""
 }
 

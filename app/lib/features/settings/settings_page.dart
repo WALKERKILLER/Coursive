@@ -18,6 +18,7 @@ import 'desk_trust_page.dart';
 import 'diagnostics.dart';
 import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
+import 'recording_folder.dart';
 import 'settings_common.dart';
 import 'settings_focus.dart';
 import 'watch_settings.dart';
@@ -78,7 +79,8 @@ final _categories = [
     l10n.settingsConnectionsKeyword,
     l10n.settingsVideoParallel,
     l10n.settingsRateLimit,
-    l10n.settingsStream, //
+    l10n.settingsStream,
+    l10n.recordingFolderTitle, //
     l10n.assetAsr,
     l10n.settingsAsrChannels,
     l10n.settingsLocalModels,
@@ -554,6 +556,8 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         Text(l10n.settingsStreamHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: Space.md),
+        RecordingFolderTile(volumes: deviceVolumes),
       ],
     );
   }

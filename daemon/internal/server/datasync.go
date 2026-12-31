@@ -361,6 +361,8 @@ type storageReport struct {
 	Models    int64            `json:"models"`
 	Assistant int64            `json:"assistant"`
 	Runtime   int64            `json:"runtime"`
+	// Recordings kept outside the library on this device.
+	Recordings int64 `json:"recordings"`
 }
 
 func dirSize(root string) int64 {
@@ -476,6 +478,9 @@ func (s *Server) storage(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if s.Runtime != nil {
 		rep.Runtime = dirSize(s.Runtime.Dir)
+	}
+	if _, rep.Recordings, err = s.St.RecordingTotals(r.Context()); err != nil {
+		return nil, err
 	}
 	return rep, nil
 }

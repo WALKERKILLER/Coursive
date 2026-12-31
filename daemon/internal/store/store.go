@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -117,9 +118,12 @@ func (s *Store) UpsertCourse(ctx context.Context, c Course) error {
 	return tx.Commit()
 }
 
+// held is true for a lecture with local files, in the library or outside it.
+const held = `(EXISTS(SELECT 1 FROM assets a WHERE a.lecture_id=l.id) OR EXISTS(SELECT 1 FROM device.recordings r WHERE r.lecture_id=l.id AND r.size>0))`
+
 const courseCols = `c.description,c.id,c.source,c.url,c.title,c.teacher,c.teachers_json,c.college,c.term,c.thumb,c.start_at,c.end_at,CASE WHEN c.id LIKE 'local-%' THEN (SELECT COUNT(*) FROM lectures WHERE course_id=c.id) ELSE c.lecture_total END,c.progress,
  c.last_sub_id,c.last_learn_at,c.pinned,c.hidden,c.alias,c.color,c.dir,c.synced_at,
- (SELECT COUNT(DISTINCT a.lecture_id) FROM assets a JOIN lectures l ON l.id=a.lecture_id WHERE l.course_id=c.id)`
+ (SELECT COUNT(*) FROM lectures l WHERE l.course_id=c.id AND ` + held + `)`
 
 func scanCourse(sc interface{ Scan(...any) error }) (Course, error) {
 	var c Course
@@ -261,16 +265,21 @@ func (s *Store) SetLectureDir(ctx context.Context, id, dir string) error {
 const lectureCols = `l.sort_order,l.id,l.course_id,l.title,l.date,l.begin_at,l.end_at,l.lecturer,l.room,l.has_playback,l.url,l.duration_s,l.thumb,l.dir,
  COALESCE((SELECT group_concat(DISTINCT kind) FROM assets a WHERE a.lecture_id=l.id),''),
  COALESCE((SELECT position_ms FROM playback p WHERE p.lecture_id=l.id),0),
- (SELECT COUNT(*) FROM segments g WHERE g.lecture_id=l.id)`
+ (SELECT COUNT(*) FROM segments g WHERE g.lecture_id=l.id),
+ EXISTS(SELECT 1 FROM device.recordings r WHERE r.lecture_id=l.id AND r.size>0)`
 
 func scanLecture(sc interface{ Scan(...any) error }) (Lecture, error) {
 	var l Lecture
 	var kinds string
+	var recording bool
 	err := sc.Scan(&l.Order, &l.ID, &l.CourseID, &l.Title, &l.Date, &l.BeginAt, &l.EndAt, &l.Lecturer, &l.Room, &l.HasPlayback,
-		&l.URL, &l.DurationS, &l.Thumb, &l.Dir, &kinds, &l.PositionMs, &l.Segments)
+		&l.URL, &l.DurationS, &l.Thumb, &l.Dir, &kinds, &l.PositionMs, &l.Segments, &recording)
 	l.Assets = []string{}
 	if kinds != "" {
 		l.Assets = strings.Split(kinds, ",")
+	}
+	if recording && !slices.Contains(l.Assets, "video") {
+		l.Assets = append(l.Assets, "video")
 	}
 	return l, err
 }
@@ -381,11 +390,12 @@ type LocalItem struct {
 	CreatedAt   int64  `json:"created_at"`
 }
 
-// LocalItems groups assets by lecture and kind, newest first.
+// LocalItems groups local files by lecture and kind, newest first.
 func (s *Store) LocalItems(ctx context.Context) ([]LocalItem, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT a.lecture_id, l.course_id, COALESCE(NULLIF(c.alias,''), c.title, ''), l.title, l.date,
  a.kind, SUM(a.bytes), COUNT(*), MAX(a.created_at)
- FROM assets a JOIN lectures l ON l.id=a.lecture_id LEFT JOIN courses c ON c.id=l.course_id
+ FROM (SELECT lecture_id,kind,bytes,created_at FROM assets UNION ALL SELECT lecture_id,'video',size,modified FROM device.recordings WHERE size>0) a
+ JOIN lectures l ON l.id=a.lecture_id LEFT JOIN courses c ON c.id=l.course_id
  GROUP BY a.lecture_id, a.kind ORDER BY MAX(a.created_at) DESC`)
 	if err != nil {
 		return nil, err
@@ -781,7 +791,7 @@ type Stats struct {
 func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	var st Stats
 	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM courses),(SELECT COUNT(*) FROM lectures),
- (SELECT COUNT(DISTINCT lecture_id) FROM assets),(SELECT COALESCE(SUM(bytes),0) FROM assets),
+ (SELECT COUNT(*) FROM lectures l WHERE `+held+`),(SELECT COALESCE(SUM(bytes),0) FROM assets),
  (SELECT COUNT(*) FROM segments),(SELECT COUNT(*) FROM notes)`).Scan(&st.Courses, &st.Lectures, &st.Local, &st.Bytes, &st.Segments, &st.Notes)
 	return st, err
 }

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -159,6 +160,16 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 					c.Path = media(rel, func() (io.ReadCloser, error) { return vault.OpenFile(root, rel) })
 				}
 				break
+			}
+			if c.Path == "" {
+				if f, r, err := l.OpenRecording(ctx, ref.raw); err == nil {
+					f.Close()
+					lecture := ref.raw
+					c.Path = media("recording/"+lecture+strings.ToLower(filepath.Ext(r.Path)), func() (io.ReadCloser, error) {
+						f, _, err := l.OpenRecording(ctx, lecture)
+						return f, err
+					})
+				}
 			}
 		}
 	case "video":

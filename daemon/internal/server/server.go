@@ -337,6 +337,8 @@ func (s *Server) Handler() http.Handler {
 
 	h("GET /api/settings", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.St.Settings(r.Context()) })
 	h("PUT /api/settings", s.putSettings)
+	h("GET /api/locations/recordings", s.recordingLocation)
+	h("PUT /api/locations/recordings", s.setRecordingLocation)
 	h("GET /api/library", s.library)
 	h("GET /api/library/catalog", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Lib.Boards.CourseCatalog(r.Context(), r.URL.Query().Get("course_id"))
@@ -474,6 +476,7 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/material-file-batches/{id}/undo", s.undoCourseFiles)
 	mux.HandleFunc("GET /api/lectures/{id}/slides/{idx}/image", s.slideImage)
 	mux.HandleFunc("GET /api/lectures/{id}/streams/{n}", s.relayStream)
+	mux.HandleFunc("GET /api/lectures/{id}/recording", s.recording)
 	h("GET /api/storage", s.storage)
 	h("POST /api/storage/clean", s.storageClean)
 	mux.HandleFunc("GET /api/data/export", s.dataExport)
@@ -774,6 +777,9 @@ func (s *Server) ApplySettings(ctx context.Context) {
 	}
 	s.Jobs.ASR.SetConfig(pc)
 	s.applyLocalASR(ctx)
+	var folder string
+	get(recordingFolderSetting, &folder)
+	s.Lib.Courses.SetRecordingFolder(folder)
 	var tpl coursepkg.Templates
 	if get("library.templates", &tpl) {
 		s.Lib.Courses.SetTemplates(tpl)
@@ -784,6 +790,9 @@ func (s *Server) putSettings(_ http.ResponseWriter, r *http.Request) (any, error
 	var kv map[string]json.RawMessage
 	if err := decode(r, &kv); err != nil {
 		return nil, err
+	}
+	if _, ok := kv[recordingFolderSetting]; ok {
+		return nil, badRequest("录像文件夹只能在设置中选择")
 	}
 	if err := s.St.PutSettings(r.Context(), kv); err != nil {
 		return nil, badRequest(err.Error())

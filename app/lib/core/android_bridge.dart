@@ -2,6 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+/// The app's own folder on one storage volume. Android deletes it with the app.
+class AndroidVolume {
+  const AndroidVolume({required this.path, required this.name, required this.removable, required this.free});
+  AndroidVolume.from(Map<dynamic, dynamic> v)
+    : path = '${v['path']}',
+      name = '${v['name']}',
+      removable = v['removable'] == true,
+      free = (v['free'] as num? ?? 0).toInt();
+  final String path, name;
+  final bool removable;
+  final int free;
+}
+
 /// The Android side of the app: MainActivity's "coursive/android" channel.
 abstract final class AndroidBridge {
   static const _ch = MethodChannel('coursive/android');
@@ -40,7 +53,8 @@ abstract final class AndroidBridge {
         'ids': [for (final file in files) file.id],
       });
 
-  /// nativeLibraryDir, filesDir, cacheDir, abi, sdk.
+  /// nativeLibraryDir, filesDir, cacheDir, abi, sdk, volumes. Read once: the
+  /// workspace can only reach the volumes it started with.
   static Future<Map<String, dynamic>> info() async => _info ??= (await _ch.invokeMapMethod<String, dynamic>('info'))!;
 
   /// Copies an asset the APK carries (android/app/src/main/assets) to [dest].

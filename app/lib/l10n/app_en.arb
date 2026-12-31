@@ -1053,5 +1053,14 @@
   "devicesRelayRefused": "The relay refused this key. Check it and try again.",
   "devicesRelayBadAddress": "Enter a relay address that starts with https://",
   "devicesRelayUnknown": "This address is not a Coursive relay. Check it and try again.",
-  "devicesRelayUnreachable": "Cannot reach the relay. Check the address and your network."
+  "devicesRelayUnreachable": "Cannot reach the relay. Check the address and your network.",
+  "recordingFolderTitle": "Recording folder",
+  "recordingFolderLibrary": "In the library",
+  "recordingFolderHint": "New recordings go into “Coursive Recordings” in the folder you choose. Recordings there do not sync and are not in backups. Existing recordings stay where they are and still play.",
+  "recordingFolderAndroidHint": "Android deletes these recordings when you uninstall Coursive.",
+  "recordingFolderUnavailable": "This folder is missing. Connect the drive or choose another folder.",
+  "recordingFolderUseLibrary": "Use the library",
+  "recordingFolderFree": "{value} free",
+  "recordingFolderSaved": "Recording folder changed",
+  "storageRecordings": "Recordings outside the library"
 }

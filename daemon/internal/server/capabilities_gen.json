@@ -696,6 +696,12 @@
 		"where": "settings/backup"
 	},
 	{
+		"id": "recordings.folder",
+		"title": "Choose where new recordings go",
+		"effect": "human",
+		"where": "settings/transfer"
+	},
+	{
 		"id": "runtime.install",
 		"title": "Install the assistant runtime",
 		"effect": "human",

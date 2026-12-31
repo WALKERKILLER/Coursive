@@ -12302,4 +12302,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devicesRelayUnreachable => '无法连接中继，请检查地址和网络';
+
+  @override
+  String get recordingFolderTitle => '录像保存位置';
+
+  @override
+  String get recordingFolderLibrary => '资料库内';
+
+  @override
+  String get recordingFolderHint => '新下载的录像会放进所选文件夹里的「Coursive Recordings」。那里的录像不会同步，也不在备份中。已有录像留在原处，仍可播放。';
+
+  @override
+  String get recordingFolderAndroidHint => '卸载 Coursive 时，Android 会一并删除这里的录像。';
+
+  @override
+  String get recordingFolderUnavailable => '找不到这个文件夹。请连接磁盘，或重新选择。';
+
+  @override
+  String get recordingFolderUseLibrary => '改回资料库内';
+
+  @override
+  String recordingFolderFree(String value) {
+    return '可用 $value';
+  }
+
+  @override
+  String get recordingFolderSaved => '已更改录像保存位置';
+
+  @override
+  String get storageRecordings => '资料库外的录像';
 }

@@ -92,6 +92,12 @@ func (s *Server) media(_ http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 	}
+	if local == "" {
+		if f, r, err := s.Lib.Boards.OpenRecording(ctx, id); err == nil {
+			f.Close()
+			local = r.Path
+		}
+	}
 	relay := relayed(m)
 	if relay {
 		// The streams need headers, which stay in the daemon: the player
@@ -135,7 +141,28 @@ func (s *Server) localVideoStream(r *http.Request, id string) *playStream {
 		}
 		return &playStream{ID: "local", Label: "本机录像", URL: fmt.Sprintf("http://%s/files/%s?token=%s", r.Host, strings.Join(parts, "/"), s.Token)}
 	}
+	if f, _, err := s.Lib.Boards.OpenRecording(r.Context(), id); err == nil {
+		f.Close()
+		return &playStream{ID: "local", Label: "本机录像", URL: fmt.Sprintf("http://%s/api/lectures/%s/recording?token=%s", r.Host, url.PathEscape(id), s.Token)}
+	}
 	return nil
+}
+
+// recording serves a lecture video kept outside the library. Only a path this
+// device recorded for the lecture can be read.
+func (s *Server) recording(w http.ResponseWriter, r *http.Request) {
+	f, _, err := s.Lib.Boards.OpenRecording(r.Context(), r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	serveContent(w, r, info.Name(), info.ModTime(), f)
 }
 
 // slides returns downloaded slides, or the remote list (indexed without

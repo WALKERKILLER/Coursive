@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -76,17 +76,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -22294,6 +22291,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法连接中继，请检查地址和网络'**
   String get devicesRelayUnreachable;
+
+  /// No description provided for @recordingFolderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'录像保存位置'**
+  String get recordingFolderTitle;
+
+  /// No description provided for @recordingFolderLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库内'**
+  String get recordingFolderLibrary;
+
+  /// No description provided for @recordingFolderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'新下载的录像会放进所选文件夹里的「Coursive Recordings」。那里的录像不会同步，也不在备份中。已有录像留在原处，仍可播放。'**
+  String get recordingFolderHint;
+
+  /// No description provided for @recordingFolderAndroidHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'卸载 Coursive 时，Android 会一并删除这里的录像。'**
+  String get recordingFolderAndroidHint;
+
+  /// No description provided for @recordingFolderUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到这个文件夹。请连接磁盘，或重新选择。'**
+  String get recordingFolderUnavailable;
+
+  /// No description provided for @recordingFolderUseLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'改回资料库内'**
+  String get recordingFolderUseLibrary;
+
+  /// No description provided for @recordingFolderFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'可用 {value}'**
+  String recordingFolderFree(String value);
+
+  /// No description provided for @recordingFolderSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更改录像保存位置'**
+  String get recordingFolderSaved;
+
+  /// No description provided for @storageRecordings.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库外的录像'**
+  String get storageRecordings;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
