@@ -8,11 +8,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
-import '../../core/daemon_service.dart';
-import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
+import 'library_location.dart';
 import 'notion_page.dart';
 import 'obsidian_settings.dart';
 import 'settings_common.dart';
@@ -78,7 +77,6 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final daemon = context.watch<DaemonService>();
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final v = widget.settings.values;
@@ -114,18 +112,7 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
         SettingsGroup(
           title: l10n.commonLibrary,
           children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.commonLocation),
-              subtitle: Text(daemon.libraryRoot),
-              trailing: canOpenFolders
-                  ? IconButton(
-                      tooltip: l10n.commonOpen,
-                      onPressed: () => openPath(daemon.libraryRoot),
-                      icon: const Icon(Icons.open_in_new_rounded),
-                    )
-                  : null,
-            ),
+            const LibraryLocationTile(),
             const SizedBox(height: Space.sm),
             Text(l10n.knowledgeFolderTemplates, style: tt.titleSmall),
             const SizedBox(height: Space.xs),

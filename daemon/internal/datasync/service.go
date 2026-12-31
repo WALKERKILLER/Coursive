@@ -617,6 +617,24 @@ func (s *Service) savePendingRefreshLocked(scope RefreshScope, timedOut bool) {
 	s.saveLocked()
 }
 
+// LibraryMoved keeps unfinished index work after the library changed folders.
+func (s *Service) LibraryMoved(from string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	old, now := filepath.Clean(from), filepath.Clean(s.Roots.Library)
+	changed := false
+	for _, pending := range []*string{&s.cfg.PendingLibraryRoot, &s.cfg.PendingCanvasRoot} {
+		if *pending == old {
+			*pending, changed = now, true
+		}
+	}
+	if changed {
+		s.restoreIdle = false
+		s.saveLocked()
+	}
+}
+
 func (s *Service) deviceName() string { return DeviceName() }
 
 // DeviceName labels this device in the remote manifest, in backups and on

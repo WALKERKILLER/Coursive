@@ -112,6 +112,7 @@ func (h *DaemonHost) adopt(c datasync.Candidate) error {
 	}
 	epoch := h.state.Epoch
 	h.state.State = "upgrading"
+	h.state.Kind = ""
 	h.state.Stage = "joining"
 	h.state.Operation = rand.Text()
 	h.bus.Publish("upgrade", h.state)

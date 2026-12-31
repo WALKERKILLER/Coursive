@@ -12331,4 +12331,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get storageRecordings => '资料库外的录像';
+
+  @override
+  String get libraryMoveAction => '移动到其他文件夹';
+
+  @override
+  String get libraryMovePick => '选择资料库要放进哪个文件夹';
+
+  @override
+  String get libraryMoveConfirmTitle => '移动资料库？';
+
+  @override
+  String libraryMoveTo(String path) {
+    return '新位置：$path';
+  }
+
+  @override
+  String libraryMoveSame(String size) {
+    return '资料库会直接移过去，共 $size。';
+  }
+
+  @override
+  String libraryMoveCopy(String size, String free) {
+    return '需要复制 $size，目标磁盘可用 $free。复制时可以继续使用。原文件夹会保留，由你自行删除。';
+  }
+
+  @override
+  String get libraryMoveCloud => '不要选择网盘自动同步的文件夹，否则资料库可能损坏。';
+
+  @override
+  String get libraryMoveStart => '开始移动';
+
+  @override
+  String libraryMoveCopying(String done, String total) {
+    return '正在复制 $done / $total，可以继续使用';
+  }
+
+  @override
+  String get libraryMoveTitle => '正在移动资料库';
+
+  @override
+  String get libraryMoveHint => '请保持 Coursive 打开，完成后会自动继续。';
+
+  @override
+  String get libraryMoveStageCopy => '正在复制最后的改动';
+
+  @override
+  String get libraryMoveStageVerify => '正在核对文件';
+
+  @override
+  String get libraryMoveFailed => '移动没有完成，资料库仍在原来的位置。';
+
+  @override
+  String libraryMovePrevious(String path) {
+    return '原文件夹已保留：$path。确认资料完整后可以自行删除。';
+  }
+
+  @override
+  String get libraryMoveForget => '不再提示';
+
+  @override
+  String get libraryLocationFixed => '此设备的资料库保存在应用内，不能更改位置。';
+
+  @override
+  String get libraryMissingTitle => '找不到资料库';
+
+  @override
+  String libraryMissingBody(String path) {
+    return '资料库应当在 $path。请连接它所在的磁盘，然后重试。';
+  }
+
+  @override
+  String get libraryMissingDefault => '改用默认位置';
+
+  @override
+  String get libraryMissingDefaultBody => '将打开默认位置的资料库，那里没有时会新建一个空的。原来的资料库不会被改动。';
 }
