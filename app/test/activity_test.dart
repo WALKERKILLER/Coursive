@@ -2,12 +2,48 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/activity_tracker.dart';
+import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/activity/activity_page.dart';
+import 'package:coursive/features/home/home_activity.dart';
+import 'package:coursive/features/home/home_layout.dart';
 import 'package:coursive/features/library/markdown_focus_reader.dart';
 import 'package:coursive/widgets/heatmap.dart';
+import 'package:provider/provider.dart';
+
+/// The home page is drawn before the daemon answers.
+class _LateApp extends AppState {
+  _LateApp() : super(DaemonService());
+  Api? _late;
+
+  @override
+  bool get connected => _late != null;
+  @override
+  Api get api => _late!;
+
+  void connect(Api api) {
+    _late = api;
+    notifyListeners();
+  }
+}
+
+class _ActivityApi extends Api {
+  _ActivityApi() : super('http://localhost', 'test');
+
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async => {
+    'days': [
+      {
+        'date': query!['to'],
+        'minutes': 25,
+        'by_kind': {'read': 1500},
+      },
+    ],
+    'streak': {'current': 3, 'longest': 9},
+  };
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +85,7 @@ void main() {
       final t = ActivityDay({'date': '2026-10-14', 'transcripts': 1});
       expect(t.active, isTrue);
       expect(t.intensity, greaterThan(0));
+      expect(t.tooltip(DateTime(2026, 10, 14)).$2, ['完成转写 1 节']);
       expect(fmtMinutes(125), '2 小时 5 分');
     });
   });
@@ -154,6 +191,31 @@ void main() {
     expect(byId.values.fold<int>(0, (s, v) => s + (v.first['seconds'] as int)), 60);
     expect(t.pendingSeconds, isEmpty);
     expect((sent.first['id'] as String).length, 24);
+  });
+
+  testWidgets('the home heatmap fills in when the daemon connects after the first frame', (tester) async {
+    final app = _LateApp();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(width: 560, height: 260, child: HomeActivityTile(form: TileForm.large)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('—'), findsNWidgets(2));
+
+    app.connect(_ActivityApi());
+    await tester.pumpAndSettle();
+    expect(find.text('—'), findsNothing);
+    expect(find.text('25 分钟'), findsOneWidget);
+    expect(find.text('3 天'), findsOneWidget);
+    final map = tester.widget<ContributionHeatmap>(find.byType(ContributionHeatmap));
+    expect(map.value(dayOf(DateTime.now())), 25);
   });
 
   testWidgets('home card shows figures and a day tooltip', (tester) async {

@@ -79,6 +79,7 @@ class ActivityDay {
           if (asks > 0) l10n.activityAsks(asks),
           if (notesCreated + notesEdited > 0) l10n.activityNotes(notesCreated + notesEdited),
         ].join(' · '),
+      if (transcripts > 0) l10n.activityTranscripts(transcripts),
     ],
   );
 

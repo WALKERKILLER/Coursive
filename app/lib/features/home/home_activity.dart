@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/heatmap.dart';
@@ -52,6 +54,8 @@ class HomeActivityTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ActivityCard(
+    // Home is drawn before the daemon answers; read once it does.
+    key: ValueKey(context.select<AppState, bool>((a) => a.connected)),
     builder: (context, a) {
       final cs = Theme.of(context).colorScheme;
       final tt = Theme.of(context).textTheme;
