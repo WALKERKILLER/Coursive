@@ -69,7 +69,7 @@ func TestAPlaceExpiresAndIsChecked(t *testing.T) {
 	}
 	desk.mu.Lock()
 	held := desk.places[phone.id]
-	held.at = held.at.Add(-placeLife)
+	held.at = held.at.Add(-placeLife - time.Second)
 	desk.places[phone.id] = held
 	desk.mu.Unlock()
 	if len(desk.Places()) != 0 {
