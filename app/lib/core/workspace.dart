@@ -76,6 +76,9 @@ class Workspace extends ChangeNotifier {
 
   /// The phone's IANA time zone; the guest has no /etc/localtime.
   String timeZone = '';
+
+  /// Storage volumes the guest can reach: internal shared storage and cards.
+  List<AndroidVolume> volumes = const [];
   String _arch = 'arm64';
   bool _loaded = false;
 
@@ -102,6 +105,7 @@ class Workspace extends ChangeNotifier {
     _arch = '${i['abi']}'.startsWith('x86_64') ? 'amd64' : 'arm64';
     device = '${i['device'] ?? ''}'.trim();
     timeZone = '${i['timezone'] ?? ''}'.trim();
+    volumes = [for (final v in i['volumes'] as List? ?? const []) AndroidVolume.from(v as Map)];
     _loaded = true;
   }
 
@@ -263,6 +267,9 @@ class Workspace extends ChangeNotifier {
       '/system',
       if (Directory('/apex').existsSync()) '/apex',
       filesDir,
+      // Recordings can go to another storage volume, at the same path.
+      for (final v in volumes)
+        if (Directory(v.path).existsSync()) v.path,
       '$nativeDir:$guestNative',
     ];
     final certs = [

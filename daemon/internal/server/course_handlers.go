@@ -3,6 +3,7 @@ package server
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -103,6 +104,12 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 	c, _ := s.St.Course(ctx, l.CourseID)
 	c.SpaceID = l.SpaceID
 	assets, _ := s.St.Assets(ctx, id)
+	if !slices.ContainsFunc(assets, func(a store.Asset) bool { return a.Kind == "video" }) {
+		if rec, err := s.St.Recording(ctx, id); err == nil && rec.Size > 0 {
+			// Outside the library, so it has no library path.
+			assets = append(assets, store.Asset{LectureID: id, Kind: "video", Bytes: rec.Size, Meta: rec.Meta})
+		}
+	}
 	pb, _ := s.St.Playback(ctx, id)
 	bms, _ := s.St.Bookmarks(ctx, id)
 	notes, _ := s.St.Notes(ctx, "", id)

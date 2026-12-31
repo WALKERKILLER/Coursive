@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -256,6 +257,22 @@ func (l *Service) lectureItems(ctx context.Context, root *os.Root, lec store.Lec
 			item.classify(item.Here)
 		}
 		out = append(out, item)
+	}
+	if !slices.ContainsFunc(assets, func(a store.Asset) bool { return a.Kind == "video" }) {
+		if rec, err := l.Store.Recording(ctx, lec.ID); err == nil && rec.Size > 0 {
+			// It has no library path. Players and transcription use the lecture.
+			item := LocalMaterial{Name: filepath.Base(rec.Path), Kind: "video", FileType: extension(rec.Path), LectureID: lec.ID,
+				Bytes: rec.Size, Modified: rec.Modified, DurationS: lec.DurationS, Uses: []string{}}
+			if f, _, err := l.OpenRecording(ctx, lec.ID); err == nil {
+				f.Close()
+				item.Here = true
+				item.Uses = append(item.Uses, "play")
+				if lec.Segments == 0 {
+					item.Uses = append(item.Uses, "transcribe")
+				}
+			}
+			out = append(out, item)
+		}
 	}
 	attached, err := l.LectureAttachments(ctx, lec)
 	if err != nil {

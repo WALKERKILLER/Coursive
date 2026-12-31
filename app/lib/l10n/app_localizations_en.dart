@@ -12413,4 +12413,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesRelayUnreachable => 'Cannot reach the relay. Check the address and your network.';
+
+  @override
+  String get recordingFolderTitle => 'Recording folder';
+
+  @override
+  String get recordingFolderLibrary => 'In the library';
+
+  @override
+  String get recordingFolderHint =>
+      'New recordings go into “Coursive Recordings” in the folder you choose. Recordings there do not sync and are not in backups. Existing recordings stay where they are and still play.';
+
+  @override
+  String get recordingFolderAndroidHint => 'Android deletes these recordings when you uninstall Coursive.';
+
+  @override
+  String get recordingFolderUnavailable => 'This folder is missing. Connect the drive or choose another folder.';
+
+  @override
+  String get recordingFolderUseLibrary => 'Use the library';
+
+  @override
+  String recordingFolderFree(String value) {
+    return '$value free';
+  }
+
+  @override
+  String get recordingFolderSaved => 'Recording folder changed';
+
+  @override
+  String get storageRecordings => 'Recordings outside the library';
 }

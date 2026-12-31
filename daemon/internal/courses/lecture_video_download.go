@@ -25,6 +25,18 @@ type LectureVideoMetadata struct {
 // DownloadVideo keeps transfer IO outside the library lock. The downloader
 // presents a closed part or an existing recording for publication.
 func (l *Service) DownloadVideo(ctx context.Context, lectureID string, metadata LectureVideoMetadata, fetch func(dest string, publish func(ready string) error) error) error {
+	if f, _, err := l.OpenRecording(ctx, lectureID); err == nil {
+		return f.Close()
+	}
+	if folder := l.RecordingFolder(); folder != "" {
+		held, err := l.libraryHoldsVideo(ctx, lectureID)
+		if err != nil {
+			return err
+		}
+		if !held {
+			return l.downloadRecording(ctx, lectureID, folder, metadata, fetch)
+		}
+	}
 	rel, err := l.reserveVideoDownload(ctx, lectureID)
 	if err != nil {
 		return err

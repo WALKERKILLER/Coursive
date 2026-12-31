@@ -629,6 +629,7 @@ class _StorageGroup extends StatelessWidget {
         ),
         const Divider(),
         for (final (label, key, icon) in [
+          (l10n.storageRecordings, 'recordings', Icons.video_library_outlined),
           (l10n.storageModels, 'models', Icons.graphic_eq_rounded),
           (l10n.storageAssistant, 'assistant', Icons.forum_outlined),
           (l10n.storageRuntime, 'runtime', Icons.terminal_rounded),

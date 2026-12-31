@@ -48,6 +48,9 @@ func (l *Service) studyMediaFile(ctx context.Context, lecture, object string) (*
 					return l.StudySource(ctx, lecture, a.Path)
 				}
 			}
+			if f, _, e := l.OpenRecording(ctx, lecture); e == nil {
+				return f, nil
+			}
 		}
 	}
 	return nil, fmt.Errorf("%w：此视频没有可读取的本地文件，请先下载；不会上传完整视频", ErrStudyInvalid)
