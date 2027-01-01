@@ -414,4 +414,48 @@ void main() {
     glass();
     await fixture.close(t);
   }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS}));
+
+  testWidgets('in-place knowledge block edits invalidate the retained card face', (t) async {
+    final s = await _open(t, empty: true);
+    final d = s.document!;
+    final card = StudyCard(
+      id: 'knowledge',
+      type: 'knowledge',
+      layer: 'main',
+      title: 'Concepts',
+      rect: const Rect.fromLTWH(200, 220, 460, 420),
+      blocks: [
+        StudyBlock(type: 'list', items: ['alpha']),
+        StudyBlock(
+          type: 'table',
+          columns: ['key'],
+          rows: [
+            ['v1'],
+          ],
+        ),
+      ],
+    );
+    d.cards.add(card);
+    d.changed();
+    await t.pumpAndSettle();
+    expect(find.textContaining('alpha'), findsOneWidget);
+    expect(find.textContaining('beta'), findsNothing);
+    expect(find.textContaining('v2'), findsNothing);
+
+    card.blocks = [
+      StudyBlock(type: 'list', items: ['alpha', 'beta']),
+      StudyBlock(
+        type: 'table',
+        columns: ['key'],
+        rows: [
+          ['v2'],
+        ],
+      ),
+    ];
+    d.changed();
+    await t.pumpAndSettle();
+    expect(find.textContaining('beta'), findsOneWidget);
+    expect(find.textContaining('v2'), findsOneWidget);
+    await fixture.close(t);
+  });
 }

@@ -300,7 +300,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     final edits = canvasScope.edits, media = canvasScope.media;
     final reader = (canvasScope.reader.focusedMaterial?.id, edits.textCard?.id, edits.editingPassage);
     final video = (media.activeLocalVideo, media.receiptLectures.length);
-    final environment = (d, appearance, reader, video, cardTextEpoch, canvasScope.transfer.snapshotting);
+    final environment = (d, appearance, reader, video, canvasScope.transfer.snapshotting);
     if (environment != _environment) _layers.clear();
     _environment = environment;
     rasters.prepare(d, cards, view, retained, appearance, progressive: lesson);
@@ -723,7 +723,20 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         (card.collapsed, card.sectionId, card.sectionColor, card.paperWidth, marks[card.id]),
         (Object.hashAll(card.readingMarks), Object.hashAll(card.sources)),
         card.isSection ? canvasScope.tools.paperColor : null,
-        Object.hashAll(card.blocks.map((b) => Object.hash(b.type, b.text))),
+        Object.hashAll(
+          card.blocks.map(
+            (b) => Object.hash(
+              b.type,
+              b.text,
+              Object.hashAll(b.items),
+              Object.hashAll(b.columns),
+              Object.hashAll(b.rows.map(Object.hashAll)),
+              b.language,
+              b.hint,
+              b.answer,
+            ),
+          ),
+        ),
         Object.hashAll(card.responses.entries.map((e) => Object.hash(e.key, e.value))),
         card.isSection && card.collapsed ? d.cards.where((x) => x.sectionId == card.id).length : 0,
       );
