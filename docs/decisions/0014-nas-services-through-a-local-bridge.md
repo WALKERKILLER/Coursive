@@ -5,24 +5,19 @@ Deprecated
 Class: architecture
 
 ## Context and Problem Statement
-This number held how the app reached one user's NAS deployment of course services. The core no longer contains platform-specific code; connections to external platforms are source plugins ([source-provider plugins](../specs/0024-source-provider-plugins.md)).
+A private deployment needed a bridge to local services.
 
 ## Decision Drivers
-- The core names no institution or platform.
+Keep deployment details outside the core.
 
 ## Considered Options
-- Keep the decision in the core.
-- Move it with the platform code into its plugin.
+Core bridge or source plugin.
 
 ## Decision Outcome
-Chosen option: move it with the platform code into its plugin.
+The integration moved to a source plugin.
 
 ## Pros and Cons of the Options
-### Keep the decision in the core
-- Bad: the core would describe a platform it no longer contains.
-
-### Move it with the platform code into its plugin
-- Good: the decision stays next to the code it explains.
+A core bridge would embed private deployment details in the application. The plugin can adapt to local services independently.
 
 ## Links
-- [Source-provider plugins](../specs/0024-source-provider-plugins.md)
+[Source-provider contract](../specs/0024-source-provider-plugins.md)
