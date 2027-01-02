@@ -454,12 +454,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     final d = document!;
     final policy = CanvasPointerPolicy(canvasScope.tools.activeTool);
     if (policy.selects(e.kind) && card != null && !pan) {
-      canvasScope.edits.selection
-        ..clear()
-        ..add(card.id);
-      canvasScope.edits.detail.clear();
-      canvasScope.edits.regionSelection = null;
-      update(() {});
+      selectCanvasCard(canvasScope, card);
       return;
     }
     final keys = HardwareKeyboard.instance;
@@ -503,20 +498,18 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       return;
     }
     if (card == null && !pan) {
+      final hadInk = canvasScope.edits.detail.strokeIds.isNotEmpty;
       final hadSelection =
           canvasScope.edits.selection.isNotEmpty ||
           canvasScope.edits.selectionReady ||
           canvasScope.edits.selectionBounds != null ||
           canvasScope.edits.detail.objectId != null ||
           canvasScope.edits.detail.region != null ||
-          canvasScope.edits.detail.strokeIds.isNotEmpty;
-      canvasScope.edits.selection.clear();
-      canvasScope.edits.detail.clear();
-      canvasScope.edits.selectionReady = false;
-      canvasScope.edits.selectionBounds = null;
+          hadInk;
+      canvasScope.edits.resetSelection();
       if (hadSelection) {
-        canvasScope.scene.invalidateScene();
-        update(() {});
+        if (hadInk) canvasScope.scene.invalidateScene();
+        canvasScope.edits.refreshSelection();
       }
     }
     contacts.beginPan(d.camera);

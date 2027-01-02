@@ -28,6 +28,7 @@ import 'model/study_context.dart';
 import 'model/study_document.dart';
 import 'scope/canvas_config.dart';
 import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import 'scope/drawer_composer.dart';
 import 'scope/study_document_time.dart' show DrawerVoice;
 import 'selection/study_ui_fabric_bridge.dart';
@@ -113,10 +114,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                       children: [
                         _botAvatar(context, assistant, size: 24, followPointer: false),
                         const SizedBox(width: Space.sm),
-                        AnimatedSize(
-                          duration: Motion.durationOf(context, Motion.medium2),
-                          curve: Motion.emphasized,
-                          alignment: Alignment.centerLeft,
+                        RepaintBoundary(
                           child: AssistantLiveText(
                             label,
                             live: live,
@@ -218,6 +216,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
               icon: const Icon(Icons.add_comment_outlined),
             ),
             PopupMenuButton<String>(
+              shape: canvasShape(Corners.lg),
+              clipBehavior: canvasOverlayClip,
               key: const ValueKey('drawer-more'),
               tooltip: l10n.commonMore,
               style: style,
@@ -344,6 +344,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
     };
     final label = studyMode == 'propose' ? l10n.drawerCompactDraft : labels[studyMode]!;
     return PopupMenuButton<String>(
+      shape: canvasShape(Corners.lg),
+      clipBehavior: canvasOverlayClip,
       key: const ValueKey('study-skills'),
       enabled: !busy,
       tooltip: '${l10n.builtinSkills} · ${labels[studyMode]}',
@@ -403,6 +405,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
   Widget _references(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant);
+    final controls = owner.edits.selectionTransform.controls;
     Widget reference(Map chip, {bool ambient = false}) {
       final title = '${chip['label'] ?? ''}';
       final quote = chipQuoteSnippet(chip, maxChars: 26);
@@ -416,7 +419,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         side: BorderSide.none,
-        shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
+        shape: canvasShape(Corners.md),
         backgroundColor: cs.secondaryContainer.withValues(alpha: .45),
         avatar: Icon(
           ambient
@@ -475,7 +478,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                 ],
               ),
             ListenableBuilder(
-              listenable: Listenable.merge([owner.document, owner.viewport.cameraRevision]),
+              listenable: Listenable.merge([owner.document, owner.viewport.cameraRevision, controls]),
               builder: (context, _) {
                 final focus = ambientFocus;
                 return Wrap(
@@ -514,10 +517,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
               Container(
                 margin: const EdgeInsets.only(bottom: Space.sm),
                 padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-                decoration: ShapeDecoration(
-                  color: cs.errorContainer,
-                  shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
-                ),
+                decoration: ShapeDecoration(color: cs.errorContainer, shape: canvasShape(Corners.md)),
                 child: Row(
                   children: [
                     Icon(Icons.error_outline_rounded, size: 16, color: cs.onErrorContainer),

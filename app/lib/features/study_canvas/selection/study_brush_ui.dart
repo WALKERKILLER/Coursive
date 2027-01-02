@@ -18,8 +18,16 @@ import '../model/study_document.dart';
 
 class DrawingTools extends DrawingToolsBase with StudyPenPalette {
   DrawingTools(super.canvasScope);
+  StudyTool _tool = StudyTool.select;
   @override
-  StudyTool activeTool = StudyTool.select;
+  StudyTool get activeTool => _tool;
+  @override
+  set activeTool(StudyTool value) {
+    _tool = value;
+    selectMode.value = value == StudyTool.select;
+    revision.value++;
+  }
+
   @override
   int penColor = 0xff25344a;
   @override
@@ -154,14 +162,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
 
   @override
   void pickPen(int index) {
-    update(() {
-      if (canvasScope.edits.wholeCardSelected) {
-        canvasScope.edits.selection.clear();
-        canvasScope.edits.detail.clear();
-        canvasScope.edits.selectionBounds = null;
-        canvasScope.edits.regionSelection = null;
-        canvasScope.scene.invalidateScene();
-      }
+    _changeTool(() {
       canvasScope.edits.selectionReady = false;
       canvasScope.input.eraserCursor = null;
       canvasScope.input.cursor.value++;
@@ -173,6 +174,13 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
       activeTool = canvasScope.viewport.brushTool;
     });
     unawaited(saveBrushSettings());
+  }
+
+  void _changeTool(VoidCallback change) {
+    change();
+    final edits = canvasScope.edits;
+    if (edits.wholeCardSelected && (canvasScope.viewport.inking || _tool == StudyTool.eraser)) edits.resetSelection();
+    edits.refreshSelection();
   }
 
   @override
@@ -206,18 +214,17 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
         return;
       }
     }
-    update(() => activeTool = tool);
+    _changeTool(() => activeTool = tool);
+    unawaited(saveBrushSettings());
   }
 
   @override
   void quickPen({int? color, double? width}) {
     // Color and width controls resume the selected pen, including after erasing.
+    final pen = presets[presetIndex];
+    if (color != null) pen.color = color;
+    if (width != null) pen.width = width;
     pickPen(presetIndex);
-    update(() {
-      if (color != null) penColor = color;
-      if (width != null) penWidth = width;
-    });
-    unawaited(saveBrushSettings());
   }
 
   @override
@@ -239,8 +246,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
           child: StatefulBuilder(
             builder: (context, refresh) {
               void change(VoidCallback f) {
-                update(f);
-                refresh(() {});
+                previewBrush(refresh, f);
                 unawaited(saveBrushSettings());
               }
 
@@ -251,7 +257,13 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                     '$title · ${value.toStringAsFixed(title == l10n.canvasBrushWidth ? 1 : 2)}',
                     style: fabricFigures(Theme.of(context).textTheme.labelMedium!),
                   ),
-                  Slider(value: value.clamp(min, max), min: min, max: max, onChanged: (v) => change(() => set(v))),
+                  Slider(
+                    value: value.clamp(min, max),
+                    min: min,
+                    max: max,
+                    onChanged: (v) => previewBrush(refresh, () => set(v)),
+                    onChangeEnd: (_) => unawaited(saveBrushSettings()),
+                  ),
                 ],
               );
               return SizedBox(
@@ -358,9 +370,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                                               family: entry.key,
                                               opacity: entry.key == 'highlighter' ? 0.35 : 1,
                                             );
-                                            activeTool = entry.key == 'highlighter'
-                                                ? StudyTool.highlighter
-                                                : StudyTool.pen;
+                                            _changeTool(() => activeTool = canvasScope.viewport.brushTool);
                                           }),
                                         ),
                                     ],
@@ -492,7 +502,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
                                     selected: {eraserMode},
                                     onSelectionChanged: (s) => change(() {
                                       eraserMode = s.first;
-                                      activeTool = StudyTool.eraser;
+                                      _changeTool(() => activeTool = StudyTool.eraser);
                                     }),
                                   ),
                                   const SizedBox(height: Space.lg),

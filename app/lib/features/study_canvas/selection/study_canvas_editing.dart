@@ -679,7 +679,7 @@ class EditingController extends EditingBase
 
   @override
   void moveDock(String id, StudyDockPlacement next) {
-    update(() {
+    canvasScope.bars.changeLayout(() {
       switch (id) {
         case 'ai':
           canvasScope.tools.aiPlacement = next;

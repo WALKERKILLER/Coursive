@@ -810,28 +810,29 @@ void main() {
     expect(doc.strokes, history);
     await t.pumpWidget(const SizedBox());
   });
-  testWidgets('Android pen mode suspends backdrop sampling until browsing resumes', (t) async {
+  testWidgets('Android keeps the drawer visible without backdrop sampling across pinch, pen and select', (t) async {
     await open(t, FixtureApi(StudyDocument().json()));
-    final filters = find.byType(BackdropFilter);
-    final drawer = find.descendant(of: find.byKey(const ValueKey('drawer-capsule')), matching: filters);
-    expect(drawer, findsOneWidget);
+    void expectUnfilteredDrawer() {
+      expect(find.byKey(const ValueKey('drawer-capsule')), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+    }
+
+    expectUnfilteredDrawer();
     final left = await t.startGesture(const Offset(740, 400));
     final right = await t.startGesture(const Offset(940, 400));
+    await right.moveBy(const Offset(40, 0));
     await t.pump();
-    expect(filters, findsNothing);
+    expectUnfilteredDrawer();
     await left.up();
     await right.up();
     await t.pumpAndSettle();
-    expect(drawer, findsOneWidget);
-    expect(filters, findsWidgets);
+    expectUnfilteredDrawer();
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('drawer-capsule')), findsOneWidget);
-    expect(filters, findsNothing);
+    expectUnfilteredDrawer();
     await t.tap(find.byKey(const ValueKey('study-tool-select')));
     await t.pumpAndSettle();
-    expect(filters, findsWidgets);
-    expect(drawer, findsOneWidget);
+    expectUnfilteredDrawer();
     await t.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   testWidgets('video fills the card body and the top shelf button opens materials', (t) async {

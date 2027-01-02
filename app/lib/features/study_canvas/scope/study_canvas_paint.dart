@@ -13,11 +13,9 @@ import '../model/study_document_index.dart';
 import '../model/study_theme.dart';
 import '../model/study_transform.dart';
 
-/// The paper colour as shown: in dark mode each paper keeps a trace of its
-/// hue over the scheme's low container surface.
-Color studyPaperTone(int color, ColorScheme cs) => cs.brightness == Brightness.dark
-    ? Color.alphaBlend(Color(color).withValues(alpha: color == 0xffffffff ? 0 : .06), cs.surfaceContainerLow)
-    : Color(color);
+/// Only the original white default follows the theme.
+Color studyPaperTone(int color, ColorScheme cs) =>
+    color == 0xffffffff && cs.brightness == Brightness.dark ? cs.surfaceContainerLow : Color(color);
 
 /// Resolve the displayed surfaces once per build, never per sample. Printed
 /// pages retain their white backing even in a dark workspace.

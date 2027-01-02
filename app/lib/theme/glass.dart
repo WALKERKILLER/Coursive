@@ -37,12 +37,16 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
 /// High-frequency pen input can retain the pane tint and rim without sampling
 /// the canvas underneath every floating control on every frame.
 class GlassBackdropScope extends InheritedWidget {
-  const GlassBackdropScope({super.key, required this.enabled, required super.child});
+  const GlassBackdropScope({super.key, required this.enabled, this.opposed = false, required super.child});
   final bool enabled;
+
+  /// The surface below is light under a dark theme, or dark under a light one.
+  /// Every pane then takes the densest fill, so its labels stay readable.
+  final bool opposed;
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GlassBackdropScope>()?.enabled ?? true;
   @override
-  bool updateShouldNotify(GlassBackdropScope old) => old.enabled != enabled;
+  bool updateShouldNotify(GlassBackdropScope old) => old.enabled != enabled || old.opposed != opposed;
 }
 
 /// How much a pane lifts off what is under it.
@@ -93,7 +97,8 @@ class GlassSurface extends StatelessWidget {
     final base =
         tint ?? (dark ? Color.lerp(cs.surfaceContainerHigh, cs.surfaceBright, .35)! : cs.surfaceContainerLowest);
     if (!on) return Color.alphaBlend(base, cs.surface);
-    final alpha = switch (depth) {
+    final opposed = context.dependOnInheritedWidgetOfExactType<GlassBackdropScope>()?.opposed ?? false;
+    final alpha = switch (opposed ? GlassDepth.float : depth) {
       GlassDepth.bar => dark ? .58 : .62,
       GlassDepth.panel => dark ? .74 : .78,
       GlassDepth.float => dark ? .86 : .88,

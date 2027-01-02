@@ -136,7 +136,7 @@ mixin StudyPenPalette on DrawingToolsBase {
       canvasScope.bars.dockSmall ? '展开笔盒' : '收起笔盒',
       canvasScope.bars.dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
       () {
-        update(() => canvasScope.bars.dockSmall = !canvasScope.bars.dockSmall);
+        canvasScope.bars.changeLayout(() => canvasScope.bars.dockSmall = !canvasScope.bars.dockSmall);
         unawaited(canvasScope.drawer.saveLayout());
       },
       compact: true,
@@ -173,7 +173,7 @@ mixin StudyPenPalette on DrawingToolsBase {
           canvasScope.bars.buildAction(
             '自由套索',
             Icons.gesture,
-            () => update(() {
+            () => canvasScope.bars.changeLayout(() {
               canvasScope.edits.lassoRectangle = false;
               canvasScope.edits.captureLasso = false;
             }),
@@ -183,7 +183,7 @@ mixin StudyPenPalette on DrawingToolsBase {
           canvasScope.bars.buildAction(
             '矩形框选',
             Icons.crop_free,
-            () => update(() {
+            () => canvasScope.bars.changeLayout(() {
               canvasScope.edits.lassoRectangle = true;
               canvasScope.edits.captureLasso = false;
             }),
@@ -193,7 +193,7 @@ mixin StudyPenPalette on DrawingToolsBase {
           canvasScope.bars.buildAction(
             l10n.studyCaptureLasso,
             Icons.screenshot,
-            () => update(() {
+            () => canvasScope.bars.changeLayout(() {
               canvasScope.edits.lassoRectangle = true;
               canvasScope.edits.captureLasso = true;
             }),
@@ -281,12 +281,18 @@ mixin StudyPenPalette on DrawingToolsBase {
     );
   }
 
+  void previewBrush(StateSetter refresh, VoidCallback action) {
+    refresh(action);
+    revision.value++;
+    if (canvasScope.input.eraserCursor case final point?) canvasScope.edits.updateEraserCursor(point);
+  }
+
   Future<void> _editWidthSlot(BuildContext anchor, int slot) async {
     final box = anchor.findRenderObject() as RenderBox;
     final rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
     final slots = widthSlots;
     final maxWidth = brush.family == 'highlighter' ? 80.0 : 20.0;
-    quickPen(width: slots[slot]);
+    if (activeTool != canvasScope.viewport.brushTool || penWidth != slots[slot]) quickPen(width: slots[slot]);
     await showDialog<void>(
       context: context,
       barrierColor: Colors.transparent,
@@ -343,8 +349,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                                 value: slots[slot],
                                 semanticFormatterCallback: _widthLabel,
                                 onChanged: (value) {
-                                  update(() => penWidth = slots[slot] = (value * 10).round() / 10);
-                                  refresh(() {});
+                                  previewBrush(refresh, () => penWidth = slots[slot] = (value * 10).round() / 10);
                                 },
                                 onChangeEnd: (_) => unawaited(saveBrushSettings()),
                               ),
@@ -366,7 +371,6 @@ mixin StudyPenPalette on DrawingToolsBase {
         },
       ),
     );
-    if (mounted) await saveBrushSettings();
   }
 
   @override
@@ -385,8 +389,7 @@ mixin StudyPenPalette on DrawingToolsBase {
       builder: (popup) => StatefulBuilder(
         builder: (popup, refresh) {
           void change(VoidCallback action) {
-            update(action);
-            refresh(() {});
+            previewBrush(refresh, action);
             unawaited(saveBrushSettings());
           }
 
@@ -436,7 +439,8 @@ mixin StudyPenPalette on DrawingToolsBase {
                   value: value.clamp(min, max),
                   min: min,
                   max: max,
-                  onChanged: (v) => change(() => update(v)),
+                  onChanged: (v) => previewBrush(refresh, () => update(v)),
+                  onChangeEnd: (_) => unawaited(saveBrushSettings()),
                 ),
               ),
             ],

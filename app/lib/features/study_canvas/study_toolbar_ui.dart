@@ -29,7 +29,6 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
   CanvasChrome(super.canvasScope);
 
   @override
-  /// Dark paper: ink and paper are toned for the dark scheme.
   bool get dark => Theme.of(context).brightness == Brightness.dark;
 
   @override
@@ -121,7 +120,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         document == null ||
         widget.fullscreen ||
         canvasScope.reader.focusedMaterial != null ||
-        ModalRoute.of(context)?.isCurrent != true) {
+        ModalRoute.isCurrentOf(canvasScope.input.inputSurface.currentContext ?? context) != true) {
       return KeyEventResult.ignored;
     }
     if (_cancelFit(event.logicalKey)) return KeyEventResult.handled;
@@ -300,8 +299,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       mainAxisSize: MainAxisSize.min,
       children: [
         _topButtons('navigation', [nav.take(1).toList(), nav.skip(1).toList()], key: moduleKey),
-        AnimatedSize(
-          duration: Motion.durationOf(context, Motion.short3),
+        RepaintBoundary(
           child: canvasScope.evidence.bookmarks.isEmpty || canvasScope.reader.focusedMaterial != null
               ? const SizedBox.shrink()
               : GlassSurface(
@@ -476,7 +474,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     position: PopupMenuPosition.under,
     elevation: 0,
     constraints: const BoxConstraints(minWidth: 240, maxWidth: 320),
-    clipBehavior: Clip.antiAlias,
+    clipBehavior: canvasOverlayClip,
     onSelected: (id) => unawaited(canvasActions(canvasScope).execute(id)),
     itemBuilder: (_) => [
       PopupMenuItem(
@@ -504,7 +502,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       builder: (c) => StatefulBuilder(
         builder: (c, refresh) {
           void change(VoidCallback action) {
-            update(action);
+            changeLayout(action);
             refresh(() {});
             unawaited(canvasScope.drawer.saveLayout());
           }
@@ -579,7 +577,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
                               label: Text(entry.value),
                               avatar: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: Color(entry.key),
+                                  color: studyPaperTone(entry.key, Theme.of(c).colorScheme),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Theme.of(c).colorScheme.outlineVariant),
                                 ),

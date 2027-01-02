@@ -210,7 +210,7 @@ class StudyCanvasState extends State<StudyCanvas>
           lifecycle == AppLifecycleState.hidden ||
           lifecycle == AppLifecycleState.detached ||
           !mounted ||
-          ModalRoute.of(context)?.isCurrent == false) {
+          ModalRoute.isCurrentOf(_canvasScope.repository.context) == false) {
         return;
       }
       unawaited(_canvasScope.repository.refreshFromSync());

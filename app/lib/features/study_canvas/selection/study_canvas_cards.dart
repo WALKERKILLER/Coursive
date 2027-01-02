@@ -315,6 +315,7 @@ mixin CanvasCards on SceneBase {
               ..objectId = c.id
               ..start = selection.start
               ..end = selection.end;
+            canvasScope.edits.refreshSelection();
           }
         },
         style: TextStyle(fontSize: 16, height: 1.65, color: StudyChrome.of(context).paperInk),
@@ -428,12 +429,10 @@ mixin CanvasCards on SceneBase {
         () => openCanvasMenu(canvasScope, anchor: anchor, card: c),
       ),
     );
-    return IgnorePointer(
-      ignoring: !d.editable(c.layer),
-      child: ValueListenableBuilder(
-        valueListenable: canvasScope.edits.selectionTransform.controls,
-        builder: (_, _, body) {
-          final selected = !canvasScope.transfer.snapshotting && canvasScope.edits.selection.contains(c.id);
+    Widget surface({required Widget body}) {
+      return Builder(
+        builder: (_) {
+          final isolate = (c.type == 'text' || c.generated) && !c.text.contains('![');
           // The paper transform spans the card's full width. A decoration
           // border adds implicit padding to Container, so even a one-pixel
           // stroke shifts ink further away as the reader scrolls.
@@ -448,10 +447,7 @@ mixin CanvasCards on SceneBase {
           return Container(
             foregroundDecoration: ShapeDecoration(
               shape: outline.copyWith(
-                side: BorderSide(
-                  color: selected ? chrome.accent : cs.onSurface.withValues(alpha: canvasScope.bars.dark ? .12 : .08),
-                  width: selected ? 2 : 1,
-                ),
+                side: BorderSide(color: cs.onSurface.withValues(alpha: canvasScope.bars.dark ? .12 : .08)),
               ),
             ),
             decoration: ShapeDecoration(
@@ -461,17 +457,23 @@ mixin CanvasCards on SceneBase {
                   ? null
                   : [
                       BoxShadow(
-                        color: chrome.shadow.withValues(alpha: selected ? .045 : .08),
-                        blurRadius: selected ? 8 : 14,
+                        color: chrome.shadow.withValues(alpha: .08),
+                        blurRadius: 14,
                         offset: const Offset(0, 3),
                       ),
                     ],
             ),
             clipBehavior: flat ? Clip.hardEdge : Clip.antiAlias,
-            child: body,
+            child: isolate ? RepaintBoundary(child: body) : body,
           );
         },
-        child: Column(
+      );
+    }
+
+    return IgnorePointer(
+      ignoring: !d.editable(c.layer),
+      child: surface(
+        body: Column(
           children: [
             SizedBox(
               height: cardHeaderHeight,
@@ -527,15 +529,11 @@ mixin CanvasCards on SceneBase {
                             key: cardHeaderActions.putIfAbsent(c.id, () => GlobalKey()),
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (!c.derivedAsideCard &&
-                                  (canvasScope.edits.selection.contains(c.id) || canvasScope.edits.textCard != null))
+                              if (!c.derivedAsideCard && canvasScope.edits.textCard != null)
                                 ReferenceHandle(
                                   cardLink(
                                     widget.canvasId,
                                     c,
-                                    region: canvasScope.edits.selection.contains(c.id)
-                                        ? canvasScope.edits.regionSelection
-                                        : null,
                                     ms:
                                         canvasScope.media.localVideoTimes[c.id] ??
                                         (c.type == 'lecture' ? widget.playheadMs : 0),
@@ -615,6 +613,8 @@ mixin CanvasCards on SceneBase {
                                 if (canvasScope.reader.inlinePDF && c.nativePdf)
                                   PopupMenuButton<String>(
                                     tooltip: l10n.pdfCardView,
+                                    shape: canvasMenuShape(context),
+                                    clipBehavior: canvasOverlayClip,
                                     style: canvasToolFeedback(context),
                                     iconSize: 16,
                                     icon: const Icon(Icons.view_carousel_outlined),
@@ -708,6 +708,22 @@ mixin CanvasCards on SceneBase {
                     onDown: canvasScope.input.contacts.readerAxes,
                     child: canvasScope.reader.focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()
+                        : c.pdfSheet || c.readerCard || c.canvasAside
+                        ? ListenableBuilder(
+                            listenable: canvasScope.tools.selectMode,
+                            builder: (_, _) {
+                              final body = canvasScope.reader.cardBody(d, c);
+                              if (!c.markdownReader) return body;
+                              final edits = canvasScope.edits;
+                              return Focus(
+                                canRequestFocus: false,
+                                onFocusChange: (focused) {
+                                  if (focused && edits.wholeCardSelected) edits.clearSelection();
+                                },
+                                child: body,
+                              );
+                            },
+                          )
                         : canvasScope.reader.cardBody(d, c),
                   ),
                 ),
@@ -821,7 +837,10 @@ class LinkedPlainText extends StatelessWidget {
   final SelectionChangedCallback onSelectionChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: owner.canvasScope.tools.selectMode, builder: (context, _) => _text(context));
+
+  Widget _text(BuildContext context) {
     final ranges = [
       for (final edge in owner.anchorGraph.outgoing(card.id))
         if (edge.source.kind == 'text')
@@ -857,6 +876,7 @@ class LinkedPlainText extends StatelessWidget {
       spans.add(TextSpan(text: card.text.substring(offset)));
       return SelectableText.rich(
         TextSpan(children: spans),
+        enableInteractiveSelection: owner.canvasScope.tools.selectMode.value,
         style: style,
         onSelectionChanged: onSelectionChanged,
       );

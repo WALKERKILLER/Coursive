@@ -35,6 +35,7 @@ import 'study_drawer.dart';
 
 class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   SceneRenderer(super.canvasScope);
+  final _faces = <StudyCard, (Record, Widget)>{};
   late final rasters = CardRasterPool(canvasScope);
   @override
   Listenable get settledScale => rasters.settled;
@@ -56,6 +57,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   final cardHeaderActions = <String, GlobalKey>{};
   final _revision = ValueNotifier(0), _liveInk = ValueNotifier(0);
   final _drawerLayout = ValueNotifier(0);
+  late final _layout = Listenable.merge([_drawerLayout, canvasScope.bars.revision]);
   @override
   ValueListenable<int> get revision => _revision;
   @override
@@ -93,6 +95,9 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
     denseScene = studyDenseScene(d);
+    // A face reads the document, player, imports and readers. Every change to
+    // those rebuilds the workspace, so no face outlives a workspace build.
+    _faces.clear();
     rasters.pixelRatio = MediaQuery.devicePixelRatioOf(context);
     for (final card in d.derivedCards) {
       if (card.derivedAsideCard && card.collapsed && card.unfoldedLayoutWidth == null) {
@@ -110,14 +115,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           final previousViewport = canvasScope.viewport.size;
           canvasScope.viewport.motion.viewport = Size(size.maxWidth, size.maxHeight);
           canvasScope.edits.measureSelectionControls();
-          canvasScope.edits.selectionToolbarDocked =
-              !canvasScope.transfer.snapshotting &&
-              !canvasScope.edits.selectionDragging &&
-              canvasScope.edits.selectionTransform.transformSession == null &&
-              canvasScope.edits.selectionReady &&
-              canvasScope.tools.activeTool == StudyTool.region &&
-              canvasScope.edits.selectionBounds != null &&
-              canvasScope.edits.selectionMenuRect() == null;
+          canvasScope.edits.selectionToolbarDocked = canvasScope.edits.shouldDockSelection;
           if (canvasScope.edits.selectionToolbarDocked) {
             canvasScope.viewport.motion.viewport = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
           }
@@ -147,13 +145,12 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                 enabled: overlay == null,
                 child: ExcludeFocus(
                   excluding: overlay != null,
-                  child: Offstage(
-                    offstage: overlay != null,
-                    child: PlatformDropTarget(
+                  child: Builder(
+                    builder: (dropContext) => PlatformDropTarget(
                       enable:
                           overlay == null &&
                           !canvasScope.repository.importing &&
-                          ModalRoute.isCurrentOf(context) == true,
+                          ModalRoute.isCurrentOf(dropContext) == true,
                       onDragDone: (details) {
                         final files = details.files.whereType<DropItemFile>().toList();
                         if (files.isNotEmpty) {
@@ -165,7 +162,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                           );
                         }
                       },
-                      child: canvas,
+                      child: Offstage(offstage: overlay != null, child: canvas),
                     ),
                   ),
                 ),
@@ -199,16 +196,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
             ],
           );
-          // A drawer backdrop samples the entire moving workspace. Only an
-          // empty mobile notebook needs to observe pinch changes here.
-          final mobile = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
-          final emptyGlass =
-              mobile && overlay == null && d.cards.isEmpty && !denseScene && !canvasScope.viewport.writing;
-          return ValueListenableBuilder<bool>(
-            valueListenable: emptyGlass ? canvasScope.input.pinching : const AlwaysStoppedAnimation(false),
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          return ListenableBuilder(
+            listenable: canvasScope.bars.revision,
             child: workspace,
-            builder: (_, pinching, child) =>
-                GlassBackdropScope(enabled: overlay != null || !mobile || (emptyGlass && !pinching), child: child!),
+            builder: (_, child) => GlassBackdropScope(
+              enabled: !mobileCanvas,
+              opposed: inkPaperTone(context, canvasScope.tools.paperColor).canvas != dark,
+              child: child!,
+            ),
           );
         },
       ),
@@ -234,7 +230,18 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           ..._worldLinks(d, stage),
           for (final c in mounted)
             if (!c.isSection) _placedCard(c, stage, cardLayer),
-          for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
+          if (d.pluginObjects.isNotEmpty)
+            Positioned.fill(
+              child: ListenableBuilder(
+                listenable: canvasScope.tools.selectMode,
+                builder: (_, _) => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
+                  ],
+                ),
+              ),
+            ),
           for (final preview in [false, true])
             ValueListenableBuilder<int>(
               valueListenable: canvasScope.viewport.visibility.inkRevision,
@@ -297,8 +304,6 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       theme.brightness,
       theme.colorScheme.primary.toARGB32(),
       chrome.paper.toARGB32(),
-      canvasScope.tools.paperColor,
-      canvasScope.tools.paperStyle,
       Localizations.localeOf(context),
       MediaQuery.textScalerOf(context).scale(16),
       denseScene,
@@ -339,26 +344,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           gestures: {
-            if (canvasScope.tools.activeTool == StudyTool.select)
-              _CompactTap: GestureRecognizerFactoryWithHandlers<_CompactTap>(_CompactTap.new, (tap) {
-                tap.enabled = compact;
-                tap.onTapUp = (_) {
-                  update(() {
-                    canvasScope.edits.selection
-                      ..clear()
-                      ..add(card.id);
-                    canvasScope.edits.detail.clear();
-                    canvasScope.edits.selectionReady = false;
-                    canvasScope.edits.regionSelection = canvasScope.edits.selectionBounds = null;
-                    canvasScope.edits.selectionPolygon = [];
-                  });
-                };
-              }),
-            if (!canvasScope.viewport.inking && canvasScope.tools.activeTool != StudyTool.eraser)
-              _CompactDoubleTap: GestureRecognizerFactoryWithHandlers<_CompactDoubleTap>(_CompactDoubleTap.new, (tap) {
-                tap.enabled = compact;
-                tap.onDoubleTap = () => canvasScope.viewport.centerCard(card);
-              }),
+            _CompactTap: GestureRecognizerFactoryWithHandlers<_CompactTap>(_CompactTap.new, (tap) {
+              tap.enabled = () => compact() && canvasScope.tools.activeTool == StudyTool.select;
+              tap.onTapUp = (_) => selectCanvasCard(canvasScope, card);
+            }),
+            _CompactDoubleTap: GestureRecognizerFactoryWithHandlers<_CompactDoubleTap>(_CompactDoubleTap.new, (tap) {
+              tap.enabled = () =>
+                  compact() && !canvasScope.viewport.inking && canvasScope.tools.activeTool != StudyTool.eraser;
+              tap.onDoubleTap = () => canvasScope.viewport.centerCard(card);
+            }),
           },
           child: face,
         ),
@@ -384,8 +378,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       maxWidth: c.rect.width,
       minHeight: c.rect.height,
       maxHeight: c.rect.height,
-      child: Transform.rotate(
-        angle: c.rotation,
+      child: _rotatedFace(
+        c,
         child: cache
             ? NotificationListener<ScrollNotification>(
                 onNotification: (event) {
@@ -399,6 +393,22 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     );
   }
 
+  Widget _rotatedFace(StudyCard c, {required Widget child}) {
+    Widget outline(BuildContext context) {
+      final selected = context.select<Set<String>, bool>((ids) => ids.contains(c.id));
+      if (!selected) return const SizedBox.shrink();
+      final side = BorderSide(color: chrome.accent, width: 2 * c.contentScale);
+      final shape = canvasShape(Corners.lg * c.contentScale, side: side);
+      final decoration = ShapeDecoration(shape: shape);
+      final box = DecoratedBox(key: ValueKey('study-outline/${c.id}'), decoration: decoration);
+      return IgnorePointer(child: box);
+    }
+
+    final layers = [child, Builder(key: ValueKey('study-outline-layer/${c.id}'), builder: outline)];
+    final stack = Stack(fit: StackFit.expand, children: layers);
+    return Transform.rotate(angle: c.rotation, child: stack);
+  }
+
   List<Widget> _worldLinks(StudyDocument d, Rect stage) {
     final edges = canvasScope.edits.selectionTransform.drag?.operation == DragOperation.copy
         ? null
@@ -406,7 +416,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     return [
       Positioned.fill(
         child: AnimatedBuilder(
-          animation: canvasScope.edits.links,
+          animation: Listenable.merge([canvasScope.edits.links, canvasScope.tools.selectMode]),
           builder: (_, _) => CanvasConnectionSurface(
             hoverEnabled:
                 canvasScope.tools.activeTool == StudyTool.select && canvasScope.edits.links.draggingId == null,
@@ -519,6 +529,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     );
   }
 
+  Color get _hint => inkPaperTone(context, canvasScope.tools.paperColor).canvas ? Colors.white : Colors.black;
+
   Widget _canvas(StudyDocument d) => RepaintBoundary(
     key: canvasScope.input.inputSurface,
     child: ClipRect(
@@ -529,7 +541,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           // be smaller than the hit area of a magnified reader.
           Semantics(container: true, explicitChildNodes: true, child: _paperInput(d, _paperLayers(d))),
           if (!canvasScope.transfer.snapshotting)
-            if (canvasScope.bars.openOverlay case final overlay?) overlayPanel(d, overlay),
+            if (canvasScope.bars.openOverlay case final overlay?)
+              ListenableBuilder(listenable: canvasScope.tools.revision, builder: (_, _) => overlayPanel(d, overlay)),
           if (widget.standalone)
             ValueListenableBuilder(
               valueListenable: canvasScope.edits.selectionTransform.controls,
@@ -552,8 +565,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                               _ => l10n.emptyCanvasHint,
                             },
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: _hint),
                           ),
                         ),
                       ),
@@ -568,8 +580,12 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           if (canvasScope.desk.deskReading.isNotEmpty) canvasScope.desk.deskReadingOverlay(d),
           _isolateUpdates(_editingControls(d)),
           if (!canvasScope.transfer.snapshotting) _isolateUpdates(WidgetScreenLayer(canvasScope)),
-          if (!canvasScope.edits.selectionToolbarDocked) canvasScope.edits.selectionToolbar(),
-          canvasScope.bars.shelf(),
+          if (!canvasScope.edits.selectionToolbarDocked)
+            ValueListenableBuilder(
+              valueListenable: canvasScope.edits.selectionTransform.controls,
+              builder: (_, _, _) => canvasScope.edits.selectionToolbar(),
+            ),
+          ListenableBuilder(listenable: canvasScope.bars.revision, builder: (_, _) => canvasScope.bars.shelf()),
           _isolateUpdates(Stack(clipBehavior: Clip.none, children: [_zoomControls()])),
         ],
       ),
@@ -578,8 +594,9 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
 
   // Keep chrome in this build only. The workspace is rebuilt on theme, document
   // or settings changes. Moving the selection alone never alters tool buttons.
+  late final _chrome = Listenable.merge([_layout, canvasScope.tools.revision]);
   Widget _editingControls(StudyDocument d) =>
-      ListenableBuilder(listenable: _drawerLayout, builder: (_, _) => _chromeControls(d));
+      ListenableBuilder(listenable: _chrome, builder: (_, _) => _chromeControls(d));
 
   Widget _chromeControls(StudyDocument d) {
     final palette = CanvasDockGroup(
@@ -588,7 +605,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       children: [canvasScope.tools.penDock()],
     );
     final bars = canvasScope.bars.fixedTopBars();
-    StudyCard? selected;
+    (StudyCard?, StudyTool, int?)? selected;
     Widget? actions;
     return ValueListenableBuilder(
       valueListenable: canvasScope.edits.selectionTransform.controls,
@@ -599,8 +616,10 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         final direct =
             canvasScope.tools.activeTool == StudyTool.select || canvasScope.tools.activeTool == StudyTool.region;
         final card = direct && !canvasScope.edits.selectionReady ? canvasScope.edits.singleFrameCard : null;
-        if (card != selected) {
-          selected = card;
+        final time = card?.type == 'video' ? canvasScope.media.localVideoTimes[card!.id] : null;
+        final target = (card, canvasScope.tools.activeTool, card?.type == 'lecture' ? widget.playheadMs : time);
+        if (target != selected) {
+          selected = target;
           actions = null;
         }
         if (card != null && canvasScope.edits.transformSession == null) {
@@ -694,15 +713,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   );
 
   Widget _retainedWorld(StudyDocument d) {
-    // A workspace update rebuilds the faces. A camera move repositions the
-    // same card widgets and their repaint boundaries without remounting them.
-    final layers = <StudyCard, ((Size, double, int, double), Widget)>{};
+    // Chrome, selection and camera updates reuse the faces. Within one
+    // workspace build only a resize or the paper behind a section changes one.
     Widget layer(StudyCard card) {
       final geometry = (card.rect.size, card.rotation, card.quarterTurns, card.contentScale);
-      final cached = layers[card];
-      if (cached != null && cached.$1 == geometry) return cached.$2;
+      final look = (geometry, card.isSection ? canvasScope.tools.paperColor : null);
+      final cached = _faces[card];
+      if (cached != null && cached.$1 == look) return cached.$2;
       final child = Semantics(container: true, explicitChildNodes: true, child: _cardLayer(d, card, buildCard(card)));
-      layers[card] = (geometry, child);
+      _faces[card] = (look, child);
       return child;
     }
 
@@ -715,13 +734,16 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           resident.add(card);
           return rasters.reader(card, () => layer(card), chrome.paper, chrome.paperInk);
         });
-        layers.removeWhere((card, _) => !resident.contains(card));
+        _faces.removeWhere((card, _) => !resident.contains(card));
         return world;
       },
     );
   }
 
-  Widget _paperLayers(StudyDocument d) {
+  Widget _paperLayers(StudyDocument d) =>
+      ListenableBuilder(listenable: canvasScope.bars.revision, builder: (_, _) => _paper(d));
+
+  Widget _paper(StudyDocument d) {
     Widget overlay(CustomPainter painter, [String? key]) => IgnorePointer(
       child: RepaintBoundary(
         child: CustomPaint(key: key == null ? null : ValueKey(key), painter: painter),
@@ -747,7 +769,14 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                   ),
                 ),
               ),
-              _retainedWorld(d),
+              ValueListenableBuilder(
+                valueListenable: canvasScope.edits.selectionTransform.controls,
+                child: _retainedWorld(d),
+                builder: (_, _, child) => Provider<Set<String>>.value(
+                  value: canvasScope.transfer.snapshotting ? const {} : Set.of(canvasScope.edits.selection),
+                  child: child,
+                ),
+              ),
               overlay(
                 CanvasInkTail(
                   document: d,
@@ -774,7 +803,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   }
 
   Widget _zoomControls() => ListenableBuilder(
-    listenable: _drawerLayout,
+    listenable: _layout,
     builder: (_, child) {
       if (!canvasScope.bars.showZoomControls) return const SizedBox.shrink();
       final width = canvasScope.bars.drawerInset;

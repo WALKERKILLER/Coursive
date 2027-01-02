@@ -87,6 +87,9 @@ abstract class CanvasPdfBase<W extends StatefulWidget> extends State<W> {
 
 abstract class DocumentRepositoryBase extends CanvasComponent {
   DocumentRepositoryBase(super.canvasScope);
+  // Keep the desktop focus check's route dependency on the mounted surface.
+  @override
+  BuildContext get context => canvasScope.input.inputSurface.currentContext ?? super.context;
   CanvasPersistence get persistence;
   bool get remotePending;
   Object? get saveError;
@@ -332,6 +335,15 @@ abstract class EditingBase extends CanvasComponent {
   void deleteSelection();
   void removeCards(Set<String> ids, {bool includeSelectedInk = false});
   void clearSelection();
+  void resetSelection();
+  bool get shouldDockSelection =>
+      !canvasScope.transfer.snapshotting &&
+      !selectionDragging &&
+      transformSession == null &&
+      selectionReady &&
+      canvasScope.tools.activeTool == StudyTool.region &&
+      selectionBounds != null &&
+      selectionMenuRect() == null;
   bool get hasSelectedImage;
   void measureSelectionControls();
   Rect? selectionMenuRect();
@@ -397,6 +409,7 @@ abstract class SceneBase extends CanvasComponent {
 
 abstract class DrawingToolsBase extends CanvasComponent {
   DrawingToolsBase(super.canvasScope);
+  final revision = ValueNotifier(0), selectMode = ValueNotifier(true);
   StudyTool get activeTool;
   set activeTool(StudyTool value);
   int get penColor;
@@ -584,6 +597,13 @@ abstract class MediaBase extends CanvasComponent {
 abstract class CanvasChromeBase extends CanvasComponent {
   static double get topBarHeight => CanvasToolbarLayout.height;
   CanvasChromeBase(super.canvasScope);
+  final revision = ValueNotifier(0);
+  void changeLayout(VoidCallback action) {
+    action();
+    revision.value++;
+    canvasScope.edits.refreshSelection();
+  }
+
   Future<void> paperSettings();
   Future<void> pageIndex();
   Future<void> openMaterialFolder();

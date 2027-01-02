@@ -101,7 +101,7 @@ mixin StudyShelf on CanvasChromeBase {
   }
 
   @override
-  void toggleShelf() => update(() {
+  void toggleShelf() => changeLayout(() {
     shelfTab = shelfTab == null ? shelfShown ?? ShelfTab.of(widget.player).first : null;
     shelfShown = shelfTab ?? shelfShown;
   });
@@ -132,7 +132,7 @@ mixin StudyShelf on CanvasChromeBase {
           courses: canvasScope.drawer.courses,
           side: side,
           tab: shown,
-          select: (value) => update(() {
+          select: (value) => changeLayout(() {
             shelfTab = value;
             if (value != null) shelfShown = value;
           }),
