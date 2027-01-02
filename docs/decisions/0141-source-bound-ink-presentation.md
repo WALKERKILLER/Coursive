@@ -6,25 +6,19 @@ Superseded by [0142](0142-native-ink-cleanup.md)
 Class: architecture
 
 ## Context and Problem Statement
-
-Transcribed handwriting has a different editing lifetime from its pressure samples. Both must follow the same document and remain individually reversible.
+Recognized text and pen samples have separate editing lifetimes.
 
 ## Decision Drivers
-
-Preserve provenance, avoid duplicate samples, keep local font changes independent of assistant availability and avoid a second transformation history.
+Reversible edits and source fidelity.
 
 ## Considered Options
-
-Replace strokes with cards, attach copies of rendered content to each stroke, or bind a presentation to a disjoint set of source IDs.
+Cards, per-stroke copies or a shared presentation.
 
 ## Decision Outcome
-
-Bind one independently editable block per group. Source bounds and layer follow the current stroke set. Projection uses the existing paper surface. Font IDs and text travel with the document, while font files and temporary comparisons stay on the device.
+Each presentation referred to a disjoint set of stroke IDs.
 
 ## Pros and Cons of the Options
-
-Cards allow independent placement but lose pressure and paper attachment. Per-stroke payloads simplify lookup but multiply large strings and permit contradictory edits. Groups require reference checks on deletion and transfer but permit a single undo boundary and a lossless source view.
+Replacing strokes with cards lost pen pressure and paper attachment. Per-stroke copies duplicated text and could diverge. A shared presentation required checking stroke references on deletion and transfer.
 
 ## Links
-
 [Reversible handwriting review](../specs/0055-ink-beautification.md) and [document coordinate spaces](0140-document-coordinate-spaces.md).

@@ -5,24 +5,19 @@ Deprecated
 Class: architecture
 
 ## Context and Problem Statement
-This number held how one learning platform was reached through specific institutions' single sign-on. The core no longer contains platform-specific code; connections to external platforms are source plugins ([source-provider plugins](../specs/0024-source-provider-plugins.md)).
+Institutional sign-in varies by platform.
 
 ## Decision Drivers
-- The core names no institution or platform.
+Keep the core independent of institutions.
 
 ## Considered Options
-- Keep the decision in the core.
-- Move it with the platform code into its plugin.
+Core adapter or source plugin.
 
 ## Decision Outcome
-Chosen option: move it with the platform code into its plugin.
+The source plugin owns sign-in.
 
 ## Pros and Cons of the Options
-### Keep the decision in the core
-- Bad: the core would describe a platform it no longer contains.
-
-### Move it with the platform code into its plugin
-- Good: the decision stays next to the code it explains.
+A core adapter would tie the core to institution-specific sign-in rules. The plugin keeps those rules with the platform code.
 
 ## Links
-- [Source-provider plugins](../specs/0024-source-provider-plugins.md)
+[Source-provider contract](../specs/0024-source-provider-plugins.md)

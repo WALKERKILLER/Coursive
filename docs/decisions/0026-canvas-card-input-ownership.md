@@ -6,29 +6,19 @@ Superseded by [0027](0027-stylus-card-holds.md)
 Class: feature
 
 ## Context and Problem Statement
-
-Video picture gestures competed with canvas navigation, and title drags could move a card while the user intended to move the viewport. Touch and stylus need distinct ownership rules across all material cards.
+Embedded players competed with canvas gestures.
 
 ## Decision Drivers
-
-Navigate from any material surface, move a card deliberately, preserve writing and playback controls, and allow a pinch to span different materials.
+One camera across card boundaries.
 
 ## Considered Options
-
-- Let each embedded material recognize its own navigation gestures.
-- Make all card surfaces unconditionally drag the card.
-- Route card navigation through the canvas and reserve explicit controls for their widgets.
+Widget gestures, direct card drags or canvas routing.
 
 ## Decision Outcome
-
-The canvas routes touch navigation and stationary holds for card surfaces. Video picture regions mark their contacts before the canvas listener receives them; playback controls retain separate hit regions. The same pointer tracker handles video, PDF, image and blank contacts, so mixed-surface pinch gestures share one camera. A pen can transform a card only through an enclosing selection. Device-specific timing and control behavior are defined in [drawing controls](../drawing-controls.md).
+The canvas routes navigation across materials. Playback controls keep separate hit regions. See the [gesture contract](../specs/0034-canvas-gesture-and-uniform-scale.md) for holds and pen input.
 
 ## Pros and Cons of the Options
-
-Shared routing gives materials consistent navigation and avoids competing video scrub gestures. It requires explicit boundaries around embedded controls. Widget-owned navigation is simpler in isolation but cannot reliably coordinate contacts across materials. Immediate card movement is quick but makes browsing and handwriting prone to accidental layout changes.
+Individual widgets could not reliably coordinate a pinch across cards. Direct drags risked moving cards while browsing or writing. Canvas routing required explicit boundaries around controls.
 
 ## Links
-
-- Supersedes [hold selection](0025-material-hold-selection.md).
-- [Input-mode tests](../../app/test/study_input_modes_test.dart)
-- [Video input tests](../../app/test/study_video_hold_test.dart)
+[Predecessor](0025-material-hold-selection.md) · [Drawing controls](../drawing-controls.md) · [Input tests](../../app/test/study_input_modes_test.dart) · [Video tests](../../app/test/study_video_hold_test.dart)
