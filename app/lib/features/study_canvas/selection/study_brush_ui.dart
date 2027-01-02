@@ -186,11 +186,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
   @override
   void chooseTool(StudyTool tool) {
     canvasScope.input.contacts.toolSelected();
-    if (canvasScope.edits.editingConnectionId != null) {
-      canvasScope.edits.editingConnectionId = null;
-      canvasScope.edits.edgePanel = null;
-      revision.value++;
-    }
+    if (canvasScope.edits.editingConnectionId != null) canvasScope.edits.dismissConnection();
     if (tool != activeTool) canvasScope.edits.links.clear();
     if (activeTool == tool && (tool == StudyTool.pen || tool == StudyTool.highlighter || tool == StudyTool.eraser)) {
       if (canvasScope.viewport.inking && canvasScope.edits.wholeCardSelected) {

@@ -35,8 +35,7 @@ import 'study_drawer.dart';
 
 class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   SceneRenderer(super.canvasScope);
-  final _layers = <StudyCard, (Record, Widget)>{};
-  Record? _environment;
+  final _faces = <StudyCard, (Record, Widget)>{};
   late final rasters = CardRasterPool(canvasScope);
   @override
   Listenable get settledScale => rasters.settled;
@@ -96,6 +95,9 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
     denseScene = studyDenseScene(d);
+    // A face reads the document, player, imports and readers. Every change to
+    // those rebuilds the workspace, so no face outlives a workspace build.
+    _faces.clear();
     rasters.pixelRatio = MediaQuery.devicePixelRatioOf(context);
     for (final card in d.derivedCards) {
       if (card.derivedAsideCard && card.collapsed && card.unfoldedLayoutWidth == null) {
@@ -194,7 +196,16 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
             ],
           );
-          return GlassBackdropScope(enabled: !mobileCanvas, child: workspace);
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          return ListenableBuilder(
+            listenable: canvasScope.bars.revision,
+            child: workspace,
+            builder: (_, child) => GlassBackdropScope(
+              enabled: !mobileCanvas,
+              opposed: inkPaperTone(context, canvasScope.tools.paperColor).canvas != dark,
+              child: child!,
+            ),
+          );
         },
       ),
     );
@@ -297,12 +308,6 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       MediaQuery.textScalerOf(context).scale(16),
       denseScene,
     ].join('|');
-    final edits = canvasScope.edits, media = canvasScope.media;
-    final reader = (canvasScope.reader.focusedMaterial?.id, edits.textCard?.id, edits.editingPassage);
-    final video = (media.activeLocalVideo, media.receiptLectures.length);
-    final environment = (d, appearance, reader, video, canvasScope.transfer.snapshotting);
-    if (environment != _environment) _layers.clear();
-    _environment = environment;
     rasters.prepare(d, cards, view, retained, appearance, progressive: lesson);
     if (canvasScope.edits.newText) cards.add(canvasScope.edits.textCard!);
     return cards;
@@ -708,44 +713,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   );
 
   Widget _retainedWorld(StudyDocument d) {
-    final marks = <String, int>{};
-    for (final source in d.derivedCards.where((c) => d.visible(c.layer)).expand((c) => c.sources)) {
-      marks[source.objectId] = Object.hash(marks[source.objectId], source);
-    }
-    // Translation only moves the frame. Size and content determine the face.
+    // Chrome, selection and camera updates reuse the faces. Within one
+    // workspace build only a resize or the paper behind a section changes one.
     Widget layer(StudyCard card) {
       final geometry = (card.rect.size, card.rotation, card.quarterTurns, card.contentScale);
-      final signature = (
-        geometry,
-        (d.editable(card.layer), d.canTransformCard(card), card.positionLocked),
-        (card.text, card.title, card.headerTitle, card.format, card.generation, card.portal),
-        (card.page, card.pageCount, card.pageAspect, card.path, card.source, card.pdfPaged, card.pdfColumn),
-        (card.collapsed, card.sectionId, card.sectionColor, card.paperWidth, marks[card.id]),
-        (Object.hashAll(card.readingMarks), Object.hashAll(card.sources)),
-        card.isSection ? canvasScope.tools.paperColor : null,
-        Object.hashAll(
-          card.blocks.map(
-            (b) => Object.hash(
-              b.type,
-              b.text,
-              Object.hashAll(b.items),
-              Object.hashAll(b.columns),
-              Object.hashAll(b.rows.map(Object.hashAll)),
-              b.language,
-              b.hint,
-              b.answer,
-            ),
-          ),
-        ),
-        Object.hashAll(card.responses.entries.map((e) => Object.hash(e.key, e.value))),
-        card.isSection && card.collapsed ? d.cards.where((x) => x.sectionId == card.id).length : 0,
-      );
-      final live =
-          card == canvasScope.edits.textCard || const {'audio-recording', 'import-pending'}.contains(card.generation);
-      final cached = live ? null : _layers[card];
-      if (cached != null && cached.$1 == signature) return cached.$2;
+      final look = (geometry, card.isSection ? canvasScope.tools.paperColor : null);
+      final cached = _faces[card];
+      if (cached != null && cached.$1 == look) return cached.$2;
       final child = Semantics(container: true, explicitChildNodes: true, child: _cardLayer(d, card, buildCard(card)));
-      if (!live) _layers[card] = (signature, child);
+      _faces[card] = (look, child);
       return child;
     }
 
@@ -758,7 +734,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           resident.add(card);
           return rasters.reader(card, () => layer(card), chrome.paper, chrome.paperInk);
         });
-        _layers.removeWhere((card, _) => !resident.contains(card));
+        _faces.removeWhere((card, _) => !resident.contains(card));
         return world;
       },
     );
@@ -795,7 +771,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               ),
               ValueListenableBuilder(
                 valueListenable: canvasScope.edits.selectionTransform.controls,
-                child: ListenableProvider.value(value: d, child: _retainedWorld(d)),
+                child: _retainedWorld(d),
                 builder: (_, _, child) => Provider<Set<String>>.value(
                   value: canvasScope.transfer.snapshotting ? const {} : Set.of(canvasScope.edits.selection),
                   child: child,

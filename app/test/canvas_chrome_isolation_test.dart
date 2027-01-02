@@ -364,6 +364,10 @@ void main() {
         expect(inkPaperTone(s.context, color).canvas, color == colors.first || color == colors.last);
         expect(paper().color, color);
         expect(paper().scheme, scheme);
+        final bar = find.ancestor(of: _key('study-tool-select'), matching: find.byType(GlassSurface)).first;
+        final pane = Color.alphaBlend(GlassSurface.fillOf(t.element(bar)), expected).computeLuminance() + .05;
+        final label = scheme.onSurfaceVariant.computeLuminance() + .05;
+        expect(label / pane, greaterThan(4.5), reason: 'toolbar over ${paperColors[color]}');
       }
       final grid = find.text(l10n.canvasPaperGrid);
       await t.ensureVisible(grid);

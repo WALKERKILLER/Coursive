@@ -708,9 +708,9 @@ mixin CanvasCards on SceneBase {
                     onDown: canvasScope.input.contacts.readerAxes,
                     child: canvasScope.reader.focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()
-                        : c.pdfSheet || c.readerCard
+                        : c.pdfSheet || c.readerCard || c.canvasAside
                         ? ListenableBuilder(
-                            listenable: c.nativePdf ? canvasScope.tools.revision : canvasScope.tools.selectMode,
+                            listenable: canvasScope.tools.selectMode,
                             builder: (_, _) {
                               final body = canvasScope.reader.cardBody(d, c);
                               if (!c.markdownReader) return body;

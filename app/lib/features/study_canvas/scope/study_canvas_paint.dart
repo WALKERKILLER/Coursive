@@ -4,7 +4,6 @@ import 'dart:ui' show PointMode;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:provider/provider.dart';
 
 import '../camera/canvas_camera_motion.dart';
 import '../ink/canvas_ink_gesture.dart';
@@ -445,15 +444,8 @@ class _RetainedInkState extends State<RetainedInk> {
   @override
   void initState() {
     super.initState();
-    widget.changes.addListener(_onInk);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Undo and redo notify the document. Appended strokes use the paper's incremental stream.
-    if (widget.paper != null) context.watch<StudyDocument?>();
     _reset();
+    widget.changes.addListener(_onInk);
   }
 
   @override

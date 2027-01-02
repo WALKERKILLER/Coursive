@@ -131,13 +131,7 @@ mixin StudyPenPalette on DrawingToolsBase {
     placement: penPlacement,
     thickness: penPlacement.vertical ? 36 : 42,
     centerHandle: true,
-    onChanged: (p) {
-      canvasScope.bars.changeLayout(() {
-        penPlacement = p;
-        canvasScope.bars.dockSmall = false;
-      });
-      unawaited(canvasScope.drawer.saveLayout());
-    },
+    onChanged: (p) => canvasScope.edits.moveDock('pens', p),
     trailing: canvasScope.bars.buildAction(
       canvasScope.bars.dockSmall ? '展开笔盒' : '收起笔盒',
       canvasScope.bars.dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
