@@ -19,9 +19,23 @@ test(
 		const root = join(home, "plugin");
 		execFileSync(process.execPath, [fileURLToPath(new URL("./package-antigravity.mjs", import.meta.url)), root]);
 		const read = (path) => readFile(join(root, path), "utf8");
-		const config = JSON.parse(await read("mcp_config.json")).mcpServers.desk;
+		const { mcpServers } = JSON.parse(await read("mcp_config.json"));
+		assert.ok(!Object.hasOwn(mcpServers, "desk"));
+		const config = mcpServers.coursive;
 		assert.equal(config.command, "node");
-		assert.ok((await read("rules/AGENTS.md")).trim().split("\n").length <= 10);
+		assert.deepEqual(config.args, ["${PLUGIN_ROOT}/scripts/bridge.mjs"]);
+		const rules = (await read("rules/AGENTS.md")).trim();
+		assert.ok(rules.split("\n").length <= 10);
+		assert.match(rules, /use the `coursive` MCP tools/i);
+		for (const name of ["canvas_map", "list_courses", "find_capabilities", "ui_snapshot"]) {
+			assert.equal(config.tools[name]?.eager, true, name);
+			assert.ok(
+				publicTools.some((tool) => tool.name === name),
+				name,
+			);
+			assert.ok(rules.includes(name), name);
+		}
+		assert.match(rules, /Never bypass .*MCP.*CLI.*source code.*library files.*private state files/i);
 		for (const name of ["coursive-canvas", "coursive-cli", "coursive-4layer-review"]) {
 			const instructions = await read("skills/" + name + "/SKILL.md");
 			assert.ok(instructions.startsWith("---\nname: " + name + "\n"));
