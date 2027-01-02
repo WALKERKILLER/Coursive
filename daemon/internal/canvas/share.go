@@ -56,6 +56,11 @@ func (l *Service) identifyVideo(ctx context.Context, root *os.Root, ref canvasRe
 				break
 			}
 		}
+		if f == nil && e == nil {
+			if outside, _, err := l.OpenRecording(ctx, ref.raw); err == nil {
+				f = outside
+			}
+		}
 	}
 	if e == nil && f != nil {
 		defer f.Close()

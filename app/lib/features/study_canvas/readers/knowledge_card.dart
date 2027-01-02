@@ -1,5 +1,6 @@
 import '../../../core/format.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/markdown_theme.dart';
 import '../../../widgets/coursive_markdown.dart';
 import '../../practice/quiz.dart';
 import '../../practice/quiz_models.dart';
@@ -118,7 +119,10 @@ class CanvasKnowledgeBody extends StatelessWidget {
         ),
         'math' => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Math.tex(b.text, onError: (_, _) => SelectableText(b.text)),
+          child: Math.tex(
+            mathOnSurface(b.text, Theme.of(context).colorScheme),
+            onError: (_, _) => SelectableText(b.text),
+          ),
         ),
         'exercise' => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

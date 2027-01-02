@@ -37,15 +37,23 @@ type Status struct {
 	LibraryID string `json:"libraryId"`
 	Epoch     uint64 `json:"epoch"`
 	Stage     string `json:"stage,omitempty"`
-	Done      int    `json:"done"`
-	Total     int    `json:"total"`
-	Error     string `json:"error,omitempty"`
-	Backup    bool   `json:"backup"`
-	Verified  bool   `json:"verified"`
+	// Kind is "move" while the library changes folders. Other operations
+	// leave it empty.
+	Kind     string `json:"kind,omitempty"`
+	Done     int    `json:"done"`
+	Total    int    `json:"total"`
+	Error    string `json:"error,omitempty"`
+	Backup   bool   `json:"backup"`
+	Verified bool   `json:"verified"`
 	// Repairs lists what the last upgrade fixed in the old library, while
 	// its backup is retained.
 	Repairs []upgrade.Repair `json:"repairs,omitempty"`
 }
+
+const (
+	kindMove     = "move"
+	stageMissing = "missing"
+)
 
 func identity(id string, epoch uint64) string { return fmt.Sprintf("%s:%d", id, epoch) }
 func (h *DaemonHost) status() Status          { h.mu.Lock(); defer h.mu.Unlock(); return h.state }
@@ -60,6 +68,12 @@ func (h *DaemonHost) progress(stage string, n, total int) {
 }
 
 func (h *DaemonHost) start() error {
+	if h.missingLibrary() {
+		h.set("upgrade", func(s *Status) {
+			*s = Status{State: "failed", Stage: stageMissing, Error: "找不到资料库文件夹，请连接磁盘后重试"}
+		})
+		return nil
+	}
 	if err := os.MkdirAll(filepath.Dir(h.root), 0700); err != nil {
 		return err
 	}
@@ -77,9 +91,14 @@ func (h *DaemonHost) start() error {
 		return err
 	}
 	if inv.Version == 4 {
-		h.state = Status{State: "upgrading", Stage: "inventory", Operation: rand.Text()}
+		h.set("upgrade", func(s *Status) { *s = Status{State: "upgrading", Stage: "inventory", Operation: rand.Text()} })
 		h.wait.Go(func() { h.migrate(h.root, true) })
 		return nil
+	}
+	// A move that ended before it could clear its mark is complete here.
+	if root, err := os.OpenRoot(h.root); err == nil {
+		settleCopy(root)
+		root.Close()
 	}
 	return h.activate(1, false, "")
 }
@@ -99,10 +118,12 @@ func (h *DaemonHost) activate(epoch uint64, rebuild bool, rollback string) error
 	}
 	h.slot.install(g)
 	h.set("library_switched", func(s *Status) {
+		kind := s.Kind
 		*s = Status{State: "active", LibraryID: g.id, Epoch: g.epoch, Verified: true, Backup: backup, Repairs: repairs}
 		if rollback != "" {
 			s.Error = rollback
 			s.Stage = "rolled_back"
+			s.Kind = kind
 		}
 	})
 	return nil
@@ -114,6 +135,24 @@ func (h *DaemonHost) begin(source string) (Status, error) {
 	if h.ctx.Err() != nil || (h.state.State != "active" && h.state.State != "failed") {
 		return h.state, errors.New("已有操作正在进行")
 	}
+	if h.state.Stage == stageMissing {
+		return h.state, errors.New("找不到资料库文件夹")
+	}
+	if h.state.State == "failed" && h.state.Kind == kindMove {
+		// The move already chose one complete folder. Only opening is left.
+		if !isFolder(h.root) {
+			return h.state, errors.New("找不到资料库文件夹")
+		}
+		h.state.State, h.state.Stage, h.state.Error = "upgrading", "opening", ""
+		h.bus.Publish("upgrade", h.state)
+		epoch := h.state.Epoch + 1
+		h.wait.Go(func() {
+			if err := h.activate(epoch, false, ""); err != nil {
+				h.failed(err, false)
+			}
+		})
+		return h.state, nil
+	}
 	startup := h.state.Epoch == 0
 	if startup {
 		source = h.root
@@ -121,6 +160,7 @@ func (h *DaemonHost) begin(source string) (Status, error) {
 		return h.state, fs.ErrInvalid
 	}
 	h.state.State = "upgrading"
+	h.state.Kind = ""
 	h.state.Stage = "inventory"
 	h.state.Error = ""
 	h.state.Operation = rand.Text()

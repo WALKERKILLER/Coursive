@@ -122,8 +122,8 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 			hs.Close()
 		}
 	}()
-	ready(Ready{SettingsKey: h.settingsKey, Port: port, Token: token, Library: h.root, Data: dataDir, Version: server.Version})
-	slog.Info("daemon listening", "addr", ln.Addr().String(), "library", h.root)
+	ready(Ready{SettingsKey: h.settingsKey, Port: port, Token: token, Library: h.location(), Data: dataDir, Version: server.Version})
+	slog.Info("daemon listening", "addr", ln.Addr().String(), "library", h.location())
 	err = hs.Serve(ln)
 	cancel()
 	<-stopped
@@ -151,6 +151,15 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		return err
 	}
 	g.closeWith(func() { st.Close() })
+	moved, err := h.movedFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if moved != "" {
+		if err = st.RelocateMedia(ctx, moved, cfg.LibraryRoot); err != nil {
+			return err
+		}
+	}
 	lib, err := library.Open(cfg.LibraryRoot, st)
 	if err != nil {
 		return err
@@ -287,6 +296,12 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	srv.Data = &datasync.Service{Link: link, Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
+	if moved != "" {
+		srv.Data.LibraryMoved(moved)
+		if err = h.settleMoved(ctx); err != nil {
+			return err
+		}
+	}
 	if err = h.prepareReplication(srv.Data); err != nil {
 		return err
 	}

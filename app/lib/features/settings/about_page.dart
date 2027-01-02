@@ -12,6 +12,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
+import '../../theme/markdown_theme.dart';
 import '../../theme/tokens.dart';
 import '../../theme/glass.dart';
 import '../../widgets/coursive_logo.dart';
@@ -318,7 +319,9 @@ class _ReleaseCardState extends State<_ReleaseCard> {
                 constraints: const BoxConstraints(maxHeight: 200),
                 child: SingleChildScrollView(
                   primary: false,
-                  child: GptMarkdown(_quietHeadings(r.notes), style: tt.bodyMedium?.copyWith(height: 1.5)),
+                  child: MarkdownTheme(
+                    child: GptMarkdown(_quietHeadings(r.notes), style: tt.bodyMedium?.copyWith(height: 1.5)),
+                  ),
                 ),
               ),
             ],

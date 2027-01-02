@@ -76,17 +76,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -22294,6 +22291,186 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法连接中继，请检查地址和网络'**
   String get devicesRelayUnreachable;
+
+  /// No description provided for @recordingFolderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'录像保存位置'**
+  String get recordingFolderTitle;
+
+  /// No description provided for @recordingFolderLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库内'**
+  String get recordingFolderLibrary;
+
+  /// No description provided for @recordingFolderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'新下载的录像会放进所选文件夹里的「Coursive Recordings」。那里的录像不会同步，也不在备份中。已有录像留在原处，仍可播放。'**
+  String get recordingFolderHint;
+
+  /// No description provided for @recordingFolderAndroidHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'卸载 Coursive 时，Android 会一并删除这里的录像。'**
+  String get recordingFolderAndroidHint;
+
+  /// No description provided for @recordingFolderUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到这个文件夹。请连接磁盘，或重新选择。'**
+  String get recordingFolderUnavailable;
+
+  /// No description provided for @recordingFolderUseLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'改回资料库内'**
+  String get recordingFolderUseLibrary;
+
+  /// No description provided for @recordingFolderFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'可用 {value}'**
+  String recordingFolderFree(String value);
+
+  /// No description provided for @recordingFolderSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更改录像保存位置'**
+  String get recordingFolderSaved;
+
+  /// No description provided for @storageRecordings.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库外的录像'**
+  String get storageRecordings;
+
+  /// No description provided for @libraryMoveAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动到其他文件夹'**
+  String get libraryMoveAction;
+
+  /// No description provided for @libraryMovePick.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择资料库要放进哪个文件夹'**
+  String get libraryMovePick;
+
+  /// No description provided for @libraryMoveConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动资料库？'**
+  String get libraryMoveConfirmTitle;
+
+  /// No description provided for @libraryMoveTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'新位置：{path}'**
+  String libraryMoveTo(String path);
+
+  /// No description provided for @libraryMoveSame.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库会直接移过去，共 {size}。'**
+  String libraryMoveSame(String size);
+
+  /// No description provided for @libraryMoveCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要复制 {size}，目标磁盘可用 {free}。复制时可以继续使用。原文件夹会保留，由你自行删除。'**
+  String libraryMoveCopy(String size, String free);
+
+  /// No description provided for @libraryMoveCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'不要选择网盘自动同步的文件夹，否则资料库可能损坏。'**
+  String get libraryMoveCloud;
+
+  /// No description provided for @libraryMoveStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始移动'**
+  String get libraryMoveStart;
+
+  /// No description provided for @libraryMoveCopying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在复制 {done} / {total}，可以继续使用'**
+  String libraryMoveCopying(String done, String total);
+
+  /// No description provided for @libraryMoveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在移动资料库'**
+  String get libraryMoveTitle;
+
+  /// No description provided for @libraryMoveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请保持 Coursive 打开，完成后会自动继续。'**
+  String get libraryMoveHint;
+
+  /// No description provided for @libraryMoveStageCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在复制最后的改动'**
+  String get libraryMoveStageCopy;
+
+  /// No description provided for @libraryMoveStageVerify.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在核对文件'**
+  String get libraryMoveStageVerify;
+
+  /// No description provided for @libraryMoveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动没有完成，资料库仍在原来的位置。'**
+  String get libraryMoveFailed;
+
+  /// No description provided for @libraryMovePrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'原文件夹已保留：{path}。确认资料完整后可以自行删除。'**
+  String libraryMovePrevious(String path);
+
+  /// No description provided for @libraryMoveForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'不再提示'**
+  String get libraryMoveForget;
+
+  /// No description provided for @libraryLocationFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备的资料库保存在应用内，不能更改位置。'**
+  String get libraryLocationFixed;
+
+  /// No description provided for @libraryMissingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到资料库'**
+  String get libraryMissingTitle;
+
+  /// No description provided for @libraryMissingBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库应当在 {path}。请连接它所在的磁盘，然后重试。'**
+  String libraryMissingBody(String path);
+
+  /// No description provided for @libraryMissingDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用默认位置'**
+  String get libraryMissingDefault;
+
+  /// No description provided for @libraryMissingDefaultBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将打开默认位置的资料库，那里没有时会新建一个空的。原来的资料库不会被改动。'**
+  String get libraryMissingDefaultBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

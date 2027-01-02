@@ -21,6 +21,7 @@ import '../../widgets/loading.dart';
 import '../../widgets/organic_shapes.dart';
 import '../../widgets/states.dart';
 import '../../widgets/wavy_progress.dart';
+import 'library_location.dart';
 import 'upgrade_progress_ring.dart';
 
 String _stage(Object? stage) => switch (stage) {
@@ -100,7 +101,9 @@ class LibraryProgress extends StatelessWidget {
           : overlay
           ? UpgradeViewMode.overlay
           : UpgradeViewMode.page,
-      onRetry: () => app.api.importLibrary(''),
+      folder: '${app.health['library'] ?? ''}',
+      onRetry: app.upgrade['stage'] == 'missing' ? app.api.retryMissingLibrary : () => app.api.importLibrary(''),
+      onDefault: () => app.api.retryMissingLibrary(useDefault: true),
     );
   }
 }
@@ -109,10 +112,20 @@ enum UpgradeViewMode { page, overlay, compact }
 
 /// Renders one upgrade [status] as reported by the daemon.
 class LibraryUpgradeView extends StatefulWidget {
-  const LibraryUpgradeView({super.key, required this.status, this.mode = UpgradeViewMode.page, this.onRetry});
+  const LibraryUpgradeView({
+    super.key,
+    required this.status,
+    this.mode = UpgradeViewMode.page,
+    this.folder = '',
+    this.onRetry,
+    this.onDefault,
+  });
+
+  /// Where the library should be, for a library that is missing.
+  final String folder;
   final Map<String, dynamic> status;
   final UpgradeViewMode mode;
-  final Future<Object?> Function()? onRetry;
+  final Future<Object?> Function()? onRetry, onDefault;
 
   @override
   State<LibraryUpgradeView> createState() => _LibraryUpgradeViewState();
@@ -167,7 +180,16 @@ class _LibraryUpgradeViewState extends State<LibraryUpgradeView> {
             opacity: a,
             child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(a), child: child),
           ),
-          child: failed
+          child: status['stage'] == 'missing'
+              ? LibraryMissingPanel(
+                  key: const ValueKey('missing'),
+                  folder: widget.folder,
+                  onRetry: widget.onRetry,
+                  onDefault: widget.onDefault,
+                )
+              : status['kind'] == 'move' && !failed
+              ? LibraryMovePanel(key: const ValueKey('move'), status: status)
+              : failed
               ? _FailurePanel(key: const ValueKey('failed'), status: status, onRetry: widget.onRetry)
               : _ProgressPanel(
                   key: const ValueKey('progress'),
@@ -956,14 +978,14 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
       label: Text(_working ? l10n.upgradeInspect : l10n.upgradeImport),
       onPressed: busy ? null : _run,
     );
-    if (widget.onboarding && !running && status['error'] == null) return action;
+    if (widget.onboarding && (status['kind'] == 'move' || !running && status['error'] == null)) return action;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           action,
-          if (running || status['error'] != null) const LibraryProgress(compact: true),
+          if (status['kind'] != 'move' && (running || status['error'] != null)) const LibraryProgress(compact: true),
           if (!running && repairs.isNotEmpty && !repairsDismissed && !widget.onboarding)
             UpgradeRepairs(
               repairs: repairs,

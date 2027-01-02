@@ -13,4 +13,5 @@ type Service struct {
 	tpl                  atomic.Pointer[Templates]
 	pendingCourseBatches map[string]courseFileReceipt
 	artifactDownloads    map[string]struct{}
+	recordingFolder      atomic.Pointer[string]
 }

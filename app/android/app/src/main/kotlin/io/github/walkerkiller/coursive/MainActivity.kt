@@ -51,7 +51,22 @@ class MainActivity : FlutterActivity() {
         if (hasFocus) preferFastDisplayMode()
     }
 
+    /// The app's own folder on each mounted storage volume. No permission is needed.
+    private fun volumes(): List<Map<String, Any>> {
+        val storage = getSystemService(android.os.storage.StorageManager::class.java)
+        return getExternalFilesDirs(null).filterNotNull().mapNotNull { dir ->
+            val volume = storage.getStorageVolume(dir) ?: return@mapNotNull null
+            if (volume.state != android.os.Environment.MEDIA_MOUNTED) return@mapNotNull null
+            mapOf(
+                "path" to dir.absolutePath,
+                "name" to volume.getDescription(this),
+                "removable" to volume.isRemovable,
+                "free" to dir.usableSpace,
+            )
+        }
+    }
     @Suppress("DEPRECATION")
+
     private fun preferFastDisplayMode() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -155,6 +170,7 @@ class MainActivity : FlutterActivity() {
                     "sdk" to Build.VERSION.SDK_INT,
                     "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
                     "timezone" to java.util.TimeZone.getDefault().id,
+                    "volumes" to volumes(),
                 ),
             )
             "extractAsset" -> {

@@ -97,6 +97,16 @@ CREATE TABLE IF NOT EXISTS device.media_bindings (
   PRIMARY KEY (library_id, media_id)
 );
 
+-- Recordings downloaded outside the library. The file belongs to this device
+-- and never syncs. A size of 0 reserves the path for a download in progress.
+CREATE TABLE IF NOT EXISTS device.recordings (
+  lecture_id TEXT PRIMARY KEY,
+  path TEXT NOT NULL UNIQUE,
+  size INTEGER NOT NULL DEFAULT 0,
+  modified INTEGER NOT NULL DEFAULT 0,
+  meta_json TEXT NOT NULL DEFAULT '{}'
+);
+
 CREATE TABLE IF NOT EXISTS device.sync_outbox (
   library_id TEXT NOT NULL,
   target_id TEXT NOT NULL,

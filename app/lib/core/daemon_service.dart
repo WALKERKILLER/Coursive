@@ -265,6 +265,13 @@ class DaemonService extends ChangeNotifier {
     );
   }
 
+  /// The library can change folders while the daemon runs.
+  void libraryMoved(Object? folder) {
+    if (folder is! String || folder.isEmpty || folder == libraryRoot) return;
+    libraryRoot = folder;
+    notifyListeners();
+  }
+
   String? providerSettingsKey;
 
   void _connected(Map<String, dynamic> info) {

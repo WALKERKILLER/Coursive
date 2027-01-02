@@ -287,6 +287,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
     unreadNotifications = 0;
     session = next;
     health = snapshot;
+    daemon.libraryMoved(snapshot['library']);
     final client = provided ?? Api(base, token, providerSettingsKey: daemon.providerSettingsKey, session: next);
     _api = client;
     _lastEvent = null;

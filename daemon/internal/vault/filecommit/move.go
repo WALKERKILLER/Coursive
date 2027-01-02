@@ -28,6 +28,20 @@ func MoveNew(root *os.Root, from, to string) error {
 	return err
 }
 
+// MoveFree publishes a file on volumes that may lack an exclusive rename and
+// hard links, such as memory cards. There it checks the name and then renames,
+// so it suits only a folder where Coursive reserved a free name.
+func MoveFree(root *os.Root, from, to string) error {
+	err := MoveNewBetween(root, from, root, to)
+	if err == nil || errors.Is(err, os.ErrExist) {
+		return err
+	}
+	if _, stat := root.Lstat(to); !errors.Is(stat, os.ErrNotExist) {
+		return err
+	}
+	return root.Rename(from, to)
+}
+
 // MoveNewBetween renames an entry between retained roots without replacing
 // a competing destination. Cross-device callers own their copy fallback.
 func MoveNewBetween(source *os.Root, from string, destination *os.Root, to string) error {
